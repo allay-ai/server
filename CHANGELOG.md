@@ -2,6 +2,10 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 6.34.5
+
+- ⬆️ Mastra 1.86.0, Mongoose 9.13.1, math.js 15.3.0, and the panel's libraries (Vite 8.4.0 among them) move to their newest releases.
+
 ## 6.34.4
 
 - ⬆️ Mastra 1.85.0, AI SDK 7.0.173, Mongoose 9.12.3, and the panel's libraries move to their newest releases.
