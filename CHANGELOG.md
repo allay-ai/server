@@ -2,6 +2,10 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 6.34.6
+
+- ⬆️ Mastra 1.87.0, OpenTelemetry 3.1.2 (exporters 0.302.0), Mongoose 9.13.2, and the panel's libraries (Vite 8.4.1 among them) move to their newest releases.
+
 ## 6.34.5
 
 - ⬆️ Mastra 1.86.0, Mongoose 9.13.1, math.js 15.3.0, and the panel's libraries (Vite 8.4.0 among them) move to their newest releases.
