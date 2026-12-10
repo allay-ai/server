@@ -51,6 +51,8 @@ describe("traces at rest", () => {
     const raw = JSON.stringify(sealed);
     for (const word of ["diamond", "waterfall", "120 64 -300", "Steve", "xyzzy"]) expect(raw).not.toContain(word);
     expect(sealed.attributes).toMatchObject({ model: "m", usage: { inputTokens: 12 }, stepIndex: 0 });
+    // The wait for the first word is a number the panel shows, so it stays readable too.
+    expect((sealSpan({ attributes: { timeToFirstTokenMs: 840 } }) as Record<string, any>).attributes.timeToFirstTokenMs).toBe(840);
     expect(sealed.metadata).toEqual({ runId: "r1", environment: "production" });
     expect(sealed.errorInfo).toEqual({ id: "E1", category: "USER" });
     const opened = openSpan({ ...sealed, error: sealed.errorInfo });

@@ -225,6 +225,10 @@ export interface TraceSummary {
   started_at: string;
   ended_at: string | null;
   ok: boolean;
+  /** How long the player waited for the first word. */
+  first_token_ms?: number;
+  /** Failed spans, on a trace's own page. */
+  errors?: number;
   /** The traces list adds the run's numbers. */
   run?: Run | null;
 }
@@ -261,6 +265,8 @@ export interface Span {
   output_tokens?: number;
   reasoning_tokens?: number;
   cached_tokens?: number;
+  cache_write_tokens?: number;
+  first_token_ms?: number;
   finish_reason?: string;
   ok: boolean;
 }

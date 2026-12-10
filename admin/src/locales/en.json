@@ -1,5 +1,7 @@
 {
-  "app": { "name": "Allay Room" },
+  "app": {
+    "name": "Allay Room"
+  },
   "nav": {
     "insight": "Insight",
     "dashboard": "Dashboard",
@@ -19,18 +21,49 @@
   "layout": {
     "version": "Allay Server {{version}}",
     "menu": "Open the menu",
-    "links": { "title": "The project", "source": "Source on GitHub", "issue": "Report a problem", "discussions": "Ask or suggest", "releases": "What's new" }
+    "links": {
+      "title": "The project",
+      "source": "Source on GitHub",
+      "issue": "Report a problem",
+      "discussions": "Ask or suggest",
+      "releases": "What's new"
+    }
   },
   "menu": {
     "theme": "Theme",
-    "themes": { "light": "Light", "dark": "Dark", "system": "System" },
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
     "profile": "Your account",
     "signOut": "Sign out"
   },
-  "roles": { "owner": "Owner", "admin": "Admin", "viewer": "Viewer" },
-  "ranges": { "24h": "24 h", "7d": "7 d", "30d": "30 d", "90d": "90 d", "1y": "1 y" },
-  "plans": { "week": "Week", "month": "Month", "year": "Year", "solo_week": "Solo week", "solo_month": "Solo month", "solo_year": "Solo year", "infinity": "Infinity" },
-  "licenseKinds": { "server": "Server", "solo": "Solo" },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "viewer": "Viewer"
+  },
+  "ranges": {
+    "24h": "24 h",
+    "7d": "7 d",
+    "30d": "30 d",
+    "90d": "90 d",
+    "1y": "1 y"
+  },
+  "plans": {
+    "week": "Week",
+    "month": "Month",
+    "year": "Year",
+    "solo_week": "Solo week",
+    "solo_month": "Solo month",
+    "solo_year": "Solo year",
+    "infinity": "Infinity"
+  },
+  "licenseKinds": {
+    "server": "Server",
+    "solo": "Solo"
+  },
   "common": {
     "cancel": "Cancel",
     "previous": "Previous",
@@ -42,8 +75,14 @@
     "page": "Page {{page}} of {{pages}}",
     "save": "Save"
   },
-  "errors": { "network": "Couldn't reach the backend. Check your connection and try again." },
-  "notFound": { "title": "Nothing here", "text": "This page doesn't exist, or it moved.", "home": "Back to the dashboard" },
+  "errors": {
+    "network": "Couldn't reach the backend. Check your connection and try again."
+  },
+  "notFound": {
+    "title": "Nothing here",
+    "text": "This page doesn't exist, or it moved.",
+    "home": "Back to the dashboard"
+  },
   "setup": {
     "title": "Create the first admin",
     "fromGame": "Open this page from the link <code>/allay init</code> gave you in the game. You become the panel's owner.",
@@ -269,8 +308,16 @@
       "lastUsed": "Last used"
     },
     "plugin": "Allay {{version}}",
-    "loaders": { "spigot": "plugin", "fabric": "Fabric mod", "neoforge": "NeoForge mod" },
-    "sides": { "server": "on a server", "integrated": "in a player's own world", "client": "in a player's game" },
+    "loaders": {
+      "spigot": "plugin",
+      "fabric": "Fabric mod",
+      "neoforge": "NeoForge mod"
+    },
+    "sides": {
+      "server": "on a server",
+      "integrated": "in a player's own world",
+      "client": "in a player's game"
+    },
     "internal": "internal",
     "internalHint": "This server reaches the backend over a private network they share, so the address says nothing about where players join.",
     "server": "Server",
@@ -305,8 +352,19 @@
     "allKinds": "All kinds",
     "allResults": "All results",
     "clear": "Show all runs",
-    "kinds": { "ask": "Question", "askall": "Public question", "askx": "Commands", "task": "Agent wake", "summary": "Summary", "telegram": "Telegram" },
-    "results": { "ok": "Answered", "error": "Failed", "cancelled": "Cancelled" },
+    "kinds": {
+      "ask": "Question",
+      "askall": "Public question",
+      "askx": "Commands",
+      "task": "Agent wake",
+      "summary": "Summary",
+      "telegram": "Telegram"
+    },
+    "results": {
+      "ok": "Answered",
+      "error": "Failed",
+      "cancelled": "Cancelled"
+    },
     "columns": {
       "when": "When",
       "kind": "Kind",
@@ -333,7 +391,11 @@
     "uuid": "UUID",
     "serverName": "Server",
     "payer": "Payment",
-    "payers": { "license": "Subscription", "byok": "Server's own key", "self": "This backend's key" },
+    "payers": {
+      "license": "Subscription",
+      "byok": "Server's own key",
+      "self": "This backend's key"
+    },
     "searches": "Web searches",
     "spans": "Spans in the trace",
     "errorCode": "Error code",
@@ -376,7 +438,8 @@
       "model": "Model",
       "steps": "Steps",
       "tokens": "Tokens in / out",
-      "cost": "Cost"
+      "cost": "Cost",
+      "firstToken": "First token"
     },
     "stepsTools": "{{steps}} steps · {{tools}} tools",
     "noRun": "No run"
@@ -388,7 +451,16 @@
     "steps_other": "{{count}} spans",
     "privacy": "Model steps in blue, tool calls in green. What was asked and answered stays encrypted here; an owner opens it from the run's page.",
     "step": "Model step {{n}}",
-    "tokens": "{{input}} in · {{output}} out"
+    "tokens": "{{input}} in · {{output}} out",
+    "firstToken": "First token in {{time}}",
+    "cache": "Cache: {{read}} read · {{write}} written",
+    "errors_one": "{{count}} failed span",
+    "errors_other": "{{count}} failed spans",
+    "order": {
+      "label": "Order",
+      "timeline": "Timeline",
+      "slowest": "Slowest first"
+    }
   },
   "revenue": {
     "title": "Revenue",
@@ -406,7 +478,13 @@
     "licenseCost": "Runs on licenses cost {{usd}} so far",
     "none": "No payments in this period.",
     "chart": "Net Stars",
-    "columns": { "period": "Period", "payments": "Payments", "stars": "Stars", "refunded": "Refunded", "usd": "About" }
+    "columns": {
+      "period": "Period",
+      "payments": "Payments",
+      "stars": "Stars",
+      "refunded": "Refunded",
+      "usd": "About"
+    }
   },
   "licenses": {
     "title": "Licenses",
@@ -421,7 +499,13 @@
       "send": "Send to everyone",
       "done": "Sent to {{sent}}; {{failed}} failed; {{unclaimed}} have no Telegram chat yet"
     },
-    "status": { "active": "Active", "expired": "Expired", "unpaid": "Never paid", "blocked": "Blocked", "revoked": "Revoked" },
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "unpaid": "Never paid",
+      "blocked": "Blocked",
+      "revoked": "Revoked"
+    },
     "columns": {
       "server": "Server",
       "status": "Status",
@@ -558,7 +642,14 @@
     "refundTitle": "Refund this payment?",
     "refundText": "The bot returns {{stars}} Stars to the payer, closes the period they paid for, and stops the subscription it belongs to.",
     "refunded": "{{stars}} Stars refunded.",
-    "columns": { "when": "When", "license": "License", "plan": "Plan", "stars": "Stars", "state": "State", "actions": "Actions" }
+    "columns": {
+      "when": "When",
+      "license": "License",
+      "plan": "Plan",
+      "stars": "Stars",
+      "state": "State",
+      "actions": "Actions"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -577,17 +668,48 @@
       "port": "Port"
     },
     "groups": {
-      "model": { "title": "Model", "description": "The model Allay answers with and the key it pays with." },
-      "search": { "title": "Web search", "description": "How the agent searches the web on this backend's key." },
-      "limits": { "title": "Agent limits", "description": "How far a run may go and how long it waits." },
-      "sessions": { "title": "Sessions", "description": "How long conversations live and when they fold into a summary." },
-      "tracing": { "title": "Tracing", "description": "Which runs leave a trace, and for how long." },
-      "billing": { "title": "Billing and plans", "description": "Prices, budgets, and the limits for servers with their own key." },
-      "telegram": { "title": "Telegram bot", "description": "The bot that takes payments." },
-      "address": { "title": "Public address", "description": "Where people and Telegram reach this backend." },
-      "access": { "title": "Access", "description": "Who may call this backend, and which proxies may name a client's address." }
+      "model": {
+        "title": "Model",
+        "description": "The model Allay answers with and the key it pays with."
+      },
+      "search": {
+        "title": "Web search",
+        "description": "How the agent searches the web on this backend's key."
+      },
+      "limits": {
+        "title": "Agent limits",
+        "description": "How far a run may go and how long it waits."
+      },
+      "sessions": {
+        "title": "Sessions",
+        "description": "How long conversations live and when they fold into a summary."
+      },
+      "tracing": {
+        "title": "Tracing",
+        "description": "Which runs leave a trace, and for how long."
+      },
+      "billing": {
+        "title": "Billing and plans",
+        "description": "Prices, budgets, and the limits for servers with their own key."
+      },
+      "telegram": {
+        "title": "Telegram bot",
+        "description": "The bot that takes payments."
+      },
+      "address": {
+        "title": "Public address",
+        "description": "Where people and Telegram reach this backend."
+      },
+      "access": {
+        "title": "Access",
+        "description": "Who may call this backend, and which proxies may name a client's address."
+      }
     },
-    "source": { "env": "Set by the environment", "stored": "Saved here", "default": "Default" },
+    "source": {
+      "env": "Set by the environment",
+      "stored": "Saved here",
+      "default": "Default"
+    },
     "restart": "Applies after a restart",
     "lockedHint": "Remove the variable from the environment to edit it here, or import it first.",
     "range": "From {{min}} to {{max}}; {{value}} by default.",
@@ -606,7 +728,13 @@
       "clear": "Remove",
       "keep": "Keep"
     },
-    "checks": { "model": "Test key and model", "perplexity": "Test Perplexity", "bot": "Test bot", "running": "Testing…", "ok": "{{detail}} in {{ms}} ms" },
+    "checks": {
+      "model": "Test key and model",
+      "perplexity": "Test Perplexity",
+      "bot": "Test bot",
+      "running": "Testing…",
+      "ok": "{{detail}} in {{ms}} ms"
+    },
     "plansWarning": "New prices and budgets apply to new payments. Periods already paid keep what they bought.",
     "unsaved_one": "{{count}} unsaved change",
     "unsaved_other": "{{count}} unsaved changes",
@@ -634,8 +762,17 @@
     "recommended": "Recommended",
     "useRecommended": "Use {{model}}",
     "options": {
-      "OPENROUTER_REASONING_EFFORT": { "unset": "Unset: send nothing, the model decides", "low": "Low", "medium": "Medium", "high": "High" },
-      "OPENROUTER_API_CTX": { "low": "Low", "medium": "Medium", "high": "High" }
+      "OPENROUTER_REASONING_EFFORT": {
+        "unset": "Unset: send nothing, the model decides",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "OPENROUTER_API_CTX": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
     },
     "names": {
       "OPENROUTER_API_KEY": "OpenRouter key",
@@ -719,7 +856,12 @@
     "deleteTitle": "Delete {{name}}?",
     "deleteText": "They're signed out at once and can't sign in again.",
     "deleted": "{{name}} deleted.",
-    "columns": { "name": "Name", "role": "Role", "lastLogin": "Last sign-in", "actions": "Actions" },
+    "columns": {
+      "name": "Name",
+      "role": "Role",
+      "lastLogin": "Last sign-in",
+      "actions": "Actions"
+    },
     "generate": "Generate",
     "generated": "Generated a password.",
     "generatedCopied": "Generated a password and copied it.",
@@ -762,7 +904,14 @@
     "allAreas": "Everything",
     "allActors": "Everyone",
     "nothing": "nothing",
-    "areas": { "account": "Accounts", "settings": "Settings", "player": "Players", "license": "Licenses", "payment": "Payments", "run": "Opened runs" }
+    "areas": {
+      "account": "Accounts",
+      "settings": "Settings",
+      "player": "Players",
+      "license": "Licenses",
+      "payment": "Payments",
+      "run": "Opened runs"
+    }
   },
   "profile": {
     "title": "Your account",
@@ -774,6 +923,9 @@
     "new": "New password",
     "save": "Change the password",
     "changed": "Password changed.",
-    "errors": { "current": "Enter your current password.", "wrong": "The current password is wrong." }
+    "errors": {
+      "current": "Enter your current password.",
+      "wrong": "The current password is wrong."
+    }
   }
 }

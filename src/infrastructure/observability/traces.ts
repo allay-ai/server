@@ -19,6 +19,10 @@ export interface SpanView {
   output_tokens?: number;
   reasoning_tokens?: number;
   cached_tokens?: number;
+  /** Prompt tokens written to the provider's cache: Anthropic's models only, which charge more for them. */
+  cache_write_tokens?: number;
+  /** From the start of a model call to its first streamed token, on a run and its model calls (Mastra 1.82+). */
+  first_token_ms?: number;
   finish_reason?: string;
   /** False when the span recorded an error or a tool reported failure. */
   ok: boolean;
@@ -30,6 +34,10 @@ export interface TraceSummary {
   started_at: string;
   ended_at: string | null;
   ok: boolean;
+  /** How long the player waited for the first word, when the run streamed one. */
+  first_token_ms?: number;
+  /** Spans that failed, in a trace read whole; the list knows only its root. */
+  errors?: number;
 }
 
 /** One step of a run opened for an owner looking into a problem: what was asked, answered, and called, decrypted. */
@@ -68,6 +76,8 @@ interface RawSpan {
   runId?: string | null;
   startedAt: Date;
   endedAt?: Date | null;
+  /** Mastra 1.80+ keeps it as a field of the span itself; older spans may have it among the attributes. */
+  timeToFirstTokenMs?: number | null;
   attributes?: Record<string, unknown> | null;
   error?: unknown;
 }
@@ -91,6 +101,9 @@ const PROJECTION = {
   "attributes.usage.outputTokens": 1,
   "attributes.usage.outputDetails.reasoning": 1,
   "attributes.usage.inputDetails.cacheRead": 1,
+  "attributes.usage.inputDetails.cacheWrite": 1,
+  "attributes.timeToFirstTokenMs": 1,
+  timeToFirstTokenMs: 1,
   "attributes.finishReason": 1,
   "attributes.stepIndex": 1,
   "attributes.success": 1,
@@ -107,7 +120,8 @@ export const spanView = (span: RawSpan): SpanView => {
   const a = (span.attributes ?? {}) as {
     model?: unknown;
     provider?: unknown;
-    usage?: { inputTokens?: unknown; outputTokens?: unknown; outputDetails?: { reasoning?: unknown }; inputDetails?: { cacheRead?: unknown } };
+    usage?: { inputTokens?: unknown; outputTokens?: unknown; outputDetails?: { reasoning?: unknown }; inputDetails?: { cacheRead?: unknown; cacheWrite?: unknown } };
+    timeToFirstTokenMs?: unknown;
     finishReason?: unknown;
     stepIndex?: unknown;
     success?: unknown;
@@ -131,18 +145,26 @@ export const spanView = (span: RawSpan): SpanView => {
     ...(number(a.usage?.outputTokens) !== undefined ? { output_tokens: number(a.usage?.outputTokens) } : {}),
     ...(number(a.usage?.outputDetails?.reasoning) !== undefined ? { reasoning_tokens: number(a.usage?.outputDetails?.reasoning) } : {}),
     ...(number(a.usage?.inputDetails?.cacheRead) !== undefined ? { cached_tokens: number(a.usage?.inputDetails?.cacheRead) } : {}),
+    ...(number(a.usage?.inputDetails?.cacheWrite) ? { cache_write_tokens: number(a.usage?.inputDetails?.cacheWrite) } : {}),
+    ...((number(span.timeToFirstTokenMs) ?? number(a.timeToFirstTokenMs)) !== undefined ? { first_token_ms: (number(span.timeToFirstTokenMs) ?? number(a.timeToFirstTokenMs))! } : {}),
     ...(typeof a.finishReason === "string" ? { finish_reason: a.finishReason } : {}),
     ok: !span.error && a.success !== false,
   };
 };
 
-const summaryOf = (root: RawSpan, spans?: RawSpan[]): TraceSummary => ({
-  trace_id: root.traceId,
-  run_id: root.runId ?? null,
-  started_at: iso(root.startedAt)!,
-  ended_at: iso(root.endedAt),
-  ok: spans ? spans.every((s) => !s.error) : !root.error,
-});
+const summaryOf = (root: RawSpan, spans?: RawSpan[]): TraceSummary => {
+  const first = spanView(root).first_token_ms;
+  const errors = spans?.filter((s) => !spanView(s).ok).length;
+  return {
+    trace_id: root.traceId,
+    run_id: root.runId ?? null,
+    started_at: iso(root.startedAt)!,
+    ended_at: iso(root.endedAt),
+    ok: spans ? spans.every((s) => !s.error) : !root.error,
+    ...(first !== undefined ? { first_token_ms: first } : {}),
+    ...(errors !== undefined ? { errors } : {}),
+  };
+};
 
 const revealed = (span: RawSpan): RevealedSpan => {
   const opened = openSpan(span as unknown as Record<string, unknown>);
