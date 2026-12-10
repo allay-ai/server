@@ -25,9 +25,9 @@
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.92",
     "@ai-sdk/provider": "4.0.38",
-    "@mastra/core": "1.87.0",
-    "@mastra/mongodb": "1.28.1",
-    "@mastra/observability": "1.24.4",
+    "@mastra/core": "1.89.0",
+    "@mastra/mongodb": "1.28.2",
+    "@mastra/observability": "1.25.1",
     "@mastra/perplexity": "0.2.3",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@opentelemetry/api": "1.10.0",
