@@ -2,6 +2,12 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 6.35.0
+
+- 💸 **Claude models read the prompt from the cache across players.** The stable start of the system prompt (Allay's rules, a server's expansions and about text) goes as a system message of its own with an hour-long cache mark, before what changes by the player and the day. The next question within the hour, from any player of the server, reads it back instead of paying for it again. A real pair of questions on Claude Haiku cost $0.00287 for the first and $0.00029 for the second player's. `OPENROUTER_PROMPT_CACHE` (`1h`, or `5m` as before) sets it in the panel; other models get one system message, as before.
+- ⏱️ **Traces show the wait for the first word and the cache.** The traces list has a “First token” column, and a trace's page sums the run's cache reads and writes, counts failed spans, shows each model step's first token and cache, and sorts spans slowest first.
+- ⬆️ Mastra 1.89.0 (MongoDB store 1.28.2, observability 1.25.1).
+
 ## 6.34.6
 
 - ⬆️ Mastra 1.87.0, OpenTelemetry 3.1.2 (exporters 0.302.0), Mongoose 9.13.2, and the panel's libraries (Vite 8.4.1 among them) move to their newest releases.
