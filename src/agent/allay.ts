@@ -31,7 +31,7 @@ import type { StateStore } from "../infrastructure/playerdata/state";
 import type { WorkStateStore } from "../infrastructure/playerdata/workstate";
 import type { ChatHistoryStore } from "../infrastructure/chathistory/chathistory";
 import type { ExportStore } from "../infrastructure/playerdata/exports";
-import { type ByokProvider, type ModelFactory, costOf } from "../infrastructure/providers/openrouter/openrouter.client";
+import { type ByokProvider, type ModelFactory, costOf, stableCacheOf } from "../infrastructure/providers/openrouter/openrouter.client";
 import { RunTrace } from "../infrastructure/telemetry/run";
 import { event } from "../infrastructure/telemetry/signals";
 import { redact } from "../shared/lib/redact";
@@ -40,7 +40,7 @@ import { API_ERRORS, ApiFailure, apierror } from "../shared/types/errors";
 import { ChatText, toMinecraft } from "./chat-text";
 import type { CommandsResult, RunContext, RunResult, Usage } from "./agent.types";
 import { commandsFromText, commandsSchema, validateCommands } from "./commands";
-import { systemPrompt } from "./prompts";
+import { type SystemParts, systemParts } from "./prompts";
 import { Exchange, aged } from "./exchange";
 import { type FailureCode, failureCode } from "./failures";
 import { promptTokens } from "./tokens";
@@ -319,6 +319,20 @@ const finishOf = (payload: Record<string, unknown>): string | undefined => {
 };
 
 /**
+ * The system prompt as the agent gets it. For a model that takes the mark, the stable start goes as a system message
+ * of its own, cached for an hour, so the next question, any player's on the server, reads it back from the cache;
+ * Mastra keeps the two apart since the first carries its own provider options. Any other model gets one message.
+ */
+export const instructionsFor = (parts: SystemParts, model: { provider: string; modelId: string }) => {
+  const mark = stableCacheOf(model, settings.get("OPENROUTER_PROMPT_CACHE") as "5m" | "1h");
+  if (!mark) return `${parts.stable}\n\n${parts.changing}`;
+  return [
+    { role: "system" as const, content: parts.stable, providerOptions: mark },
+    { role: "system" as const, content: parts.changing },
+  ];
+};
+
+/**
  * One question to Allay: builds the agent for this player, streams its work as protocol
  * events, and returns the final answer (or commands for askx).
  */
@@ -358,8 +372,9 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
       await telemetry.phase("allay.session.compact", () => compact(context, deps, spend, maxTokens(), options));
       session = await deps.history.load(thread(context));
     }
-    const instructions = systemPrompt({ ...context, tools: chats ? [...offered, "chat_history"] : offered, expansionTools: expansions }, { memories, summary: session.summary });
-    const agent = new Agent({ id: "allay", name: "Allay", instructions, model });
+    const parts = systemParts({ ...context, tools: chats ? [...offered, "chat_history"] : offered, expansionTools: expansions }, { memories, summary: session.summary });
+    const instructions = `${parts.stable}\n\n${parts.changing}`;
+    const agent = new Agent({ id: "allay", name: "Allay", instructions: instructionsFor(parts, model), model });
     if (deps.mastra) agent.__registerMastra(deps.mastra);
     if (hearsOutcomes(context)) outcomes = await deps.history.takeOutcomes(ownerOf(context));
     const asked = question(context, outcomes);

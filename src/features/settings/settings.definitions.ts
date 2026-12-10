@@ -82,6 +82,13 @@ export const DEFINITIONS = {
     default: "medium",
     description: "How hard a model that reasons thinks before it answers. unset sends nothing: OpenRouter then leaves it to the model, and Claude models don't reason at all",
   },
+  OPENROUTER_PROMPT_CACHE: {
+    type: "enum",
+    group: "model",
+    options: ["5m", "1h"],
+    default: "1h",
+    description: "How long Claude models keep the stable start of the prompt cached: 1h serves questions minutes apart from the cache, at twice the price of a write instead of 1.25×",
+  },
   OPENROUTER_DATA_COLLECTION: {
     type: "enum",
     group: "model",

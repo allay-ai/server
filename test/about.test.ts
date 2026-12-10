@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { systemPrompt } from "../src/agent/prompts";
+import { systemParts, systemPrompt } from "../src/agent/prompts";
 import { MAX_ABOUT, parseChatRequest } from "../src/features/chat/chat.types";
 
 const server = { software: "Paper", version: "26.3", plugin_version: "6.20.0" };
@@ -17,6 +17,15 @@ describe("what the operator wrote about the server", () => {
     expect(prompt).toContain("# About this server");
     expect(prompt).toContain("Claims with a golden shovel.");
     expect(prompt.indexOf("# About this server")).toBeLessThan(prompt.indexOf("# This conversation"));
+  });
+
+  test("sits in the stable start of the prompt, which holds nothing about the player or the day", () => {
+    const context = parse({ server: { ...server, about: "Moonlands: hard survival." }, player: { name: "Zephyrine", uuid: "00000000-0000-0000-0000-000000000001", op: false } });
+    const parts = systemParts(context, { memories: [], summary: "Talked about wheat" });
+    expect(parts.stable).toContain("Moonlands: hard survival.");
+    for (const changing of ["Zephyrine", "Today:", "Talked about wheat", "# This conversation"]) expect(parts.stable).not.toContain(changing);
+    expect(parts.changing).toContain("Zephyrine");
+    expect(systemPrompt(context, { memories: [], summary: "Talked about wheat" })).toBe(`${parts.stable}\n\n${parts.changing}`);
   });
 
   test("is cut at the hard limit, not refused", () => {

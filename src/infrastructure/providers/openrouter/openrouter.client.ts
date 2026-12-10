@@ -49,6 +49,17 @@ const headers = (platform: string) => {
 export const cachingOf = (modelId: string): { cache_control?: { type: "ephemeral" } } =>
   /(^|[~/])anthropic\//.test(modelId) ? { cache_control: { type: "ephemeral" } } : {};
 
+/**
+ * The mark that keeps the stable start of the system prompt (the base prompt, a server's expansions and about text)
+ * cached for longer than a run: players ask minutes apart, past the 5-minute cache the request-level mark keeps. Only
+ * Anthropic's models through OpenRouter take it; an hour's write costs 2× the input price instead of 1.25×, and every
+ * read in that hour 0.1×. Null keeps one system message and the request-level mark alone.
+ */
+export const stableCacheOf = (model: { provider: string; modelId: string }, ttl: "5m" | "1h") =>
+  ttl === "1h" && model.provider.startsWith("openrouter") && cachingOf(model.modelId).cache_control
+    ? { openrouter: { cacheControl: { type: "ephemeral", ttl: "1h" } } }
+    : null;
+
 /** Which providers OpenRouter may route to: by default only those that don't store or train on requests. */
 const routing = () => ({ provider: { data_collection: openrouterEnv().dataCollection } });
 
