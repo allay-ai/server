@@ -8,6 +8,8 @@ export interface ApiError {
   retry_after?: number;
   /** When a new trial fits again (TRIAL_BUSY), ISO-8601; absent when only a subscription helps. */
   retry_at?: string;
+  /** The limit used up was a trial's (QUOTA_EXCEEDED, since 6.37). */
+  trial?: boolean;
 }
 
 export const API_ERRORS = {
@@ -66,7 +68,7 @@ export const apierror = (baseError: typeof API_ERRORS[keyof typeof API_ERRORS], 
 export class ApiFailure extends Error {
   readonly code: string;
   readonly statusCode: number;
-  readonly extra: Pick<ApiError, "resets_at" | "retry_after" | "retry_at">;
+  readonly extra: Pick<ApiError, "resets_at" | "retry_after" | "retry_at" | "trial">;
 
   constructor(error: ApiError) {
     super(error.message);
@@ -76,6 +78,7 @@ export class ApiFailure extends Error {
       ...(error.resets_at ? { resets_at: error.resets_at } : {}),
       ...(error.retry_after ? { retry_after: error.retry_after } : {}),
       ...(error.retry_at ? { retry_at: error.retry_at } : {}),
+      ...(error.trial ? { trial: true } : {}),
     };
   }
 

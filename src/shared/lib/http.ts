@@ -21,6 +21,7 @@ export const jsonError = (error: ApiError): Response =>
         ...(error.resets_at ? { resets_at: error.resets_at } : {}),
         ...(error.retry_after ? { retry_after: error.retry_after } : {}),
         ...(error.retry_at ? { retry_at: error.retry_at } : {}),
+        ...(error.trial ? { trial: true } : {}),
       },
     },
     {

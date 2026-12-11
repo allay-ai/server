@@ -1,7 +1,7 @@
 import { type ByokProvider, OPENROUTER_URL, openrouterToken } from "../../infrastructure/providers/openrouter/openrouter.client";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
-import type { RunPayer } from "../../agent/allay";
-import { type Billing, charge, refusal } from "./billing";
+import type { QuotaNote, RunPayer } from "../../agent/allay";
+import { type Billing, charge, refusal, trialOf } from "./billing";
 import { windowsOf } from "../../infrastructure/billing/licenses";
 import { quotaOf } from "./plans";
 import { type Origin, mayStartTrial, startTrial } from "./trial/trial";
@@ -22,6 +22,8 @@ export interface Admission {
   /** The plugin's model on the backend's own key: honored only with billing off. */
   model?: string;
   spend?: (usd: number) => void;
+  /** A hosted license's limit once the run's costs landed (since 6.37). */
+  quota?: () => Promise<QuotaNote>;
   release: () => void;
   /** Who pays, as the statistics name it. */
   payer: RunPayer;
@@ -112,19 +114,27 @@ export const admit = async (
     grants = await windowsOf(billing.licenses, paying);
   }
   const now = billing.now();
-  const refused = refusal(quotaOf(grants, now));
+  const refused = refusal(quotaOf(grants, now), trialOf(paying, grants, now));
   if (refused) return { ok: false, error: refused };
   // A license that runs on a trial alone takes one of the trials' shared slots too.
   const trial = grants.filter((g) => g.starts <= now && now < g.ends && g.spent < g.budget).every((g) => g.trial);
   const took = takeAll([() => billing.limits.hosted.take(paying.id, now.getTime()), ...(trial ? [() => billing.limits.trial.take("all", now.getTime())] : [])]);
   if (!took.ok) return took;
+  // Charges land one after another, so the limit `done` reports counts every one of them.
+  let charged: Promise<unknown> = Promise.resolve();
   return {
     ok: true,
     admission: {
       release: took.release,
       payer: { kind: "license", id: paying.id },
       spend: (usd) => {
-        if (usd > 0) void charge(billing, paying, usd);
+        if (usd > 0) charged = charged.then(() => charge(billing, paying, usd));
+      },
+      quota: async () => {
+        await charged;
+        const windows = await windowsOf(billing.licenses, paying);
+        const at = billing.now();
+        return { used_percent: quotaOf(windows, at).usedPercent, trial: trialOf(paying, windows, at) !== null };
       },
     },
   };

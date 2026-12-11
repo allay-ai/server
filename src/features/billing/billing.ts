@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { KnownServer } from "../../infrastructure/servers/servers";
-import { type LicenseRecord, type LicenseStore, windowsOf } from "../../infrastructure/billing/licenses";
+import { type GrantRecord, type LicenseRecord, type LicenseStore, windowsOf } from "../../infrastructure/billing/licenses";
 import type { TelegramApi } from "../telegram/telegram.client";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
@@ -115,7 +115,8 @@ export const quotaFor = async (billing: Billing, license: LicenseRecord): Promis
 
 /** The status `GET /api/v2/license` answers and the bot shows. */
 export const statusOf = async (billing: Billing, license: LicenseRecord) => {
-  const quota = await quotaFor(billing, license);
+  const windows = await windowsOf(billing.licenses, license);
+  const quota = quotaOf(windows, billing.now());
   return {
     billing: true,
     license_id: license.id,
@@ -129,11 +130,24 @@ export const statusOf = async (billing: Billing, license: LicenseRecord) => {
     renews: license.renews && quota.active,
     quota: { used_percent: quota.usedPercent, resets_at: quota.resetsAt?.toISOString() ?? null },
     last_payment_at: license.last_payment_at?.toISOString() ?? null,
+    // Since 6.37: `active` while the license runs on a trial alone, `ended` once it's over with nothing paid, else null.
+    trial: trialOf(license, windows, billing.now()),
   };
 };
 
-/** Why a license can't ask now, or nothing when it can. */
-export const refusal = (quota: Quota): ApiFailure | undefined => {
+/**
+ * Where a license stands with its trial (since 6.37): running on it alone, over (spent or past its end) with nothing
+ * paid, or null when it never had one or pays or paid by other means.
+ */
+export const trialOf = (license: Pick<LicenseRecord, "trial_grant" | "last_payment_at">, grants: GrantRecord[], now: Date): "active" | "ended" | null => {
+  if (!license.trial_grant || license.last_payment_at || grants.some((g) => !g.trial)) return null;
+  const trial = grants.find((g) => g.id === license.trial_grant);
+  return trial && trial.starts <= now && now < trial.ends && trial.spent < trial.budget ? "active" : "ended";
+};
+
+/** Why a license can't ask now, or nothing when it can. A trial that's over is a limit used up, marked `trial`. */
+export const refusal = (quota: Quota, trial: "active" | "ended" | null = null): ApiFailure | undefined => {
+  if (trial === "ended") return new ApiFailure({ ...apierror(API_ERRORS.QUOTA_EXCEEDED), trial: true });
   if (!quota.active) return new ApiFailure(apierror(API_ERRORS.SUBSCRIPTION_INACTIVE));
   if (quota.remaining <= 0) {
     return new ApiFailure({ ...apierror(API_ERRORS.QUOTA_EXCEEDED), ...(quota.resetsAt ? { resets_at: quota.resetsAt.toISOString() } : {}) });

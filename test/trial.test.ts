@@ -256,8 +256,8 @@ describe("trials", () => {
     expect(await b.outcome(first)).toBe("QUOTA_EXCEEDED");
     expect(await b.outcome(second)).toBe("QUOTA_EXCEEDED");
     b.tick(3 * DAY);
-    expect(await b.outcome(first)).toBe("SUBSCRIPTION_INACTIVE");
-    expect(await b.outcome(second)).toBe("SUBSCRIPTION_INACTIVE");
+    expect(await b.outcome(first)).toBe("QUOTA_EXCEEDED");
+    expect(await b.outcome(second)).toBe("QUOTA_EXCEEDED");
     // A license gets one trial: an ended one doesn't start another.
     expect(await b.billing.licenses.trialGrants(new Date(0))).toHaveLength(1);
   });
@@ -333,6 +333,30 @@ describe("trials", () => {
     expect(JSON.stringify(print)).not.toContain("203.0.113");
     expect(await prints.of(moon.id, new Date(T0.getTime() + 366 * DAY))).toHaveLength(0);
     expect(await prints.remove(moon.id)).toBe(1);
+  });
+
+  test("done says how much of the limit is used and whether it's a trial; the end of a trial says so too", async () => {
+    const b = backend();
+    const moon = await b.license("203.0.113.1", { name: "Moonlands" });
+    const events = await readSse(await b.ask(moon));
+    const done = events.at(-1)!;
+    expect(done.event).toBe("done");
+    // One model step at $0.0005 out of $0.10.
+    expect((done.data as any).quota).toEqual({ used_percent: 1, trial: true });
+    const status = (await (await fetch(`${b.base}/api/v2/license`, { headers: moon.auth })).json()) as any;
+    expect(status).toMatchObject({ active: true, trial: "active", plan: null });
+
+    const grant = (await b.billing.licenses.grants(moon.id))[0];
+    await b.billing.licenses.charge(grant.id, 1);
+    const spent = (await (await b.ask(moon)).json()) as any;
+    expect(spent.error).toMatchObject({ code: "QUOTA_EXCEEDED", trial: true });
+    expect(((await (await fetch(`${b.base}/api/v2/license`, { headers: moon.auth })).json()) as any).trial).toBe("ended");
+
+    // A paying license's done carries its limit without the trial mark, and its status has no trial.
+    const paying = await b.license("203.0.113.4", { name: "Paying" });
+    await b.billing.licenses.grant(paying.id, { budget: 3, starts: T0, ends: new Date(T0.getTime() + 30 * DAY) });
+    expect(((await readSse(await b.ask(paying))).at(-1)!.data as any).quota).toEqual({ used_percent: 0, trial: false });
+    expect(((await (await fetch(`${b.base}/api/v2/license`, { headers: paying.auth })).json()) as any).trial).toBeNull();
   });
 
   test("POST /api/v2/license and PUT /api/v2/server take max_players; plugins without it still work", async () => {

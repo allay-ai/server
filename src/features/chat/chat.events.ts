@@ -22,7 +22,7 @@ export type ChatEvent =
   | { event: "text"; data: { delta: string } }
   | { event: "commands"; data: { is_sequence: boolean; commands: string[] } }
   | { event: "usage"; data: Usage }
-  | { event: "done"; data: { answer: string; duration_ms: number } }
+  | { event: "done"; data: { answer: string; duration_ms: number; quota?: { used_percent: number; trial: boolean } } }
   | { event: "error"; data: { code: string; message: string } };
 
 export type Emit = (event: ChatEvent) => void;

@@ -93,7 +93,7 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
     const live = deps.live.start(runId, caller.tenant, requestId, { detached: () => deps.bridge.hold(runId), attached: () => deps.bridge.release(runId) });
     deps.bridge.open(runId, live.emit, caller.tenant);
     signals().instruments.streams.add(1);
-    runAllay(context, deps, { runId, emit: live.emit, signal: live.abort.signal, spend: admission.spend, payer: admission.payer })
+    runAllay(context, deps, { runId, emit: live.emit, signal: live.abort.signal, spend: admission.spend, payer: admission.payer, quota: admission.quota })
       .catch(() => {
         // The run already sent its error event.
       })
@@ -111,7 +111,7 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
     deps.bridge.open(runId, emit, caller.tenant);
     signals().instruments.streams.add(1);
     try {
-      await runAllay(context, deps, { runId, emit, signal, spend: admission.spend, payer: admission.payer });
+      await runAllay(context, deps, { runId, emit, signal, spend: admission.spend, payer: admission.payer, quota: admission.quota });
     } finally {
       signals().instruments.streams.add(-1);
       deps.bridge.close(runId);

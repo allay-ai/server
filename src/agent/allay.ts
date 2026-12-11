@@ -103,6 +103,15 @@ export interface RunOptions {
   /** Called with every cost the run incurs, as it happens: model steps, web searches, the session summary after it. */
   spend?: (usd: number) => void;
   payer?: RunPayer;
+  /** Since 6.37: how much of the paying license's limit is used once the run's costs landed, for `done`. */
+  quota?: () => Promise<QuotaNote | undefined>;
+}
+
+/** What `done` tells the plugin about a hosted license's limit, so it can hint at a subscription after the answer. */
+export interface QuotaNote {
+  used_percent: number;
+  /** The money is a trial's. */
+  trial: boolean;
 }
 
 /** What a task's thread records for a wake that ended with tool calls only. */
@@ -623,7 +632,9 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
     }
     const { usage: used } = result;
     emit({ event: "usage", data: used });
-    emit({ event: "done", data: { answer: result.answer, duration_ms: result.durationMs } });
+    // A hosted license's limit after this run, read once its costs landed; a failure to read it never fails the run.
+    const quota = await options.quota?.().catch(() => undefined);
+    emit({ event: "done", data: { answer: result.answer, duration_ms: result.durationMs, ...(quota ? { quota } : {}) } });
     logger.info(`Run ${runId} (${context.mode}/${context.platform}) done in ${result.durationMs} ms, ${used.output_tokens} tokens`);
     report(deps, context, options, {
       at: new Date(started),
