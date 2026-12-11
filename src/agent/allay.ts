@@ -174,16 +174,20 @@ const byokFailure = (error: APICallError, text: string): ApiFailure | undefined 
   return undefined;
 };
 
+/** Blanks out the server's own key and the backend's keys, since a provider's message reaches the plugin as it is. */
+const scrub = (text: string, provider?: ByokProvider) =>
+  [provider?.apiKey, settings.get("OPENROUTER_API_KEY"), settings.get("PERPLEXITY_API_KEY")].reduce<string>((t, key) => redact(t, key), text);
+
 /** Turns whatever went wrong into an error code the plugin and the bot already understand. */
 export const classify = (error: unknown, signal?: AbortSignal, provider?: ByokProvider): ApiFailure => {
   if (error instanceof ApiFailure) return error;
   if (signal?.aborted) return new ApiFailure(apierror(API_ERRORS.CANCELLED));
   if (APICallError.isInstance(error)) {
-    const text = redact(`${error.statusCode ?? ""} ${error.message}`.trim(), provider?.apiKey);
+    const text = scrub(`${error.statusCode ?? ""} ${error.message}`.trim(), provider);
     return (provider && byokFailure(error, text)) || new ApiFailure(apierror(API_ERRORS.AI_REQUEST_FAILED, text));
   }
   // Anything else is ours: its text may name hosts, paths, or a database, so it stays in the log and the client gets the code.
-  const text = redact(error instanceof Error ? error.message : String(error), provider?.apiKey);
+  const text = scrub(error instanceof Error ? error.message : String(error), provider);
   if (/fetch|network|ECONN|ETIMEDOUT|socket/i.test(text)) return new ApiFailure(apierror(API_ERRORS.NETWORK_ERROR));
   return new ApiFailure(apierror(API_ERRORS.AI_REQUEST_FAILED));
 };
