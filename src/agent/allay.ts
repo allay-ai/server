@@ -445,8 +445,9 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
               },
             }
           : {}),
-        // askx only reads them: a remembered place is where “take me to my base” goes.
-        ...((context.mode === "ask" || context.mode === "askx") && remembers(context.userId)
+        // askx only reads them: a remembered place is where “take me to my base” goes. A public question gets none: other
+        // players' text shares its thread, and its answer goes to everyone.
+        ...(((context.mode === "ask" && context.visibility !== "public") || context.mode === "askx") && remembers(context.userId)
           ? { memory: memoryTools(deps.memories, { owner: ownerOf(context), emit, position: context.player?.position, readOnly: context.mode === "askx" }) }
           : {}),
         // After Allay's own tools, so their fixed order keeps the provider's prompt cache.

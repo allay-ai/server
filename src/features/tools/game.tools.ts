@@ -863,7 +863,13 @@ const ACTION_TOOLS: ReadonlySet<string> = new Set([
  * The locator bar is the asker's own: read out in public, it would tell everyone where others are.
  * Tasks belong to the asker too, and a shared thread mustn't start or steer them.
  */
-const PRIVATE_TOOLS: ReadonlySet<string> = new Set(["write_book", "get_nearby_players", "start_task", "message_task", "cancel_task", "build", "send_message"]);
+// A public run reads other players' questions from the shared thread, so it also loses what tells where the asker is or
+// was (their position, spawn, deaths) and what changes their own things (goals, reminders, settings, their inventory):
+// one player's text must not get another's places read out to everyone, or their things changed.
+const PRIVATE_TOOLS: ReadonlySet<string> = new Set([
+  "write_book", "get_nearby_players", "start_task", "message_task", "cancel_task", "build", "send_message",
+  "get_player_status", "get_locations", "sort_inventory", "reminders", "goals", "allay_settings",
+]);
 
 /** What only an automation agent gets: it talks to the player, waits, and does the work the chat hands it. */
 const TASK_ONLY_TOOLS: ReadonlySet<string> = new Set(["say", "wait", "finish", "wait_for_items", "sources", "pick_blocks", "chests", "smelt", "brew", "craft", "anvil", "grindstone", "construct"]);
