@@ -30,8 +30,10 @@ export const isPrivateAddress = (ip: string): boolean => {
     );
   }
   const low = ip.toLowerCase();
-  // NAT64 (64:ff9b::/96) and 6to4 (2002::/16) carry an IPv4 address inside, which may well be a private one.
-  return low === "::" || low === "::1" || /^f[cd]/.test(low) || /^fe[89ab]/.test(low) || low.startsWith("ff") || low.startsWith("64:ff9b:") || low.startsWith("2002:");
+  // NAT64 (64:ff9b::/96) and 6to4 (2002::/16) carry an IPv4 address inside, which may well be a private one. So do
+  // ::ffff:0:0/96 and ::/96 written in hex, as URL parsing writes them ([::ffff:127.0.0.1] becomes ::ffff:7f00:1):
+  // no public API lives under ::/8, so all of it is refused.
+  return low.startsWith("::") || /^f[cd]/.test(low) || /^fe[89ab]/.test(low) || low.startsWith("ff") || low.startsWith("64:ff9b:") || low.startsWith("2002:");
 };
 
 /**
