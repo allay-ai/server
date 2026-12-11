@@ -290,10 +290,19 @@ const environment = (admin: AdminDeps) => ({
   version: VERSION,
 });
 
-const testValue = (ctx: Context, values: Record<string, unknown>, key: Parameters<AdminDeps["settings"]["get"]>[0]) => {
+type Key = Parameters<AdminDeps["settings"]["get"]>[0];
+
+const testValue = (ctx: Context, values: Record<string, unknown>, key: Key) => {
   const given = values[key];
   // A blank secret field means “the one already set”.
   return typeof given === "string" && given.trim() ? given.trim() : ctx.admin.settings.get(key);
+};
+
+/** A blank secret means the kept one only at the address it already goes to, as a save asks too (SECRET_OF_URL). */
+const testSecret = (ctx: Context, values: Record<string, unknown>, key: Key, url: Key) => {
+  const given = values[key];
+  if (typeof given === "string" && given.trim()) return given.trim();
+  return String(testValue(ctx, values, url)) === String(ctx.admin.settings.get(url)) ? ctx.admin.settings.get(key) : undefined;
 };
 
 export const settingsRoutes: Route[] = [
@@ -362,7 +371,7 @@ export const settingsRoutes: Route[] = [
           return Response.json(
             await checkModel(
               {
-                apiKey: testValue(ctx, values, "OPENROUTER_API_KEY") as string | undefined,
+                apiKey: testSecret(ctx, values, "OPENROUTER_API_KEY", "OPENROUTER_API_URL") as string | undefined,
                 baseURL: String(testValue(ctx, values, "OPENROUTER_API_URL")),
                 model: String(testValue(ctx, values, "OPENROUTER_API_MODEL")),
               },
@@ -375,7 +384,7 @@ export const settingsRoutes: Route[] = [
           const test = values.TELEGRAM_TEST_ENV;
           return Response.json(
             await checkBot({
-              token: testValue(ctx, values, "TELEGRAM_BOT_TOKEN") as string | undefined,
+              token: testSecret(ctx, values, "TELEGRAM_BOT_TOKEN", "TELEGRAM_API_URL") as string | undefined,
               base: String(testValue(ctx, values, "TELEGRAM_API_URL")),
               test: typeof test === "boolean" ? test : ctx.admin.settings.get("TELEGRAM_TEST_ENV"),
             }),

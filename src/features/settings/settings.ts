@@ -56,6 +56,9 @@ export const parseValue = (definition: SettingDefinition, raw: unknown): Parsed 
 };
 
 /** Rules between settings, and the ones the code needs beyond a single field. */
+/** The address each kept key goes to: changing one asks for its key again. */
+export const SECRET_OF_URL: Partial<Record<SettingKey, SettingKey>> = { OPENROUTER_API_URL: "OPENROUTER_API_KEY", TELEGRAM_API_URL: "TELEGRAM_BOT_TOKEN" };
+
 export const crossCheck = (get: (key: SettingKey) => unknown): Record<string, string> => {
   const errors: Record<string, string> = {};
   const model = String(get("OPENROUTER_API_MODEL") ?? "");
@@ -263,6 +266,12 @@ export class Settings {
       return { ok: false, code: locked ? "LOCKED" : "INVALID", errors, message: "Some settings aren't valid" };
     }
     const next = (key: SettingKey) => this.fromEnv(key) ?? (DEFINITIONS[key].type === "secret" ? plainSecrets.get(key) : values[key]) ?? this.fallback(key);
+    // A kept key goes only where it went before: a new address takes its key again in the same save, so an admin, who
+    // sees a key's last four characters only, can't send the whole of it to a host of their own.
+    const moved = Object.entries(SECRET_OF_URL).filter(([url, secret]) => touched.includes(url as SettingKey) && !touched.includes(secret) && next(url as SettingKey) !== this.get(url as SettingKey) && !!this.get(secret));
+    if (moved.length) {
+      return { ok: false, code: "INVALID", errors: Object.fromEntries(moved.map(([url, secret]) => [url, `enter ${secret} again to use a new address`])), message: "Some settings aren't valid" };
+    }
     // Only what this save touches: a rule the environment already breaks shouldn't block an unrelated field.
     const sessions = touched.some((key) => key.startsWith("CHAT_"));
     const relevant = Object.entries(crossCheck(next)).filter(([key]) => touched.includes(key as SettingKey) || (sessions && key.startsWith("CHAT_")));
