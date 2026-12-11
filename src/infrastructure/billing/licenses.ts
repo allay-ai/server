@@ -100,14 +100,24 @@ export const mongoLicenses: LicenseStore = {
   },
   async pay(payment, grants) {
     try {
-      await PaymentModel.create(payment);
+      await PaymentModel.create({ ...payment, granted: false });
     } catch (error) {
       // The unique charge id: Telegram delivered this payment twice.
       if ((error as { code?: number }).code !== 11000) throw error;
-      const known = await PaymentModel.findOne({ charge_id: payment.charge_id }).lean<PaymentRecord>();
-      if (!known || known.refunded_at || (await GrantModel.exists({ payment: payment.charge_id }))) return false;
     }
-    await GrantModel.insertMany(grants.map((g) => ({ ...g, id: id(), license: payment.license, payment: payment.charge_id, spent: 0 })));
+    // One delivery claims the grants, even when two arrive at once; one that failed halfway lets the next try again.
+    const claimed = await PaymentModel.findOneAndUpdate(
+      { charge_id: payment.charge_id, granted: { $ne: true }, refunded_at: { $exists: false } },
+      { $set: { granted: true } },
+    ).lean<PaymentRecord>();
+    // A payment from before 6.36 has no mark, only its grants.
+    if (!claimed || (await GrantModel.exists({ payment: payment.charge_id }))) return false;
+    try {
+      await GrantModel.insertMany(grants.map((g) => ({ ...g, id: id(), license: payment.license, payment: payment.charge_id, spent: 0 })));
+    } catch (error) {
+      await PaymentModel.updateOne({ charge_id: payment.charge_id }, { $set: { granted: false } });
+      throw error;
+    }
     return true;
   },
   async payment(chargeId) {

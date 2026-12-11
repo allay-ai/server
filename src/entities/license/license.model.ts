@@ -85,6 +85,8 @@ export interface PaymentDocument {
   at: Date;
   recurring: boolean;
   refunded_at?: Date;
+  /** Set once by the delivery that opens the payment's budget windows, so a second delivery at the same moment can't. */
+  granted?: boolean;
 }
 
 const paymentSchema = new Schema<PaymentDocument>({
@@ -96,6 +98,7 @@ const paymentSchema = new Schema<PaymentDocument>({
   at: { type: Date, default: Date.now },
   recurring: { type: Boolean, default: false },
   refunded_at: Date,
+  granted: Boolean,
 });
 
 paymentSchema.index({ at: -1 });

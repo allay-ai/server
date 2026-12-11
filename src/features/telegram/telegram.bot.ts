@@ -257,7 +257,11 @@ const parsePayload = (payload: string) => {
 const preCheckout = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["pre_checkout_query"]>) => {
   const { plan, license } = parsePayload(query.invoice_payload);
   const known = license ? await billing.licenses.get(license) : null;
-  const ok = !!plan && !!known && sells(known, plan) && !known.blocked_at && !known.revoked_at && query.currency === "XTR" && query.total_amount === plan.stars;
+  // Only the license's own Telegram account pays for it: an invoice link someone kept or was forwarded can't tie another
+  // account's subscription to the license, and a subscription that outlived a handover stops renewing.
+  const ok =
+    !!plan && !!known && sells(known, plan) && !known.blocked_at && !known.revoked_at && known.telegram_user_id === query.from.id &&
+    query.currency === "XTR" && query.total_amount === plan.stars;
   await api.call("answerPreCheckoutQuery", {
     pre_checkout_query_id: query.id,
     ok,
@@ -290,7 +294,8 @@ const paid = async (billing: Billing, api: TelegramApi, chat: number, from: Tele
     plan: plan.id,
     last_payment_at: now,
     ...(plan.subscription ? { renews: true } : {}),
-    ...(payment.is_first_recurring ? { subscription_charge_id: payment.telegram_payment_charge_id } : {}),
+    // The bot stops and resumes this charge for the license's owner, so only the owner's own subscription goes here.
+    ...(payment.is_first_recurring && from.id === license.telegram_user_id ? { subscription_charge_id: payment.telegram_payment_charge_id } : {}),
   });
   logger.info(`License ${license.id} paid ${payment.total_amount} Stars for ${plan.id}${recurring ? " (subscription)" : ""}`);
   paymentMade(`license:${license.id}`, plan.id, payment.total_amount, recurring && !payment.is_first_recurring ? "renewal" : "payment");
