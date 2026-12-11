@@ -287,7 +287,9 @@ export const billingRoutes: Route[] = [
       const input = grantSchema.safeParse(await body(ctx.req));
       if (!input.success) return error(400, "BAD_REQUEST", "Give usd (up to 1000) and days (1–366), or plan infinity");
       const infinity = "plan" in input.data;
-      if (infinity && !allows(ctx.me!.role, "owner")) return error(403, "FORBIDDEN", "Only an owner grants Infinity");
+      // Infinity's budget is the owner's to give, by name or by numbers.
+      const asLarge = "plan" in input.data || input.data.usd >= infinityBudget();
+      if (asLarge && !allows(ctx.me!.role, "owner")) return error(403, "FORBIDDEN", "Only an owner grants Infinity or a budget as large");
       const usd = "plan" in input.data ? infinityBudget() : input.data.usd;
       const days = "plan" in input.data ? INFINITY_DAYS : input.data.days;
       const now = ctx.deps.billing.now();
