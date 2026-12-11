@@ -7,6 +7,7 @@ import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { Net } from "./byok";
 import { Limiter, byokLimiter, byokTotalLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, trialLimiter, writesLimiter } from "./limits";
 import type { Trials } from "./trial/trial";
+import type { PaymentMethod } from "./methods";
 import { type LicenseKind, type Quota, allocate, kindOf, quotaOf } from "./plans";
 
 /** Everything billing needs; production builds it from the environment, tests from fakes. */
@@ -28,6 +29,8 @@ export interface Billing {
   limits: { byok: Limiter; byokTotal: Limiter; hosted: Limiter; licenses: Limiter; licensesTotal: Limiter; writes: Limiter; trial: Limiter };
   /** Servers' fingerprints for trials (since 6.37). */
   trials: Trials;
+  /** Card payments (since 6.37), when the card provider is set up; Stars go through `bot.api`. */
+  card?: PaymentMethod;
   now: () => Date;
 }
 

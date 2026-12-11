@@ -1,11 +1,12 @@
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
 import { type Billing, quotaFor, serverName, sha256 } from "../billing/billing";
-import { type Plan, kindOf, planOf, plans, soloOn, windowsFor } from "../billing/plans";
+import { type Plan, kindOf, planOf, plans, soloOn } from "../billing/plans";
+import { methodOf } from "../billing/methods";
+import { book, refundPayment, renewing, stopRenewal, unbook } from "../billing/payments";
 import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
 import { settings } from "../settings/settings";
 import { PLAN_NAMES, dateIn, fill, languageOf, textsOf } from "./telegram.texts";
-import { paymentMade } from "../../infrastructure/telemetry/signals";
 
 /** Telegram allows only this period for Stars subscriptions: 30 days. */
 const SUBSCRIPTION_PERIOD = 2_592_000;
@@ -45,8 +46,8 @@ const sells = (license: LicenseRecord, plan: Plan) => forSale(license).some((p) 
  * the bot could stop only the newer one. Pre-checkout doesn't ask this, so the running subscription's renewals pass.
  */
 const offered = async (billing: Billing, license: LicenseRecord): Promise<Plan[]> => {
-  const renewing = license.renews && !!license.subscription_charge_id && (await quotaFor(billing, license)).active;
-  return forSale(license).filter((plan) => !(renewing && plan.subscription));
+  const busy = await renewing(billing, license);
+  return forSale(license).filter((plan) => !(busy && plan.subscription));
 };
 
 const planButtons = (language: string, license: LicenseRecord, offer: Plan[]): Button[][] =>
@@ -83,24 +84,10 @@ const claim = async (billing: Billing, api: TelegramApi, chat: number, from: Tel
   return showPlans(billing, api, chat, language, { ...license, telegram_user_id: from.id });
 };
 
-/**
- * Stops a license's subscription in Telegram and in the books: a server taken over in the bot, blocked, or deleted in the
- * panel. What was paid stays until its end. Telegram may refuse a subscription that's over already; that's fine.
- */
-export const stopRenewal = async (billing: Billing, api: TelegramApi, license: LicenseRecord) => {
-  const payment = license.subscription_charge_id ? await billing.licenses.payment(license.subscription_charge_id) : null;
-  if (payment && license.renews) {
-    await api
-      .call("editUserStarSubscription", { user_id: payment.telegram_user_id, telegram_payment_charge_id: payment.charge_id, is_canceled: true })
-      .catch(() => undefined);
-  }
-  if (license.renews) await billing.licenses.update(license.id, { renews: false, stopped_at: billing.now() });
-};
-
 /** A server goes to another Telegram account: the previous one's renewal stops, and it hears why. */
 const handOver = async (billing: Billing, api: TelegramApi, license: LicenseRecord) => {
   const renewed = license.renews && !!license.subscription_charge_id;
-  await stopRenewal(billing, api, license);
+  await stopRenewal(billing, license);
   await billing.licenses.update(license.id, { subscription_charge_id: undefined });
   logger.info(`License ${license.id} moved to another Telegram account${renewed ? "; its renewal stopped" : ""}`);
   if (license.telegram_chat_id === undefined) return;
@@ -219,7 +206,8 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
   if (action === "release") return release(billing, api, chat, language, license);
   if (action === "stop" || action === "resume") {
     const payment = license.subscription_charge_id ? await billing.licenses.payment(license.subscription_charge_id) : null;
-    if (!payment) return say(api, chat, `⚠️ ${t.unavailable}`);
+    // A card subscription stops in the card provider's portal, never here.
+    if (!payment || methodOf(payment) !== "stars") return say(api, chat, `⚠️ ${t.unavailable}`);
     await api.call("editUserStarSubscription", {
       user_id: payment.telegram_user_id,
       telegram_payment_charge_id: payment.charge_id,
@@ -269,146 +257,38 @@ const preCheckout = async (billing: Billing, api: TelegramApi, query: NonNullabl
   });
 };
 
-/** Credits a period once per charge id; Telegram may deliver the same payment twice. */
+/** Books a Stars payment once per charge id; Telegram may deliver the same payment twice. */
 const paid = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, payment: SuccessfulPayment) => {
-  const { plan, license: licenseId } = parsePayload(payment.invoice_payload);
+  const [plan, licenseId] = payment.invoice_payload.split(":");
   const license = licenseId ? await billing.licenses.get(licenseId) : null;
-  if (!plan || !license || license.revoked_at) return giveBack(api, chat, from, payment);
-  const now = billing.now();
-  const before = await quotaFor(billing, license);
-  const recurring = !!payment.is_recurring;
-  const fresh = await billing.licenses.pay(
-    {
-      charge_id: payment.telegram_payment_charge_id,
-      license: license.id,
-      plan: plan.id,
-      stars: payment.total_amount,
-      telegram_user_id: from.id,
-      at: now,
-      recurring,
-    },
-    windowsFor(plan, now, before.active ? before.paidUntil : null),
-  );
-  if (!fresh) return;
-  await billing.licenses.update(license.id, {
-    plan: plan.id,
-    last_payment_at: now,
-    ...(plan.subscription ? { renews: true } : {}),
-    // The bot stops and resumes this charge for the license's owner, so only the owner's own subscription goes here.
-    ...(payment.is_first_recurring && from.id === license.telegram_user_id ? { subscription_charge_id: payment.telegram_payment_charge_id } : {}),
+  const booked = await book(billing, {
+    method: "stars",
+    charge_id: payment.telegram_payment_charge_id,
+    license: licenseId ?? "",
+    plan: plan ?? "",
+    stars: payment.total_amount,
+    telegram_user_id: from.id,
+    recurring: !!payment.is_recurring,
+    first: !!payment.is_first_recurring,
+    // The bot stops and resumes this charge for the license's owner, so only the owner's own subscription counts.
+    owner: !!license && from.id === license.telegram_user_id,
   });
-  logger.info(`License ${license.id} paid ${payment.total_amount} Stars for ${plan.id}${recurring ? " (subscription)" : ""}`);
-  paymentMade(`license:${license.id}`, plan.id, payment.total_amount, recurring && !payment.is_first_recurring ? "renewal" : "payment");
-  const after = await quotaFor(billing, license);
-  const language = license.language ?? languageOf(from.language_code);
+  if (booked.kind === "returned") {
+    const language = languageOf(from.language_code);
+    return void (await say(api, chat, `↩️ ${fill(textsOf(language).returned, { stars: payment.total_amount })}`).catch(() => undefined));
+  }
+  if (booked.kind === "again") return;
+  const language = booked.license.language ?? languageOf(from.language_code);
   const t = textsOf(language);
-  const renewal = recurring && !payment.is_first_recurring;
-  await say(api, chat, `${renewal ? "🔁" : "🎉"} ${fill(renewal ? t.renewed : t.paid, { server: serverName(license), date: dateIn(language, after.paidUntil ?? now) })}`, [
+  await say(api, chat, `${booked.renewal ? "🔁" : "🎉"} ${fill(booked.renewal ? t.renewed : t.paid, { server: serverName(booked.license), date: dateIn(language, booked.paidUntil) })}`, [
     [{ text: t.servers_button, callback_data: "list" }],
   ]);
-};
-
-/**
- * A payment nothing can serve: its license was deleted or revoked while a subscription still renewed, or the payload
- * names no plan. Its Stars go back at once, and so does the subscription, so it doesn't come again.
- */
-const giveBack = async (api: TelegramApi, chat: number, from: TelegramUser, payment: SuccessfulPayment) => {
-  const charge = payment.telegram_payment_charge_id;
-  logger.warn(`Payment ${charge} has no license to serve (${payment.invoice_payload}); refunding it`);
-  if (payment.is_recurring) {
-    await api.call("editUserStarSubscription", { user_id: from.id, telegram_payment_charge_id: charge, is_canceled: true }).catch(() => undefined);
-  }
-  await api.call("refundStarPayment", { user_id: from.id, telegram_payment_charge_id: charge });
-  const language = languageOf(from.language_code);
-  await say(api, chat, `↩️ ${fill(textsOf(language).returned, { stars: payment.total_amount })}`).catch(() => undefined);
-};
-
-/** Takes a payment back from the books: a refund we made, or one Telegram reports. */
-const unbook = async (billing: Billing, chargeId: string) => {
-  const payment = await billing.licenses.refund(chargeId, billing.now());
-  if (!payment) return null;
-  const license = await billing.licenses.get(payment.license);
-  if (license?.subscription_charge_id && payment.recurring) await billing.licenses.update(license.id, { renews: false });
-  logger.info(`Payment ${chargeId} of license ${payment.license} refunded`);
-  paymentMade(`license:${payment.license}`, payment.plan, payment.stars, "refund");
-  return { payment, license };
-};
-
-/**
- * Returns a payment's Stars and closes what they paid for, stopping the subscription it belonged to:
- * the bot's /refund and the admin panel's button. Null when there's no such payment or it's refunded already.
- */
-export const refundPayment = async (billing: Billing, api: TelegramApi, chargeId: string) => {
-  const payment = await billing.licenses.payment(chargeId);
-  if (!payment || payment.refunded_at) return null;
-  await api.call("refundStarPayment", { user_id: payment.telegram_user_id, telegram_payment_charge_id: chargeId });
-  if (payment.recurring) {
-    const license = await billing.licenses.get(payment.license);
-    if (license?.subscription_charge_id) {
-      await api
-        .call("editUserStarSubscription", {
-          user_id: payment.telegram_user_id,
-          telegram_payment_charge_id: license.subscription_charge_id,
-          is_canceled: true,
-        })
-        .catch(() => undefined);
-    }
-  }
-  const done = await unbook(billing, chargeId);
-  return { payment, license: done?.license ?? null };
-};
-
-export class LicenseRefundFailure extends Error {
-  constructor(
-    readonly refunded: number,
-    readonly left: number,
-    cause: Error,
-  ) {
-    super(cause.message);
-  }
-}
-
-/**
- * Returns every payment of a license that isn't refunded yet, stops its subscription, and revokes it, so its key stops
- * working and the server takes a new license. When Telegram refuses one payment, the license stays as it is and
- * `LicenseRefundFailure` says how many went back; trying again returns the rest.
- */
-export const refundLicense = async (billing: Billing, api: TelegramApi, license: LicenseRecord) => {
-  const payments = (await billing.licenses.payments({ license: license.id, limit: 100_000 })).filter((p) => !p.refunded_at);
-  let stars = 0;
-  let refunded = 0;
-  // Who paid what: a server taken over in the bot may have had more than one payer.
-  const payers = new Map<number, number>();
-  for (const payment of payments) {
-    const done = await refundPayment(billing, api, payment.charge_id).catch((failure: Error) => {
-      throw new LicenseRefundFailure(refunded, payments.length - refunded, failure);
-    });
-    if (!done) continue;
-    stars += payment.stars;
-    refunded++;
-    payers.set(payment.telegram_user_id, (payers.get(payment.telegram_user_id) ?? 0) + payment.stars);
-  }
-  const now = await billing.licenses.get(license.id);
-  // A subscription whose own payment went back earlier still renews until someone cancels it.
-  if (now?.renews && now.subscription_charge_id && now.telegram_user_id !== undefined) {
-    await api
-      .call("editUserStarSubscription", { user_id: now.telegram_user_id, telegram_payment_charge_id: now.subscription_charge_id, is_canceled: true })
-      .catch(() => undefined);
-  }
-  await billing.licenses.update(license.id, { revoked_at: billing.now(), renews: false, claim_hash: undefined, claim_expires: undefined });
-  logger.info(`License ${license.id} revoked after refunding ${refunded} payments`);
-  // A private chat's id is its user's, so each payer hears in the chat they paid from; the language is the account's.
-  for (const [payer, back] of payers) {
-    const language = (payer === license.telegram_user_id ? license.language : undefined) ?? "en";
-    await say(api, payer, `↩️ ${fill(textsOf(language).revoked, { stars: back, server: serverName(license) })}`).catch(() => undefined);
-  }
-  return { stars, payments: refunded };
 };
 
 /** /refund <charge id>, for the bot's admins only. */
 const refund = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, chargeId: string) => {
   if (!billing.bot.admins.includes(from.id)) return;
-  const done = await refundPayment(billing, api, chargeId);
+  const done = await refundPayment(billing, chargeId);
   if (!done) return say(api, chat, `No such payment, or it's refunded already: ${chargeId}`);
   const server = done.license ? serverName(done.license) : done.payment.license;
   return say(api, chat, fill(textsOf(languageOf(from.language_code)).refunded, { stars: done.payment.stars, server }));

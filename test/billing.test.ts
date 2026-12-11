@@ -11,7 +11,8 @@ import { Limiter } from "../src/features/billing/limits";
 import { allocate, planOf, quotaOf, windowsFor } from "../src/features/billing/plans";
 import { handleChat, handleToolResult } from "../src/features/chat/chat.controller";
 import { handleHealth } from "../src/features/health/health.controller";
-import { handleUpdate, refundLicense } from "../src/features/telegram/telegram.bot";
+import { handleUpdate } from "../src/features/telegram/telegram.bot";
+import { refundLicense } from "../src/features/billing/payments";
 import type { TelegramApi } from "../src/features/telegram/telegram.client";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { handleConsent, handleMemories, handleMemory, handleSession, handleUser } from "../src/features/users/users.controller";
@@ -607,7 +608,7 @@ describe("the Telegram bot", () => {
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     await h.pay("week", "charge-1");
     const license = (await h.billing.licenses.get(h.created.license_id))!;
-    const done = await refundLicense(h.billing, h.telegram.api, license);
+    const done = await refundLicense(h.billing, license);
     expect(done).toEqual({ stars: planOf("week")!.stars, payments: 1 });
     expect(h.telegram.last("sendMessage").text).toContain("revoked");
 

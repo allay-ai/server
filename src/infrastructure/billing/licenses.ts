@@ -18,8 +18,15 @@ export interface PaymentRecord {
   charge_id: string;
   license: string;
   plan: string;
+  /** Since 6.37: `card`; absent means Stars. */
+  method?: "card";
   stars: number;
-  telegram_user_id: number;
+  /** A card payment's amount in minor units, its currency, and the provider's subscription and customer. */
+  amount?: number;
+  currency?: string;
+  subscription?: string;
+  customer?: string;
+  telegram_user_id?: number;
   at: Date;
   recurring: boolean;
   refunded_at?: Date;

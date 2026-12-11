@@ -90,13 +90,24 @@ const grantSchema = new Schema<GrantDocument>({
 // The trials' windows read every trial of the last 30 days.
 grantSchema.index({ trial: 1, starts: -1 }, { partialFilterExpression: { trial: true } });
 
-/** A Telegram Stars payment; the charge id is what a refund needs. */
+/** A payment: Telegram Stars, or since 6.37 a card. The charge id is what a refund needs. */
 export interface PaymentDocument {
+  /** Telegram's charge id for Stars; the card provider's order id for a card. */
   charge_id: string;
   license: string;
   plan: string;
+  /** Since 6.37: `card`; absent for Stars, as every payment before. */
+  method?: "card";
+  /** Stars paid; 0 for a card. */
   stars: number;
-  telegram_user_id: number;
+  /** A card payment's amount in minor units (cents) and its currency. */
+  amount?: number;
+  currency?: string;
+  /** The card provider's subscription and customer this payment belongs to. */
+  subscription?: string;
+  customer?: string;
+  /** Who paid in Telegram; a card payment has none. */
+  telegram_user_id?: number;
   at: Date;
   recurring: boolean;
   refunded_at?: Date;
@@ -108,8 +119,13 @@ const paymentSchema = new Schema<PaymentDocument>({
   charge_id: { type: String, required: true, unique: true },
   license: { type: String, required: true, index: true },
   plan: { type: String, required: true },
+  method: { type: String, enum: ["card"] },
   stars: { type: Number, required: true },
-  telegram_user_id: { type: Number, required: true },
+  amount: Number,
+  currency: String,
+  subscription: { type: String, index: { sparse: true } },
+  customer: String,
+  telegram_user_id: Number,
   at: { type: Date, default: Date.now },
   recurring: { type: Boolean, default: false },
   refunded_at: Date,

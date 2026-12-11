@@ -1,0 +1,205 @@
+import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
+import { paymentMade } from "../../infrastructure/telemetry/signals";
+import { logger } from "../../shared/logging/logger";
+import { starsMethod } from "../telegram/telegram.method";
+import { type Billing, quotaFor } from "./billing";
+import { type PaymentMethod, type PaymentMethodId, methodOf } from "./methods";
+import { type Plan, planOf, windowsFor } from "./plans";
+
+/**
+ * The rules about money that hold however a server pays (the billing audit of 6.18.4, lifted above Stars in 6.37):
+ * a payment counts once, a payment for a license that's gone goes back, one subscription renews a license at a time,
+ * a takeover stops the old payer's renewal, and blocking or deleting a license stops its renewal. Each method only
+ * talks to its provider (`methods.ts`).
+ */
+
+/** The method that handles [id] now: Stars while the bot runs, a card once the card provider is set up. */
+export const methodFor = (billing: Billing, id: PaymentMethodId): PaymentMethod | undefined =>
+  id === "card" ? billing.card : billing.bot.api ? starsMethod(billing.bot.api) : undefined;
+
+/** A method's provider isn't set up here: Stars without the bot, a card without the card provider. */
+export class MethodUnavailable extends Error {
+  constructor(readonly method: PaymentMethodId) {
+    super(method === "stars" ? "The payment bot isn't running, so Telegram can't return the Stars" : "The card provider isn't set up");
+  }
+}
+
+const methodOrFail = (billing: Billing, id: PaymentMethodId) => {
+  const method = methodFor(billing, id);
+  if (!method) throw new MethodUnavailable(id);
+  return method;
+};
+
+/** The payment that started a license's subscription, which says how it renews. */
+export const subscriptionOf = async (billing: Billing, license: LicenseRecord) =>
+  license.subscription_charge_id ? billing.licenses.payment(license.subscription_charge_id) : null;
+
+/** Whether a subscription renews [license] now: then nothing sells it a second one, which would be charged alongside. */
+export const renewing = async (billing: Billing, license: LicenseRecord) =>
+  license.renews && !!license.subscription_charge_id && (await quotaFor(billing, license)).active;
+
+/**
+ * Stops a license's subscription at its provider and in the books: a server taken over, blocked, or deleted, or a
+ * newer subscription. What was paid stays until its end. A provider may refuse a subscription that's over already.
+ */
+export const stopRenewal = async (billing: Billing, license: LicenseRecord) => {
+  const payment = await subscriptionOf(billing, license);
+  if (payment && license.renews) await methodFor(billing, methodOf(payment))?.stopRenewal(payment).catch(() => undefined);
+  if (license.renews) await billing.licenses.update(license.id, { renews: false, stopped_at: billing.now() });
+};
+
+/** A payment as its provider delivered it, before the books know it. */
+export interface Booking {
+  method: PaymentMethodId;
+  charge_id: string;
+  license: string;
+  plan: string;
+  stars: number;
+  amount?: number;
+  currency?: string;
+  subscription?: string;
+  customer?: string;
+  telegram_user_id?: number;
+  /** Part of a subscription, the first payment or a renewal. */
+  recurring: boolean;
+  /** The first payment of a subscription. */
+  first: boolean;
+  /**
+   * Whether this payer may own the license's subscription: its own Telegram account for Stars, a checkout the backend
+   * made for the license for a card. Anyone else's subscription is never the license's to stop or resume.
+   */
+  owner: boolean;
+}
+
+export type Booked =
+  | { kind: "booked"; license: LicenseRecord; plan: Plan; renewal: boolean; paidUntil: Date }
+  /** Delivered before: it counted then. */
+  | { kind: "again" }
+  /** Nothing to serve: the money and the subscription went back. */
+  | { kind: "returned" };
+
+const recordOf = (booking: Booking, at: Date): PaymentRecord => ({
+  charge_id: booking.charge_id,
+  license: booking.license,
+  plan: booking.plan,
+  ...(booking.method === "card" ? { method: "card" as const } : {}),
+  stars: booking.stars,
+  ...(booking.amount !== undefined ? { amount: booking.amount } : {}),
+  ...(booking.currency ? { currency: booking.currency } : {}),
+  ...(booking.subscription ? { subscription: booking.subscription } : {}),
+  ...(booking.customer ? { customer: booking.customer } : {}),
+  ...(booking.telegram_user_id !== undefined ? { telegram_user_id: booking.telegram_user_id } : {}),
+  at,
+  recurring: booking.recurring,
+});
+
+/**
+ * A payment nothing can serve: its license was deleted or revoked while a subscription still renewed, or it names no
+ * plan. The money goes back at once, and so does the subscription, so it doesn't come again.
+ */
+const giveBack = async (billing: Billing, booking: Booking) => {
+  logger.warn(`Payment ${booking.charge_id} has no license to serve; refunding it`);
+  const method = methodOrFail(billing, booking.method);
+  const payment = recordOf(booking, billing.now());
+  if (booking.recurring) await method.stopRenewal(payment).catch(() => undefined);
+  await method.refund(payment);
+};
+
+/** Books a payment once per charge id, and opens the windows it bought; providers may deliver a payment twice. */
+export const book = async (billing: Billing, booking: Booking): Promise<Booked> => {
+  const plan = planOf(booking.plan);
+  const license = await billing.licenses.get(booking.license);
+  if (!plan || !license || license.revoked_at) {
+    await giveBack(billing, booking);
+    return { kind: "returned" };
+  }
+  const now = billing.now();
+  const before = await quotaFor(billing, license);
+  const fresh = await billing.licenses.pay(recordOf(booking, now), windowsFor(plan, now, before.active ? before.paidUntil : null));
+  if (!fresh) return { kind: "again" };
+  const starts = booking.first && booking.owner;
+  // One subscription at a time: a new one stops whatever renewed before, however it was paid.
+  if (starts && license.renews && license.subscription_charge_id && license.subscription_charge_id !== booking.charge_id) await stopRenewal(billing, license);
+  await billing.licenses.update(license.id, {
+    plan: plan.id,
+    last_payment_at: now,
+    ...(plan.subscription ? { renews: true } : {}),
+    // Only the owner's own subscription goes here, since only it is the license's to stop and resume.
+    ...(starts ? { subscription_charge_id: booking.charge_id, stopped_at: undefined } : {}),
+  });
+  const renewal = booking.recurring && !booking.first;
+  logger.info(`License ${license.id} paid ${booking.method === "card" ? "by card" : `${booking.stars} Stars`} for ${plan.id}${booking.recurring ? " (subscription)" : ""}`);
+  paymentMade(`license:${license.id}`, plan.id, booking.stars, renewal ? "renewal" : "payment");
+  const after = await quotaFor(billing, license);
+  return { kind: "booked", license: (await billing.licenses.get(license.id)) ?? license, plan, renewal, paidUntil: after.paidUntil ?? now };
+};
+
+/** Takes a payment back from the books: a refund we made, or one the provider reports. */
+export const unbook = async (billing: Billing, chargeId: string) => {
+  const payment = await billing.licenses.refund(chargeId, billing.now());
+  if (!payment) return null;
+  const license = await billing.licenses.get(payment.license);
+  if (license?.subscription_charge_id && payment.recurring) await billing.licenses.update(license.id, { renews: false });
+  logger.info(`Payment ${chargeId} of license ${payment.license} refunded`);
+  paymentMade(`license:${payment.license}`, payment.plan, payment.stars, "refund");
+  return { payment, license };
+};
+
+/**
+ * Returns a payment's money and closes what it paid for, stopping the subscription it belonged to: the bot's
+ * /refund and the panel's button. Null when there's no such payment or it's refunded already.
+ */
+export const refundPayment = async (billing: Billing, chargeId: string) => {
+  const payment = await billing.licenses.payment(chargeId);
+  if (!payment || payment.refunded_at) return null;
+  await methodOrFail(billing, methodOf(payment)).refund(payment);
+  if (payment.recurring) {
+    const license = await billing.licenses.get(payment.license);
+    const subscription = license ? await subscriptionOf(billing, license) : null;
+    if (subscription) await methodFor(billing, methodOf(subscription))?.stopRenewal(subscription).catch(() => undefined);
+  }
+  const done = await unbook(billing, chargeId);
+  return { payment, license: done?.license ?? null };
+};
+
+export class LicenseRefundFailure extends Error {
+  constructor(
+    readonly refunded: number,
+    readonly left: number,
+    cause: Error,
+  ) {
+    super(cause.message);
+  }
+}
+
+/**
+ * Returns every payment of a license that isn't refunded yet, stops its subscription, and revokes it, so its key stops
+ * working and the server takes a new license. When a provider refuses one payment, the license stays as it is and
+ * `LicenseRefundFailure` says how many went back; trying again returns the rest.
+ */
+export const refundLicense = async (billing: Billing, license: LicenseRecord) => {
+  const payments = (await billing.licenses.payments({ license: license.id, limit: 100_000 })).filter((p) => !p.refunded_at);
+  let stars = 0;
+  const returned: PaymentRecord[] = [];
+  for (const payment of payments) {
+    const done = await refundPayment(billing, payment.charge_id).catch((failure: Error) => {
+      throw new LicenseRefundFailure(returned.length, payments.length - returned.length, failure);
+    });
+    if (!done) continue;
+    stars += payment.stars;
+    returned.push(payment);
+  }
+  const now = await billing.licenses.get(license.id);
+  // A subscription whose own payment went back earlier still renews until someone stops it.
+  if (now?.renews) {
+    const subscription = await subscriptionOf(billing, now);
+    if (subscription) await methodFor(billing, methodOf(subscription))?.stopRenewal(subscription).catch(() => undefined);
+  }
+  await billing.licenses.update(license.id, { revoked_at: billing.now(), renews: false, claim_hash: undefined, claim_expires: undefined });
+  logger.info(`License ${license.id} revoked after refunding ${returned.length} payments`);
+  for (const id of ["stars", "card"] as const) {
+    const mine = returned.filter((p) => methodOf(p) === id);
+    if (mine.length) await methodFor(billing, id)?.notifyRevoked?.(mine, license);
+  }
+  return { stars, payments: returned.length };
+};

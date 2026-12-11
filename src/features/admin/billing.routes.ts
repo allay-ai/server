@@ -2,7 +2,8 @@ import { z } from "zod";
 import { type GrantRecord, type LicenseRecord, type PaymentRecord, windowsOf } from "../../infrastructure/billing/licenses";
 import { type Billing, licenseName, quotaFor, serverName } from "../billing/billing";
 import { INFINITY_DAYS, LICENSE_KINDS, infinityBudget, kindOf, quotaOf } from "../billing/plans";
-import { LicenseRefundFailure, refundLicense, refundPayment, stopRenewal } from "../telegram/telegram.bot";
+import { LicenseRefundFailure, MethodUnavailable, methodFor, refundLicense, refundPayment, stopRenewal } from "../billing/payments";
+import { methodOf } from "../billing/methods";
 import { allows, record } from "./admin";
 import { type Context, type Route, body, error } from "./admin.http";
 import { serversView } from "./insight.routes";
@@ -397,9 +398,8 @@ export const billingRoutes: Route[] = [
         const at = action === "block" ? ctx.deps.billing.now() : undefined;
         await ctx.deps.billing.licenses.update(license.id, { blocked_at: at });
         // A blocked server can't ask, so its subscription must not charge for it; unblocking leaves it to the payer.
-        const api = ctx.deps.billing.bot.api;
-        const stopping = !!at && license.renews && !!api;
-        if (stopping) await stopRenewal(ctx.deps.billing, api!, license);
+        const stopping = !!at && license.renews;
+        if (stopping) await stopRenewal(ctx.deps.billing, license);
         await record(ctx.admin, {
           actor: ctx.me!.username,
           action: `license.${action}`,
@@ -480,12 +480,14 @@ export const billingRoutes: Route[] = [
       if (!license) return error(404, "NOT_FOUND", "No such license");
       if (license.revoked_at) return revoked();
       const { billing } = ctx.deps;
-      if (!(await billing.licenses.payments({ license: license.id, limit: 1 })).length) return error(409, "NOT_PAID", "Nobody paid for this license, so there's nothing to refund");
-      const api = billing.bot.api;
-      if (!api) return error(503, "BOT_OFF", "The payment bot isn't running, so Telegram can't return the Stars");
-      const done = await refundLicense(billing, api, license).catch((failure) => failure as Error);
+      const paid = await billing.licenses.payments({ license: license.id, limit: 100_000 });
+      if (!paid.length) return error(409, "NOT_PAID", "Nobody paid for this license, so there's nothing to refund");
+      // Every way it was paid must be able to give the money back, or the license would stay half refunded.
+      const missing = paid.find((p) => !p.refunded_at && !methodFor(billing, methodOf(p)));
+      if (missing) return error(503, methodOf(missing) === "stars" ? "BOT_OFF" : "CARD_OFF", new MethodUnavailable(methodOf(missing)).message);
+      const done = await refundLicense(billing, license).catch((failure) => failure as Error);
       if (done instanceof LicenseRefundFailure) {
-        return error(502, "TELEGRAM_FAILED", `Refunded ${done.refunded} payments, ${done.left} left; the license stays until all are back. Telegram: ${done.message}`);
+        return error(502, "PROVIDER_FAILED", `Refunded ${done.refunded} payments, ${done.left} left; the license stays until all are back. The provider: ${done.message}`);
       }
       if (done instanceof Error) throw done;
       await record(ctx.admin, {
@@ -519,7 +521,7 @@ export const billingRoutes: Route[] = [
       }
       if (unrefunded.length && !allows(ctx.me!.role, "owner")) return error(403, "FORBIDDEN", "Only an owner can delete a paid license without a refund");
       // Telegram would go on charging for a license that's gone; a renewal that still comes is refunded by the bot.
-      if (license.renews && billing.bot.api) await stopRenewal(billing, billing.bot.api, license);
+      if (license.renews) await stopRenewal(billing, license);
       await billing.licenses.remove(license.id);
       // The servers' fingerprints go with it; a trial another license shares is gone for it too.
       await billing.trials.prints.remove(license.id);
@@ -556,10 +558,9 @@ export const billingRoutes: Route[] = [
     path: "/payments/:id/refund",
     access: "admin",
     handle: hosted(async (ctx) => {
-      const api = ctx.deps.billing.bot.api;
-      if (!api) return error(503, "BOT_OFF", "The payment bot isn't running, so Telegram can't return the Stars");
-      const done = await refundPayment(ctx.deps.billing, api, ctx.params.id).catch((failure) => failure as Error);
-      if (done instanceof Error) return error(502, "TELEGRAM_FAILED", done.message);
+      const done = await refundPayment(ctx.deps.billing, ctx.params.id).catch((failure) => failure as Error);
+      if (done instanceof MethodUnavailable) return error(503, done.method === "stars" ? "BOT_OFF" : "CARD_OFF", done.message);
+      if (done instanceof Error) return error(502, "PROVIDER_FAILED", done.message);
       if (!done) return error(404, "NOT_FOUND", "No such payment, or it's refunded already");
       await record(ctx.admin, {
         actor: ctx.me!.username,

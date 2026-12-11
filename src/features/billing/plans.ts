@@ -25,25 +25,36 @@ export interface Plan {
   /** Dollars per window; a year has twelve windows that refill one after another. */
   budget: number;
   windows: number;
-  /** Paid as a Telegram Stars subscription that renews every 30 days by itself. */
+  /** Paid as a subscription that renews every 30 days by itself: Telegram Stars, or a card every month. */
   subscription: boolean;
+  /** Since 6.37: the price by card in euros, VAT included; null where a card doesn't sell it (weeks, whose fixed fee eats the price). */
+  eur: number | null;
 }
+
+/** A card price setting of 0 means the plan isn't sold by card. */
+const eur = (key: "PLAN_MONTH_EUR" | "PLAN_YEAR_EUR" | "PLAN_SOLO_MONTH_EUR" | "PLAN_SOLO_YEAR_EUR") => settings.get(key) || null;
 
 /**
  * Prices and budgets are settings (PLAN_WEEK_STARS, PLAN_SOLO_WEEK_BUDGET, …); a change never touches periods already
  * paid. Solo plans are the same three for one player; the bot sells them only with SOLO_PLANS on.
  */
 const every = (): Plan[] => [
-  { id: "week", kind: "server", stars: settings.get("PLAN_WEEK_STARS"), days: 7, budget: settings.get("PLAN_WEEK_BUDGET"), windows: 1, subscription: false },
-  { id: "month", kind: "server", stars: settings.get("PLAN_MONTH_STARS"), days: 30, budget: settings.get("PLAN_MONTH_BUDGET"), windows: 1, subscription: true },
-  { id: "year", kind: "server", stars: settings.get("PLAN_YEAR_STARS"), days: 365, budget: settings.get("PLAN_YEAR_BUDGET"), windows: 12, subscription: false },
-  { id: "solo_week", kind: "solo", stars: settings.get("PLAN_SOLO_WEEK_STARS"), days: 7, budget: settings.get("PLAN_SOLO_WEEK_BUDGET"), windows: 1, subscription: false },
-  { id: "solo_month", kind: "solo", stars: settings.get("PLAN_SOLO_MONTH_STARS"), days: 30, budget: settings.get("PLAN_SOLO_MONTH_BUDGET"), windows: 1, subscription: true },
-  { id: "solo_year", kind: "solo", stars: settings.get("PLAN_SOLO_YEAR_STARS"), days: 365, budget: settings.get("PLAN_SOLO_YEAR_BUDGET"), windows: 12, subscription: false },
+  { id: "week", kind: "server", stars: settings.get("PLAN_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_WEEK_BUDGET"), windows: 1, subscription: false },
+  { id: "month", kind: "server", stars: settings.get("PLAN_MONTH_STARS"), eur: eur("PLAN_MONTH_EUR"), days: 30, budget: settings.get("PLAN_MONTH_BUDGET"), windows: 1, subscription: true },
+  { id: "year", kind: "server", stars: settings.get("PLAN_YEAR_STARS"), eur: eur("PLAN_YEAR_EUR"), days: 365, budget: settings.get("PLAN_YEAR_BUDGET"), windows: 12, subscription: false },
+  { id: "solo_week", kind: "solo", stars: settings.get("PLAN_SOLO_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_SOLO_WEEK_BUDGET"), windows: 1, subscription: false },
+  { id: "solo_month", kind: "solo", stars: settings.get("PLAN_SOLO_MONTH_STARS"), eur: eur("PLAN_SOLO_MONTH_EUR"), days: 30, budget: settings.get("PLAN_SOLO_MONTH_BUDGET"), windows: 1, subscription: true },
+  { id: "solo_year", kind: "solo", stars: settings.get("PLAN_SOLO_YEAR_STARS"), eur: eur("PLAN_SOLO_YEAR_EUR"), days: 365, budget: settings.get("PLAN_SOLO_YEAR_BUDGET"), windows: 12, subscription: false },
 ];
 
 /** What a license of [kind] may buy. */
 export const plans = (kind: LicenseKind = "server"): Plan[] => every().filter((plan) => plan.kind === kind);
+
+/** What a license of [kind] may buy by card: the plans with a price in euros. */
+export const cardPlans = (kind: LicenseKind = "server"): Plan[] => plans(kind).filter((plan) => plan.eur !== null);
+
+/** A plan's price for a way of paying: Stars, or euros by card; null where that way doesn't sell it. */
+export const priceOf = (plan: Plan, method: "stars" | "card") => (method === "stars" ? plan.stars : plan.eur);
 
 export const planOf = (id: string): Plan | undefined => every().find((plan) => plan.id === id);
 
