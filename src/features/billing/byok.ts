@@ -1,5 +1,5 @@
 import { isIP } from "node:net";
-import { type ByokProvider, isOpenRouter } from "../../infrastructure/providers/openrouter/openrouter.client";
+import { type ByokProvider, OPENROUTER_URL, isOpenRouter } from "../../infrastructure/providers/openrouter/openrouter.client";
 import { redact } from "../../shared/lib/redact";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
@@ -83,21 +83,23 @@ const CATALOG_TTL = 3_600_000;
 let catalog: { at: number; models: Map<string, CatalogModel> } | undefined;
 
 /** OpenRouter's public model list, kept for an hour. */
-const openrouterCatalog = async (baseURL: string, net: Net): Promise<Map<string, CatalogModel> | undefined> => {
+// Always from OpenRouter's own address: the cache serves every server, so no server's base URL (another path, a query
+// that filters the list) may fill it.
+const openrouterCatalog = async (net: Net): Promise<Map<string, CatalogModel> | undefined> => {
   if (catalog && Date.now() - catalog.at < CATALOG_TTL) return catalog.models;
-  const response = await net.fetch(`${baseURL.replace(/\/$/, "")}/models`);
+  const response = await net.fetch(`${OPENROUTER_URL}/models`);
   if (!response.ok) return undefined;
   const body = (await response.json()) as { data?: CatalogModel[] };
   catalog = { at: Date.now(), models: new Map((body.data ?? []).map((m) => [m.id, m])) };
   return catalog.models;
 };
 
-/** What OpenRouter's catalog says of a model; unknown when the catalog can't be read. */
-export const catalogCheck = async (baseURL: string, model: string, net: Net): Promise<"ok" | "missing" | "no_tools" | "unknown"> => {
+/** What OpenRouter's catalog says of a model; unknown when the catalog can't be read. The catalog is OpenRouter's own, whatever the base URL. */
+export const catalogCheck = async (_baseURL: string, model: string, net: Net): Promise<"ok" | "missing" | "no_tools" | "unknown"> => {
   // A ~ alias, like ~openai/gpt-luna-latest, follows the newest model of a line and isn't in the catalog itself.
   if (model.startsWith("~")) return "unknown";
   try {
-    const models = await openrouterCatalog(baseURL.replace(/\/$/, ""), net);
+    const models = await openrouterCatalog(net);
     if (!models) return "unknown";
     const found = models.get(model);
     if (!found) return "missing";
@@ -116,7 +118,7 @@ const checkOpenRouter = async (provider: ByokProvider, net: Net): Promise<ApiFai
   const base = provider.baseURL.replace(/\/$/, "");
   const key = await net.fetch(`${base}/key`, auth(provider));
   if (refused(key.status)) return new ApiFailure(apierror(API_ERRORS.PROVIDER_AUTH_FAILED));
-  const models = await openrouterCatalog(base, net);
+  const models = await openrouterCatalog(net);
   if (!models) return undefined;
   for (const id of [provider.model, provider.searchModel].filter((m): m is string => !!m)) {
     if (!models.has(id)) return new ApiFailure(apierror(API_ERRORS.MODEL_NOT_FOUND, id));
