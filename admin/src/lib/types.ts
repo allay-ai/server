@@ -287,7 +287,10 @@ export interface License {
   /** When the payer last handed a Solo license to another player in the bot. */
   released_at: string | null;
   plan: string | null;
-  status: "active" | "expired" | "unpaid" | "blocked" | "revoked";
+  /** `trial` since Allay Server 6.37: running on a trial budget alone. */
+  status: "active" | "trial" | "expired" | "unpaid" | "blocked" | "revoked";
+  /** The trial it runs or ran on (6.37), and whether that's a recognised server's; null before its first question. */
+  trial: { shared: boolean } | null;
   paid_until: string | null;
   renews: boolean;
   budget: number;
@@ -304,6 +307,17 @@ export interface License {
   stopped_at: string | null;
   blocked_at: string | null;
   revoked_at: string | null;
+}
+
+/** The trials' shared windows (Allay Server 6.37). */
+export interface TrialPressure {
+  on: boolean;
+  budget: number;
+  days: number;
+  windows: Array<{ days: number; cap: number; used: number }>;
+  active: number;
+  started: number;
+  fits_at: string | null;
 }
 
 export interface Payment {

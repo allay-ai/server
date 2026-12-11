@@ -58,7 +58,8 @@
     "solo_week": "Solo week",
     "solo_month": "Solo month",
     "solo_year": "Solo year",
-    "infinity": "Infinity"
+    "infinity": "Infinity",
+    "trial": "Trial"
   },
   "licenseKinds": {
     "server": "Server",
@@ -504,7 +505,8 @@
       "expired": "Expired",
       "unpaid": "Never paid",
       "blocked": "Blocked",
-      "revoked": "Revoked"
+      "revoked": "Revoked",
+      "trial": "Trial"
     },
     "columns": {
       "server": "Server",
@@ -629,7 +631,40 @@
     "infinityTitle": "Grant Infinity to this license?",
     "infinityText": "Our own plan, never sold: a budget of PLAN_INFINITY_BUDGET for 366 days, from now. The license shows Infinity as its plan.",
     "infinityDone": "Infinity granted.",
-    "noWindows": "No budget given or paid yet."
+    "noWindows": "No budget given or paid yet.",
+    "fromTrial": "Trial",
+    "fromSharedTrial": "Trial of a recognised server",
+    "trial": "Trial",
+    "trialOwn": "Its own",
+    "trialShared": "Shared with a server it was recognised as",
+    "trialNone": "None yet",
+    "giveTrial": "Give a trial",
+    "giveTrialTitle": "Give this license a trial of its own?",
+    "giveTrialText": "For a server that scoring mistook for another. The license gets a new trial budget at once, without scoring, and it counts against the trials' shared windows.",
+    "trialGiven": "Trial given",
+    "prints": "Trial fingerprints",
+    "printsHint": "What trials keep about this license's servers for 365 days: names and MOTDs normalised, the address only as an HMAC. They go when the license is deleted.",
+    "printColumns": {
+      "at": "Seen",
+      "name": "Name",
+      "motd": "MOTD",
+      "players": "Max players",
+      "address": "Address"
+    },
+    "printAddress": "Kept as HMAC",
+    "printNone": "—",
+    "trialWindows": {
+      "title": "Trials",
+      "description": "All trials together, in rolling windows: what they spent plus what running trials still hold.",
+      "off": "Trials are off: TRIAL_BUDGET is 0.",
+      "day": "24 hours",
+      "week": "7 days",
+      "month": "30 days",
+      "summary": "{{budget}} for {{days}} days each. {{active}} running, {{started}} started in 30 days.",
+      "fitsNow": "A new trial fits now.",
+      "fitsAt": "The next trial fits {{when}}.",
+      "never": "A window is smaller than one trial, so no new trial starts."
+    }
   },
   "payments": {
     "title": "Payments",

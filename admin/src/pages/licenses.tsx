@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, Coins, Infinity as InfinityIcon, Megaphone, Pencil, Trash2, Wallet } from "lucide-react";
+import { Ban, Coins, Infinity as InfinityIcon, Megaphone, Pencil, Sparkles, Trash2, Wallet } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -21,7 +21,7 @@ import { api, post } from "@/lib/api";
 import { date, dateTime, number, relative, usd } from "@/lib/format";
 import { showErrors } from "@/lib/forms";
 import { useCan } from "@/lib/session";
-import type { License, Payment, ServerSummary } from "@/lib/types";
+import type { License, Payment, ServerSummary, TrialPressure } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PaymentsTable } from "./payments";
 import { SearchBox } from "./players";
@@ -32,6 +32,7 @@ const LIMIT = 50;
 // Green for paid and running, amber for a lapsed payment, plain for never paid, red for blocked, red outline for revoked.
 const STATUS_COLORS: Record<License["status"], string> = {
   active: "border-success/30 bg-success/15 text-success",
+  trial: "border-primary/30 bg-primary/10 text-primary",
   expired: "border-warning/40 bg-warning/20 text-foreground",
   unpaid: "text-muted-foreground",
   blocked: "",
@@ -50,7 +51,54 @@ const StatusBadge = ({ status }: { status: License["status"] }) => {
 /** The plan in words: one bought or granted, “Granted” for a budget given by hand, “No plan” for none. */
 const usePlan = () => {
   const { t } = useTranslation();
-  return (license: License) => (license.plan ? t(`plans.${license.plan}`, { defaultValue: license.plan }) : license.granted_at ? t("licenses.grantedPlan") : t("licenses.noPlan"));
+  return (license: License) =>
+    license.plan
+      ? t(`plans.${license.plan}`, { defaultValue: license.plan })
+      : license.granted_at
+        ? t("licenses.grantedPlan")
+        : license.status === "trial"
+          ? t("plans.trial")
+          : t("licenses.noPlan");
+};
+
+/**
+ * All trials together against their rolling windows: how full each is, and when the next trial fits. Players never
+ * hear of these limits; a new server that doesn't fit hears of high demand.
+ */
+const TrialCard = () => {
+  const { t } = useTranslation();
+  const query = useQuery({ queryKey: ["trial-pressure"], queryFn: () => api<TrialPressure>("/billing/trial") });
+  const data = query.data;
+  if (!data) return null;
+  const label = (days: number) => t(days === 1 ? "licenses.trialWindows.day" : days === 7 ? "licenses.trialWindows.week" : "licenses.trialWindows.month");
+  const next = !data.on
+    ? t("licenses.trialWindows.off")
+    : !data.fits_at
+      ? t("licenses.trialWindows.never")
+      : new Date(data.fits_at).getTime() <= Date.now() + 1_000
+        ? t("licenses.trialWindows.fitsNow")
+        : t("licenses.trialWindows.fitsAt", { when: relative(data.fits_at) });
+  return (
+    <Card className="gap-4">
+      <CardHeader>
+        <CardTitle className="text-base">{t("licenses.trialWindows.title")}</CardTitle>
+        <CardDescription>{t("licenses.trialWindows.description")}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {data.windows.map((w) => (
+            <div key={w.days} className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{label(w.days)}</span>
+              <BudgetCell spent={w.used} budget={w.cap} />
+            </div>
+          ))}
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {t("licenses.trialWindows.summary", { budget: usd(data.budget), days: number(data.days), active: number(data.active), started: number(data.started) })} {next}
+        </span>
+      </CardContent>
+    </Card>
+  );
 };
 
 /**
@@ -130,6 +178,9 @@ export const LicensesPage = () => {
           </div>
         }
       />
+      <div className="mb-6">
+        <TrialCard />
+      </div>
       {query.isPending && <Loading />}
       {query.error && <ErrorBox error={query.error} />}
       {query.data &&
@@ -452,7 +503,9 @@ const DeleteDialog = ({ id, stars, payments, onRefund }: { id: string; stars: nu
 
 interface LicenseDetail {
   license: License;
-  grants: Array<{ id: string; payment: string | null; budget: number; spent: number; starts: string; ends: string }>;
+  grants: Array<{ id: string; payment: string | null; budget: number; spent: number; starts: string; ends: string; trial: boolean; shared: boolean }>;
+  /** Admins only: what trials keep about the license's servers. */
+  prints: Array<{ at: string; name: string | null; motd: string | null; max_players: number | null; address: boolean }>;
   payments: Payment[];
   servers: ServerSummary[];
 }
@@ -562,6 +615,16 @@ export const LicensePage = () => {
     // A refund that stopped halfway still returned some payments, so the page shows them either way.
     await refresh();
   };
+  const giveTrial = async () => {
+    try {
+      await post(`/licenses/${encodeURIComponent(id)}/trial`);
+      toast.success(t("licenses.trialGiven"));
+      await refresh();
+      await client.invalidateQueries({ queryKey: ["trial-pressure"] });
+    } catch (error) {
+      showErrors(error);
+    }
+  };
   const grantInfinity = async () => {
     try {
       await post(`/licenses/${encodeURIComponent(id)}/grant`, { plan: "infinity" });
@@ -626,6 +689,7 @@ export const LicensePage = () => {
                   [t("licenses.telegram"), license.telegram_user_id ? String(license.telegram_user_id) : t("licenses.unclaimed")],
                   [t("licenses.language"), license.language ?? t("licenses.noLanguage")],
                   [t("licenses.lastPayment"), lastPayment],
+                  [t("licenses.trial"), license.trial ? t(license.trial.shared ? "licenses.trialShared" : "licenses.trialOwn") : t("licenses.trialNone")],
                   license.plan === "month" && [t("licenses.renewal"), license.stopped_at ? t("licenses.stoppedOn", { date: date(license.stopped_at) }) : t("licenses.renews")],
                   [t("licenses.blockedAt"), license.blocked_at ? t("licenses.blockedSince", { date: dateTime(license.blocked_at) }) : t("common.no")],
                   !!license.revoked_at && [t("licenses.revokedAt"), dateTime(license.revoked_at)],
@@ -641,6 +705,19 @@ export const LicensePage = () => {
                   <ActionGroup icon={Wallet} title={t("licenses.budgetGroup")} text={t("licenses.budgetGroupText")}>
                     <GrantDialog id={id} onDone={refresh} />
                     <ExtendDialog id={id} onDone={refresh} />
+                    <Confirm
+                      label={
+                        <>
+                          <Sparkles className="size-4" aria-hidden />
+                          {t("licenses.giveTrial")}
+                        </>
+                      }
+                      title={t("licenses.giveTrialTitle")}
+                      text={t("licenses.giveTrialText")}
+                      action={t("licenses.giveTrial")}
+                      variant="outline"
+                      onConfirm={giveTrial}
+                    />
                     {can("owner") && license.plan !== "infinity" && (
                       <Confirm
                         label={
@@ -742,7 +819,9 @@ export const LicensePage = () => {
                         <TableCell>
                           <BudgetCell spent={g.spent} budget={g.budget} />
                         </TableCell>
-                        <TableCell className="hidden sm:table-cell">{g.payment ? t("licenses.fromPayment") : t("licenses.byHand")}</TableCell>
+                        <TableCell className="hidden sm:table-cell">
+                          {g.payment ? t("licenses.fromPayment") : g.trial ? t(g.shared ? "licenses.fromSharedTrial" : "licenses.fromTrial") : t("licenses.byHand")}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -750,6 +829,36 @@ export const LicensePage = () => {
               </TableFrame>
             )}
           </section>
+          {can("admin") && data.prints.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-lg font-semibold">{t("licenses.prints")}</h2>
+              <CardDescription>{t("licenses.printsHint")}</CardDescription>
+              <TableFrame>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("licenses.printColumns.at")}</TableHead>
+                      <TableHead>{t("licenses.printColumns.name")}</TableHead>
+                      <TableHead className="hidden sm:table-cell">{t("licenses.printColumns.motd")}</TableHead>
+                      <TableHead className="hidden md:table-cell">{t("licenses.printColumns.players")}</TableHead>
+                      <TableHead className="hidden md:table-cell">{t("licenses.printColumns.address")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.prints.map((p) => (
+                      <TableRow key={p.at}>
+                        <TableCell>{dateTime(p.at)}</TableCell>
+                        <TableCell className="max-w-40 truncate font-mono text-xs">{p.name ?? t("licenses.printNone")}</TableCell>
+                        <TableCell className="hidden max-w-40 truncate font-mono text-xs sm:table-cell">{p.motd ?? t("licenses.printNone")}</TableCell>
+                        <TableCell className="hidden md:table-cell">{p.max_players !== null ? number(p.max_players) : t("licenses.printNone")}</TableCell>
+                        <TableCell className="hidden md:table-cell">{p.address ? t("licenses.printAddress") : t("licenses.printNone")}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableFrame>
+            </section>
+          )}
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">{t("licenses.payments")}</h2>
             <CardDescription>{t("licenses.paymentsHint")}</CardDescription>
