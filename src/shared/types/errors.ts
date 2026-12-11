@@ -6,6 +6,8 @@ export interface ApiError {
   resets_at?: string;
   /** Seconds to wait (RATE_LIMITED). */
   retry_after?: number;
+  /** When a new trial fits again (TRIAL_BUSY), ISO-8601; absent when only a subscription helps. */
+  retry_at?: string;
 }
 
 export const API_ERRORS = {
@@ -44,6 +46,8 @@ export const API_ERRORS = {
   LICENSE_INVALID: { code: 'LICENSE_INVALID', message: 'Unknown or revoked license', statusCode: 401 },
   SUBSCRIPTION_INACTIVE: { code: 'SUBSCRIPTION_INACTIVE', message: "This server's Allay subscription isn't active", statusCode: 402 },
   QUOTA_EXCEEDED: { code: 'QUOTA_EXCEEDED', message: "This server's Allay limit is used up", statusCode: 402 },
+  // Since 6.37: a new server's trial doesn't fit the trials' shared windows now. Players hear of demand, never of limits.
+  TRIAL_BUSY: { code: 'TRIAL_BUSY', message: 'Lots of people are trying Allay right now, and the free questions have run out', statusCode: 402 },
   PLAYER_BLOCKED: { code: 'PLAYER_BLOCKED', message: 'This player may not ask Allay on this server', statusCode: 403 },
   SOLO_PLAYER_TAKEN: { code: 'SOLO_PLAYER_TAKEN', message: "This Solo license belongs to another player", statusCode: 403 },
   WRITES_LIMITED: { code: 'RATE_LIMITED', message: 'Too many writes from this server; try again in a minute', statusCode: 429 },
@@ -62,13 +66,17 @@ export const apierror = (baseError: typeof API_ERRORS[keyof typeof API_ERRORS], 
 export class ApiFailure extends Error {
   readonly code: string;
   readonly statusCode: number;
-  readonly extra: Pick<ApiError, "resets_at" | "retry_after">;
+  readonly extra: Pick<ApiError, "resets_at" | "retry_after" | "retry_at">;
 
   constructor(error: ApiError) {
     super(error.message);
     this.code = error.code;
     this.statusCode = error.statusCode ?? 500;
-    this.extra = { ...(error.resets_at ? { resets_at: error.resets_at } : {}), ...(error.retry_after ? { retry_after: error.retry_after } : {}) };
+    this.extra = {
+      ...(error.resets_at ? { resets_at: error.resets_at } : {}),
+      ...(error.retry_after ? { retry_after: error.retry_after } : {}),
+      ...(error.retry_at ? { retry_at: error.retry_at } : {}),
+    };
   }
 
   toApiError(): ApiError {

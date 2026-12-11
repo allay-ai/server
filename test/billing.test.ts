@@ -219,13 +219,18 @@ describe("licenses", () => {
 });
 
 describe("the subscription gate", () => {
-  test("no license, an unpaid one, then a paid one: each gets its answer", async () => {
+  test("no license, an unpaid one without trials, then a paid one: each gets its answer", async () => {
     const h = await hosted();
     const none = await chat(h.base, {}, {});
     expect(none.status).toBe(401);
     expect((await body(none)).error.code).toBe("LICENSE_REQUIRED");
-    const unpaid = await chat(h.base, {}, h.auth);
-    expect((await body(unpaid)).error.code).toBe("SUBSCRIPTION_INACTIVE");
+    process.env.TRIAL_BUDGET = "0";
+    try {
+      const unpaid = await chat(h.base, {}, h.auth);
+      expect((await body(unpaid)).error.code).toBe("SUBSCRIPTION_INACTIVE");
+    } finally {
+      delete process.env.TRIAL_BUDGET;
+    }
 
     await h.pay("week", "charge-1");
     const events = await readSse(await chat(h.base, {}, h.auth));

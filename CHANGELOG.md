@@ -2,6 +2,12 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 6.37.0
+
+- 🎁 **A trial for new servers.** A new license's first question on the backend's models starts a trial: $0.10 for 7 days, about 33 questions (`TRIAL_BUDGET`, `TRIAL_DAYS`). A server that had one is recognised for 365 days by the same IPv4 address or IPv6 /64, or by a name and MOTD alike by trigrams once colour codes, versions, and words like “smp” are out, with the same unusual `max-players` as a tie-breaker. A recognised license shares that server's trial: what's left and when it ends. All trials together stay within rolling windows of $3 in 24 hours, $12 in 7 days, and $30 in 30 days, with at most 5 trial answers at once. A new trial that doesn't fit gets `402 TRIAL_BUSY` with `retry_at`. Paying servers and BYOK never wait for trials, and every number is a setting.
+- 🧾 **Trials in the panel.** The Licenses page shows how full the trials' windows are and when the next trial fits, and a license on a trial alone shows **Trial**. An admin gives a license a trial of its own when scoring took it for another server: it counts against the windows and goes to the audit log. Admins see what trials keep about a license's servers, and deleting the license deletes that too.
+- 🖥️ `PUT /api/v2/server` and `POST /api/v2/license` take `max_players`, and a value that isn't a whole number is dropped.
+
 ## 6.36.1
 
 - ⬆️ Mongoose 9.13.5, tslog 5.5.1, MongoDB 8.0.40 in the compose files, and the panel's libraries (Vite 8.4.3 among them) move to their newest releases.

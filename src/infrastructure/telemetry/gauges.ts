@@ -2,7 +2,7 @@ import type { Attributes, ObservableResult } from "@opentelemetry/api";
 import type mongoose from "mongoose";
 import { kindOf, quotaOf } from "../../features/billing/plans";
 import { logger } from "../../shared/logging/logger";
-import type { LicenseStore } from "../billing/licenses";
+import { type LicenseStore, windowsOf } from "../billing/licenses";
 import type { ServerDirectory } from "../servers/servers";
 import { onMeter, signals } from "./signals";
 
@@ -52,13 +52,16 @@ export const readGauges = async (sources: GaugeSources): Promise<Readings> => {
     for (let skip = 0; ; skip += 200) {
       const { licenses } = await sources.licenses.list({ limit: 200, skip });
       for (const license of licenses) {
-        const quota = quotaOf(await sources.licenses.grants(license.id), now);
+        const windows = await windowsOf(sources.licenses, license);
+        const quota = quotaOf(windows, now);
         const state = license.revoked_at ? "revoked" : license.blocked_at ? "blocked" : quota.active ? "active" : "inactive";
-        const attributes = { plan: license.plan ?? "", kind: kindOf(license), state };
+        // A license on a trial alone (since 6.37) reads as the plan `trial`.
+        const trial = quota.active && windows.filter((g) => g.starts <= now && now < g.ends).every((g) => g.trial);
+        const attributes = { plan: license.plan ?? (trial ? "trial" : ""), kind: kindOf(license), state };
         const key = JSON.stringify(attributes);
         counts.set(key, { value: (counts.get(key)?.value ?? 0) + 1, attributes });
         if (quota.active) {
-          readings.budgets.push({ value: quota.usedPercent / 100, attributes: { tenant: `license:${license.id}`, plan: license.plan ?? "", kind: kindOf(license), name: license.name ?? "" } });
+          readings.budgets.push({ value: quota.usedPercent / 100, attributes: { tenant: `license:${license.id}`, plan: attributes.plan, kind: kindOf(license), name: license.name ?? "" } });
         }
       }
       if (licenses.length < 200) break;

@@ -13,7 +13,13 @@ import { licenseTenant } from "../auth/caller";
 
 // loader and side since 6.12: a license made in a player's own game is Solo while SOLO_PLANS is on.
 const bodySchema = z
-  .object({ name: z.string().max(200).optional(), loader: z.enum(LOADERS).optional().catch(undefined), side: z.enum(SIDES).optional().catch(undefined) })
+  .object({
+    name: z.string().max(200).optional(),
+    loader: z.enum(LOADERS).optional().catch(undefined),
+    side: z.enum(SIDES).optional().catch(undefined),
+    // Since 6.37: server.properties' max-players, for recognising a server that never registered.
+    max_players: z.number().int().min(0).max(1_000_000).optional().catch(undefined),
+  })
   .catch({});
 
 /** The MOTD the plugin sends, without formatting codes, in one line. */
@@ -45,6 +51,7 @@ export const handleLicense = (deps: AllayDeps) => async (req: Request, server?: 
     if (license instanceof ApiFailure) return jsonError(license.toApiError());
     // A name a server registered beats what /allay link sends, which older plugins take from the MOTD.
     const registered = (await deps.servers?.list(licenseTenant(license.id)))?.find((s) => s.name)?.name;
+    if (body.max_players !== undefined && body.max_players !== license.max_players) await billing.licenses.update(license.id, { max_players: body.max_players });
     return Response.json(await refreshClaim(billing, license, registered ?? name));
   }
   // Behind a proxy the peer is the proxy, so the client's own address comes from it, and only from a trusted one.
@@ -56,5 +63,5 @@ export const handleLicense = (deps: AllayDeps) => async (req: Request, server?: 
   if (!total.ok) return jsonError({ ...apierror(API_ERRORS.RATE_LIMITED), retry_after: total.retryAfter });
   total.release();
   const solo = soloOn() && (body.side === "integrated" || body.side === "client");
-  return Response.json(await createLicense(billing, name, solo ? "solo" : "server"));
+  return Response.json(await createLicense(billing, name, solo ? "solo" : "server", body.max_players));
 };

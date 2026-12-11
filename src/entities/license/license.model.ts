@@ -29,6 +29,13 @@ export interface LicenseDocument {
   blocked_at?: Date;
   /** Refunded and revoked in the admin panel: its key stops working for good, and the server takes a new license. */
   revoked_at?: Date;
+  /**
+   * Since 6.37: the trial budget this license runs on, its own or the one of a server it was recognised as. Set once,
+   * so a license gets one trial; an admin may give it another by hand.
+   */
+  trial_grant?: string;
+  /** Since 6.37: max-players as /allay link sent it, for recognising the server when it never registered one. */
+  max_players?: number;
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -52,6 +59,8 @@ const licenseSchema = new Schema<LicenseDocument>({
   stopped_at: Date,
   blocked_at: Date,
   revoked_at: Date,
+  trial_grant: String,
+  max_players: Number,
 });
 
 /** One budget window a payment opened: dollars the server may spend between `starts` and `ends`. */
@@ -63,6 +72,8 @@ export interface GrantDocument {
   spent: number;
   starts: Date;
   ends: Date;
+  /** Since 6.37: a trial budget, which counts against the trials' shared windows; licenses may share one. */
+  trial?: boolean;
 }
 
 const grantSchema = new Schema<GrantDocument>({
@@ -73,7 +84,11 @@ const grantSchema = new Schema<GrantDocument>({
   spent: { type: Number, default: 0 },
   starts: { type: Date, required: true },
   ends: { type: Date, required: true },
+  trial: Boolean,
 });
+
+// The trials' windows read every trial of the last 30 days.
+grantSchema.index({ trial: 1, starts: -1 }, { partialFilterExpression: { trial: true } });
 
 /** A Telegram Stars payment; the charge id is what a refund needs. */
 export interface PaymentDocument {

@@ -397,6 +397,29 @@ describe("billing in the panel", () => {
     expect(audit.entries.map((e) => e.action)).toEqual(expect.arrayContaining(["license.grant", "license.extend", "license.block"]));
   });
 
+  test("an admin gives a license a trial by hand; it counts against the shared windows, and its fingerprints go with it", async () => {
+    const ctx = await withOwner({ selfHosted: false, billing: true });
+    const { call, audit, deps } = ctx;
+    const now = deps.billing.now();
+    await deps.billing.licenses.create({ id: "new1", secret_hash: "x", name: "Moonlands", created_at: now, renews: false });
+    await deps.billing.trials.prints.add({ license: "new1", grant: "g0", address: "a".repeat(32), name: "moonlands", at: now });
+    expect((await call("GET", "/api/admin/billing/trial")).body).toMatchObject({ on: true, budget: 0.1, days: 7, started: 0 });
+
+    const given = await call("POST", "/api/admin/licenses/new1/trial");
+    expect(given.status).toBe(200);
+    expect(given.body.grant).toMatchObject({ budget: 0.1, trial: true });
+    const detail = (await call("GET", "/api/admin/licenses/new1")).body;
+    expect(detail.license).toMatchObject({ status: "trial", trial: { shared: false } });
+    expect(detail.grants[0]).toMatchObject({ trial: true, shared: false });
+    expect(detail.prints).toEqual([expect.objectContaining({ name: "moonlands", address: true })]);
+    const pressure = (await call("GET", "/api/admin/billing/trial")).body;
+    expect(pressure.windows.map((w: any) => w.used)).toEqual([0.1, 0.1, 0.1]);
+    expect(audit.entries.find((e) => e.action === "license.trial")).toMatchObject({ target: "new1" });
+
+    expect((await call("DELETE", "/api/admin/licenses/new1")).status).toBe(200);
+    expect(await deps.billing.trials.prints.of("new1", now)).toHaveLength(0);
+  });
+
   test("deleting a paid license anyway stops its subscription first", async () => {
     const ctx = await withOwner({ selfHosted: false, billing: true });
     await paid(ctx);

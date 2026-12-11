@@ -5,6 +5,8 @@ import { bridge } from "../features/chat/chat.bridge";
 import { LiveRuns } from "../features/chat/chat.live";
 import { githubCatalog } from "../infrastructure/schematics/catalog";
 import { mongoLicenses } from "../infrastructure/billing/licenses";
+import { mongoPrints } from "../infrastructure/billing/prints";
+import { trialsWith } from "../features/billing/trial/trial";
 import { MONGODB_DATABASE, MONGODB_URI } from "../infrastructure/database/mongodb.env";
 import { mongoHistory } from "../infrastructure/history/history";
 import { tracing } from "../infrastructure/observability/tracing";
@@ -38,7 +40,7 @@ const admins = () =>
  * The real services; tests build their own with a mock model, in-memory stores, and a fake network.
  * Built once the stored settings are loaded, since tracing reads them at start.
  */
-export const productionDeps = (pseudonyms: Pseudonyms): AllayDeps => {
+export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayDeps => {
   const mastra = tracing(MONGODB_URI, MONGODB_DATABASE);
   return {
     models: openrouterModels,
@@ -78,6 +80,7 @@ export const productionDeps = (pseudonyms: Pseudonyms): AllayDeps => {
         },
       },
       limits: newLimits(),
+      trials: trialsWith(trialKey, mongoPrints),
       now: () => new Date(),
     },
     admin: {

@@ -24,6 +24,7 @@ import { prepareDatabase } from "../infrastructure/database/migrations";
 import { PSEUDONYM_LABEL, pseudonymsWith } from "../infrastructure/privacy/pseudonyms";
 import { mongoRuns } from "../infrastructure/runs/runs";
 import { selfHosted } from "../features/billing/billing";
+import { TRIAL_ADDRESS_LABEL } from "../features/billing/trial/trial";
 import { productionDeps } from "./deps";
 import { routes } from "./routes";
 import { guardAborts } from "./aborts";
@@ -47,7 +48,8 @@ const pseudonyms = pseudonymsWith(await vault.derive(PSEUDONYM_LABEL));
 // Players' memories, sessions, deaths, state, and traces are sealed with a key of their own, derived from the vault's.
 useDataKey(await vault.derive(DATA_KEY_LABEL));
 await prepareDatabase();
-const deps = productionDeps(pseudonyms);
+// Trials keep servers' addresses as HMACs under a key of their own.
+const deps = productionDeps(pseudonyms, await vault.derive(TRIAL_ADDRESS_LABEL));
 if (telemetry.metrics) watchGauges({ servers: deps.servers, licenses: deps.billing.enabled ? deps.billing.licenses : undefined });
 
 // Days past RUN_DAYS keep how many played, not who; once at start and then daily.

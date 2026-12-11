@@ -1,7 +1,10 @@
 import { type ByokProvider, OPENROUTER_URL, openrouterToken } from "../../infrastructure/providers/openrouter/openrouter.client";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { RunPayer } from "../../agent/allay";
-import { type Billing, charge, quotaFor, refusal } from "./billing";
+import { type Billing, charge, refusal } from "./billing";
+import { windowsOf } from "../../infrastructure/billing/licenses";
+import { quotaOf } from "./plans";
+import { type Origin, mayStartTrial, startTrial } from "./trial/trial";
 import { checkUrl, guardedFetch, preflight } from "./byok";
 import type { Caller } from "../auth/caller";
 import type { Take } from "./limits";
@@ -61,13 +64,15 @@ const takeAll = (takes: Array<() => Take>): { ok: true; release: () => void } | 
 /**
  * Decides who pays before a run starts, for a caller `identify` already let in. A server's own key wins; without one,
  * a backend with billing on wants the caller's license to have money left, and a self-hosted one runs everyone on its
- * own key, as before 5.0. Limits count per tenant, never per anything the request body claims.
+ * own key, as before 5.0. A new license's first question on our models starts its trial (since 6.37), which [origin]
+ * tells apart from servers that had one. Limits count per tenant, never per anything the request body claims.
  */
 export const admit = async (
   billing: Billing,
   headers: Headers,
   block: ProviderBlock | undefined,
   caller: Caller,
+  origin?: Origin,
 ): Promise<{ ok: true; admission: Admission } | { ok: false; error: ApiFailure }> => {
   const byok = byokOf(headers, block);
   const license = caller.license;
@@ -96,17 +101,30 @@ export const admit = async (
   // A self-hosted backend serves its own servers, so their plugin may pick a model per player; a hosted one keeps its own.
   if (!billing.enabled) return { ok: true, admission: { release: nothing, payer: { kind: "self" }, ...(block?.model?.trim() ? { model: block.model.trim() } : {}) } };
 
-  const refused = refusal(await quotaFor(billing, license!));
+  let paying = license!;
+  let grants = await windowsOf(billing.licenses, paying);
+  if (origin && (await mayStartTrial(billing, paying, grants))) {
+    const started = await startTrial(billing, paying, origin);
+    if (!started.ok) {
+      return { ok: false, error: new ApiFailure({ ...apierror(API_ERRORS.TRIAL_BUSY), ...(started.retryAt ? { retry_at: started.retryAt.toISOString() } : {}) }) };
+    }
+    paying = (await billing.licenses.get(paying.id)) ?? paying;
+    grants = await windowsOf(billing.licenses, paying);
+  }
+  const now = billing.now();
+  const refused = refusal(quotaOf(grants, now));
   if (refused) return { ok: false, error: refused };
-  const take = billing.limits.hosted.take(license!.id, billing.now().getTime());
-  if (!take.ok) return { ok: false, error: limited(take)! };
+  // A license that runs on a trial alone takes one of the trials' shared slots too.
+  const trial = grants.filter((g) => g.starts <= now && now < g.ends && g.spent < g.budget).every((g) => g.trial);
+  const took = takeAll([() => billing.limits.hosted.take(paying.id, now.getTime()), ...(trial ? [() => billing.limits.trial.take("all", now.getTime())] : [])]);
+  if (!took.ok) return took;
   return {
     ok: true,
     admission: {
-      release: take.release,
-      payer: { kind: "license", id: license!.id },
+      release: took.release,
+      payer: { kind: "license", id: paying.id },
       spend: (usd) => {
-        if (usd > 0) void charge(billing, license!.id, usd);
+        if (usd > 0) void charge(billing, paying, usd);
       },
     },
   };

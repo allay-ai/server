@@ -17,6 +17,8 @@ export interface ServerDocument {
   name_lower?: string;
   /** The server's MOTD without formatting codes. */
   motd?: string;
+  /** Since 6.37: `max-players` from server.properties, which tells servers apart for trials. */
+  max_players?: number;
   /** The address players join with, when the plugin says (`server.address` in its config). */
   address?: string;
   port?: number;
@@ -38,6 +40,7 @@ const schema = new Schema<ServerDocument>(
     name: String,
     name_lower: String,
     motd: String,
+    max_players: Number,
     address: String,
     port: Number,
     software: String,

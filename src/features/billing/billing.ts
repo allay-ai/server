@@ -1,11 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import type { KnownServer } from "../../infrastructure/servers/servers";
-import type { LicenseRecord, LicenseStore } from "../../infrastructure/billing/licenses";
+import { type LicenseRecord, type LicenseStore, windowsOf } from "../../infrastructure/billing/licenses";
 import type { TelegramApi } from "../telegram/telegram.client";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { Net } from "./byok";
-import { Limiter, byokLimiter, byokTotalLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, writesLimiter } from "./limits";
+import { Limiter, byokLimiter, byokTotalLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, trialLimiter, writesLimiter } from "./limits";
+import type { Trials } from "./trial/trial";
 import { type LicenseKind, type Quota, allocate, kindOf, quotaOf } from "./plans";
 
 /** Everything billing needs; production builds it from the environment, tests from fakes. */
@@ -23,8 +24,10 @@ export interface Billing {
     /** Telegram user ids allowed to /refund. */
     admins: number[];
   };
-  /** Per tenant, except the totals: `byokTotal` and `licensesTotal` count everyone under the key "all". */
-  limits: { byok: Limiter; byokTotal: Limiter; hosted: Limiter; licenses: Limiter; licensesTotal: Limiter; writes: Limiter };
+  /** Per tenant, except the totals: `byokTotal`, `licensesTotal`, and `trial` count everyone under the key "all". */
+  limits: { byok: Limiter; byokTotal: Limiter; hosted: Limiter; licenses: Limiter; licensesTotal: Limiter; writes: Limiter; trial: Limiter };
+  /** Servers' fingerprints for trials (since 6.37). */
+  trials: Trials;
   now: () => Date;
 }
 
@@ -35,6 +38,7 @@ export const newLimits = () => ({
   licenses: licenseLimiter(),
   licensesTotal: licenseTotalLimiter(),
   writes: writesLimiter(),
+  trial: trialLimiter(),
 });
 
 export const selfHosted = () => ["1", "true", "yes"].includes((process.env.SELFHOSTED || "").toLowerCase());
@@ -59,10 +63,18 @@ const newClaim = async (billing: Billing, licenseId: string): Promise<Claim> => 
 };
 
 /** A new license: `<id>.<secret>`, where only the secret's digest is kept. A Solo one serves one player. */
-export const createLicense = async (billing: Billing, name?: string, kind: LicenseKind = "server"): Promise<{ license: string; license_id: string } & Claim> => {
+export const createLicense = async (billing: Billing, name?: string, kind: LicenseKind = "server", maxPlayers?: number): Promise<{ license: string; license_id: string } & Claim> => {
   const id = random(9).replace(/[-_]/g, "x");
   const secret = random(32);
-  await billing.licenses.create({ id, secret_hash: sha256(secret), name, created_at: billing.now(), renews: false, ...(kind === "solo" ? { kind } : {}) });
+  await billing.licenses.create({
+    id,
+    secret_hash: sha256(secret),
+    name,
+    created_at: billing.now(),
+    renews: false,
+    ...(kind === "solo" ? { kind } : {}),
+    ...(maxPlayers !== undefined ? { max_players: maxPlayers } : {}),
+  });
   logger.info(`${kind === "solo" ? "Solo license" : "License"} ${id} created`);
   return { license: `${id}.${secret}`, license_id: id, ...(await newClaim(billing, id)) };
 };
@@ -96,7 +108,7 @@ export const verifyLicense = async (billing: Billing, header: string | null): Pr
 };
 
 export const quotaFor = async (billing: Billing, license: LicenseRecord): Promise<Quota> =>
-  quotaOf(await billing.licenses.grants(license.id), billing.now());
+  quotaOf(await windowsOf(billing.licenses, license), billing.now());
 
 /** The status `GET /api/v2/license` answers and the bot shows. */
 export const statusOf = async (billing: Billing, license: LicenseRecord) => {
@@ -126,12 +138,12 @@ export const refusal = (quota: Quota): ApiFailure | undefined => {
   return undefined;
 };
 
-/** Charges what a run cost to the license's open windows. */
-export const charge = async (billing: Billing, licenseId: string, usd: number) => {
+/** Charges what a run cost to the license's open windows, a shared trial among them. */
+export const charge = async (billing: Billing, license: Pick<LicenseRecord, "id" | "trial_grant">, usd: number) => {
   try {
-    const grants = await billing.licenses.grants(licenseId);
+    const grants = await windowsOf(billing.licenses, license);
     for (const part of allocate(grants, usd, billing.now())) await billing.licenses.charge(part.grant, part.usd);
   } catch (error) {
-    logger.error(`Couldn't charge license ${licenseId} $${usd}: ${String(error)}`);
+    logger.error(`Couldn't charge license ${license.id} $${usd}: ${String(error)}`);
   }
 };

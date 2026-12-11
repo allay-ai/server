@@ -8,6 +8,7 @@ import { identify } from "../auth/caller";
 import { mayKeep } from "../auth/consent";
 import { admit, payer } from "../billing/gate";
 import { soloRefusal } from "../billing/solo";
+import { describedOf } from "../billing/trial/trial";
 import { settings } from "../settings/settings";
 import { trustOf } from "../settings/trust";
 import { clientAddress } from "../../shared/lib/address";
@@ -53,17 +54,20 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
   if (deps.bridge.active >= settings.get("MAX_ACTIVE_RUNS")) {
     return refuse({ code: "QUEUE_ERROR", message: "Too many questions at once; try again in a minute", statusCode: 503 });
   }
-  const admitted = await admit(deps.billing, req.headers, parsed.provider, caller);
+  const address = clientAddress(req, server, trustOf(settings));
+  const info = parsed.context.server;
+  // The address and the server's own description tell a new license's trial apart from servers that had one.
+  const origin = { address, server: () => describedOf(deps.servers, caller.tenant, info?.id) };
+  const admitted = await admit(deps.billing, req.headers, parsed.provider, caller, origin);
   if (!admitted.ok) return refuse(admitted.error.toApiError());
   const { admission } = admitted;
   // Where the server connects from and what it runs, for the panel; never in the log.
-  const info = parsed.context.server;
   deps.servers
     ?.seen(
       {
         tenant: caller.tenant,
         server_id: info?.id ?? "",
-        ip: clientAddress(req, server, trustOf(settings)),
+        ip: address,
         ...(info?.address ? { address: info.address } : {}),
         ...(info?.port ? { port: info.port } : {}),
         ...(info?.software ? { software: info.software } : {}),

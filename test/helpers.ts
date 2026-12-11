@@ -20,6 +20,8 @@ import type { ModelFactory } from "../src/infrastructure/providers/openrouter/op
 import { type Billing, newLimits } from "../src/features/billing/billing";
 import type { Net } from "../src/features/billing/byok";
 import { memoryLicenses } from "../src/infrastructure/billing/licenses";
+import { memoryPrints } from "../src/infrastructure/billing/prints";
+import { trialsWith } from "../src/features/billing/trial/trial";
 import { type AdminDeps, type EnvAdmin, LoginLimiter, SetupCodes } from "../src/features/admin/admin";
 import { Settings } from "../src/features/settings/settings";
 import { memoryAccounts } from "../src/infrastructure/admin/accounts";
@@ -128,6 +130,7 @@ export const testBilling = (options: { enabled?: boolean; net?: Net; now?: () =>
   net: options.net ?? fakeNet(),
   bot: { username: "allay_test_bot", admins: [42] },
   limits: newLimits(),
+  trials: trialsWith("test-trial-key", memoryPrints()),
   now: options.now ?? (() => new Date()),
 });
 

@@ -2,8 +2,8 @@ import { type ServerDocument, ServerModel } from "../../entities/server/server.m
 
 export type KnownServer = Omit<ServerDocument, "name_lower">;
 
-/** What a question tells about its server; the name and MOTD come only when the plugin registers. */
-export type SeenServer = Omit<KnownServer, "first_seen" | "last_seen" | "name" | "motd">;
+/** What a question tells about its server; the name, MOTD, and max-players come only when the plugin registers. */
+export type SeenServer = Omit<KnownServer, "first_seen" | "last_seen" | "name" | "motd" | "max_players">;
 
 /** What the plugin registers at start: everything a question says, plus the name and MOTD. */
 export type RegisteredServer = Omit<KnownServer, "first_seen" | "last_seen">;
@@ -31,6 +31,7 @@ const plain = (doc: ServerDocument): KnownServer => ({
   ip: doc.ip,
   ...(doc.name ? { name: doc.name } : {}),
   ...(doc.motd ? { motd: doc.motd } : {}),
+  ...(doc.max_players ? { max_players: doc.max_players } : {}),
   ...(doc.address ? { address: doc.address } : {}),
   ...(doc.port ? { port: doc.port } : {}),
   ...(doc.software ? { software: doc.software } : {}),
@@ -54,7 +55,7 @@ const fields = (server: RegisteredServer, keys: Array<keyof RegisteredServer>) =
 };
 
 const SEEN = ["address", "port", "software", "version", "plugin_version", "loader", "side"] as const;
-const REGISTERED = [...SEEN, "name", "motd"] as const;
+const REGISTERED = [...SEEN, "name", "motd", "max_players"] as const;
 
 /** How far back a tenant's servers count against its cap: a server moved or reinstalled long ago frees its place. */
 const RECENT_MS = 30 * 86_400_000;
@@ -122,6 +123,7 @@ export const memoryServers = (): ServerDirectory & { all: KnownServer[] } => {
         ...server,
         ...(known?.name ? { name: known.name } : {}),
         ...(known?.motd ? { motd: known.motd } : {}),
+        ...(known?.max_players ? { max_players: known.max_players } : {}),
         first_seen: known?.first_seen ?? at,
         last_seen: at,
       };

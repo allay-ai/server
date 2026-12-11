@@ -10,6 +10,8 @@ export interface GrantRecord {
   spent: number;
   starts: Date;
   ends: Date;
+  /** A trial budget (since 6.37); several licenses of one server may run on it. */
+  trial?: boolean;
 }
 
 export interface PaymentRecord {
@@ -32,6 +34,10 @@ export interface LicenseStore {
   claim(claimHash: string, now: Date): Promise<LicenseRecord | null>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
   grants(license: string): Promise<GrantRecord[]>;
+  /** One budget window by id, whoever's it is: a license may run on a trial another license got. */
+  grantById(id: string): Promise<GrantRecord | null>;
+  /** Every trial budget that started since [from], for the trials' shared windows. */
+  trialGrants(from: Date): Promise<GrantRecord[]>;
   /**
    * Records a payment with its windows; false when this charge was already counted. A charge recorded without its
    * windows (the backend failed between the two) gets them now, so Telegram's next delivery finishes the job.
@@ -45,8 +51,8 @@ export interface LicenseStore {
   list(options: { search?: string; limit: number; skip: number }): Promise<{ licenses: LicenseRecord[]; total: number }>;
   /** Newest first. */
   payments(options: { license?: string; from?: Date; before?: Date; limit: number }): Promise<PaymentRecord[]>;
-  /** A budget window an admin gave by hand, without a payment. */
-  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends">): Promise<GrantRecord>;
+  /** A budget window an admin gave by hand, or a trial, without a payment. */
+  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends" | "trial">): Promise<GrantRecord>;
   moveEnd(grantId: string, ends: Date): Promise<void>;
   /** How many licenses stopped renewal since a time. */
   stoppedSince(from: Date): Promise<number>;
@@ -61,6 +67,14 @@ export interface LicenseStore {
 
 const id = () => crypto.randomUUID().replace(/-/g, "");
 
+/** A license's budget windows: its own, and the trial it shares with a server it was recognised as (since 6.37). */
+export const windowsOf = async (store: LicenseStore, license: Pick<LicenseRecord, "id" | "trial_grant">): Promise<GrantRecord[]> => {
+  const own = await store.grants(license.id);
+  if (!license.trial_grant || own.some((g) => g.id === license.trial_grant)) return own;
+  const shared = await store.grantById(license.trial_grant);
+  return shared ? [...own, shared] : own;
+};
+
 const grantRecord = (g: GrantRecord): GrantRecord => ({
   id: g.id,
   license: g.license,
@@ -69,6 +83,7 @@ const grantRecord = (g: GrantRecord): GrantRecord => ({
   spent: g.spent,
   starts: g.starts,
   ends: g.ends,
+  ...(g.trial ? { trial: true } : {}),
 });
 
 export const mongoLicenses: LicenseStore = {
@@ -97,6 +112,13 @@ export const mongoLicenses: LicenseStore = {
   },
   async grants(license) {
     return (await GrantModel.find({ license }).lean<GrantRecord[]>()).map(grantRecord);
+  },
+  async grantById(grantId) {
+    const grant = await GrantModel.findOne({ id: grantId }).lean<GrantRecord>();
+    return grant ? grantRecord(grant) : null;
+  },
+  async trialGrants(from) {
+    return (await GrantModel.find({ trial: true, starts: { $gte: from } }).lean<GrantRecord[]>()).map(grantRecord);
   },
   async pay(payment, grants) {
     try {
@@ -151,7 +173,7 @@ export const mongoLicenses: LicenseStore = {
       .lean<PaymentRecord[]>();
   },
   async grant(license, window) {
-    const grant: GrantRecord = { ...window, id: id(), license, spent: 0 };
+    const grant: GrantRecord = grantRecord({ ...window, id: id(), license, spent: 0 });
     await GrantModel.create(grant);
     return grant;
   },
@@ -208,6 +230,13 @@ export const memoryLicenses = (): LicenseStore => {
     async grants(license) {
       return grants.filter((g) => g.license === license).map((g) => ({ ...g }));
     },
+    async grantById(grantId) {
+      const grant = grants.find((g) => g.id === grantId);
+      return grant ? { ...grant } : null;
+    },
+    async trialGrants(from) {
+      return grants.filter((g) => g.trial && g.starts >= from).map((g) => ({ ...g }));
+    },
     async pay(payment, windows) {
       const known = payments.get(payment.charge_id);
       if (known && (known.refunded_at || grants.some((g) => g.payment === payment.charge_id))) return false;
@@ -244,7 +273,7 @@ export const memoryLicenses = (): LicenseStore => {
         .map((p) => ({ ...p }));
     },
     async grant(license, window) {
-      const grant: GrantRecord = { ...window, id: id(), license, spent: 0 };
+      const grant: GrantRecord = grantRecord({ ...window, id: id(), license, spent: 0 });
       grants.push(grant);
       return { ...grant };
     },

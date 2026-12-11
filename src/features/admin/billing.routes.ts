@@ -1,11 +1,12 @@
 import { z } from "zod";
-import type { GrantRecord, LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
+import { type GrantRecord, type LicenseRecord, type PaymentRecord, windowsOf } from "../../infrastructure/billing/licenses";
 import { type Billing, licenseName, quotaFor, serverName } from "../billing/billing";
 import { INFINITY_DAYS, LICENSE_KINDS, infinityBudget, kindOf, quotaOf } from "../billing/plans";
 import { LicenseRefundFailure, refundLicense, refundPayment, stopRenewal } from "../telegram/telegram.bot";
 import { allows, record } from "./admin";
 import { type Context, type Route, body, error } from "./admin.http";
 import { serversView } from "./insight.routes";
+import { grantTrial, trialPressure } from "../billing/trial/trial";
 import type { KnownServer } from "../../infrastructure/servers/servers";
 
 const DAY = 86_400_000;
@@ -31,11 +32,11 @@ const headOf = (license: LicenseRecord, known: KnownServer[]) => {
 
 const licenseView = async (billing: Billing, license: LicenseRecord, grants?: GrantRecord[], payers = true, known: KnownServer[] = []) => {
   const now = billing.now();
-  const windows = grants ?? (await billing.licenses.grants(license.id));
+  const windows = grants ?? (await windowsOf(billing.licenses, license));
   const quota = quotaOf(windows, now);
   const open = windows.filter((g) => g.starts <= now && now < g.ends);
   // A license that never paid may still run on a budget an admin gave; the newest such grant stands in for a payment.
-  const granted = windows.filter((g) => !g.payment).sort((a, b) => b.starts.getTime() - a.starts.getTime())[0];
+  const granted = windows.filter((g) => !g.payment && !g.trial).sort((a, b) => b.starts.getTime() - a.starts.getTime())[0];
   // Infinity granted before the plan was recorded (6.8 and older) is still Infinity: a hand-given budget of its size.
   const infinity = open.some((g) => !g.payment && g.budget >= infinityBudget());
   // What the open windows have spent a day on average since the oldest began, at least a day, for the panel's estimate.
@@ -53,7 +54,9 @@ const licenseView = async (billing: Billing, license: LicenseRecord, grants?: Gr
     bound_at: kindOf(license) === "solo" ? iso(license.player_bound_at ?? (license.player ? license.created_at : null)) : null,
     released_at: iso(license.released_at),
     plan: license.plan ?? (infinity ? "infinity" : null),
-    status: license.revoked_at ? "revoked" : license.blocked_at ? "blocked" : quota.active ? "active" : license.last_payment_at ? "expired" : "unpaid",
+    status: license.revoked_at ? "revoked" : license.blocked_at ? "blocked" : quota.active ? (open.every((g) => g.trial) ? "trial" : "active") : license.last_payment_at ? "expired" : "unpaid",
+    // Since 6.37: the trial it runs or ran on, and whether that's another license's, a server it was recognised as.
+    trial: license.trial_grant ? { shared: !windows.some((g) => g.id === license.trial_grant && g.license === license.id) } : null,
     paid_until: iso(quota.paidUntil),
     renews: license.renews && quota.active,
     budget: usd(open.reduce((sum, g) => sum + g.budget, 0)),
@@ -208,16 +211,35 @@ export const billingRoutes: Route[] = [
       const license = await licenseOr404(ctx);
       if (!license) return error(404, "NOT_FOUND", "No such license");
       const { billing } = ctx.deps;
-      const grants = await billing.licenses.grants(license.id);
-      const [payments, servers] = await Promise.all([
+      const grants = await windowsOf(billing.licenses, license);
+      const [payments, servers, prints] = await Promise.all([
         billing.licenses.payments({ license: license.id, limit: 200 }),
         ctx.deps.runs?.servers({ server: `license:${license.id}`, limit: 100 }) ?? [],
+        // What trials keep about the license's servers, for admins: the license's copy of it (since 6.37).
+        seesPayers(ctx) ? billing.trials.prints.of(license.id, billing.now()) : [],
       ]);
       return Response.json({
         license: await licenseView(billing, license, grants, seesPayers(ctx), (await ctx.deps.servers?.list(`license:${license.id}`)) ?? []),
         grants: grants
           .sort((a, b) => a.starts.getTime() - b.starts.getTime())
-          .map((g) => ({ id: g.id, payment: g.payment ?? null, budget: usd(g.budget), spent: usd(g.spent), starts: iso(g.starts), ends: iso(g.ends) })),
+          .map((g) => ({
+            id: g.id,
+            payment: g.payment ?? null,
+            budget: usd(g.budget),
+            spent: usd(g.spent),
+            starts: iso(g.starts),
+            ends: iso(g.ends),
+            trial: !!g.trial,
+            shared: g.license !== license.id,
+          })),
+        prints: prints.map((p) => ({
+          at: iso(p.at),
+          name: p.name ?? null,
+          motd: p.motd ?? null,
+          max_players: p.max_players ?? null,
+          address: !!p.address,
+          shared: p.grant !== license.trial_grant ? null : !grants.some((g) => g.id === p.grant && g.license === license.id),
+        })),
         payments: payments.map((p) => paymentView(p, seesPayers(ctx))),
         servers: await serversView(ctx, servers, `license:${license.id}`),
       });
@@ -306,6 +328,32 @@ export const billingRoutes: Route[] = [
           ...(infinity ? [{ field: "plan", old: license.plan ?? "", new: "infinity" }] : []),
           { field: "budget", old: "", new: `+$${usd} until ${day(ends)}` },
         ],
+        ip: ctx.ip,
+      });
+      return Response.json({ grant: { ...grant, starts: iso(grant.starts), ends: iso(grant.ends) } });
+    }),
+  },
+  {
+    method: "GET",
+    path: "/billing/trial",
+    access: "viewer",
+    handle: hosted(async (ctx) => Response.json(await trialPressure(ctx.deps.billing))),
+  },
+  {
+    // A trial of its own for a server scoring took for another: no scoring, but it counts against the shared windows.
+    method: "POST",
+    path: "/licenses/:id/trial",
+    access: "admin",
+    handle: hosted(async (ctx) => {
+      const license = await licenseOr404(ctx);
+      if (!license) return error(404, "NOT_FOUND", "No such license");
+      if (license.revoked_at) return revoked();
+      const grant = await grantTrial(ctx.deps.billing, license);
+      await record(ctx.admin, {
+        actor: ctx.me!.username,
+        action: "license.trial",
+        target: license.id,
+        changes: [{ field: "trial", old: license.trial_grant ? "yes" : "no", new: `$${usd(grant.budget)} until ${day(grant.ends)}` }],
         ip: ctx.ip,
       });
       return Response.json({ grant: { ...grant, starts: iso(grant.starts), ends: iso(grant.ends) } });
@@ -473,6 +521,8 @@ export const billingRoutes: Route[] = [
       // Telegram would go on charging for a license that's gone; a renewal that still comes is refunded by the bot.
       if (license.renews && billing.bot.api) await stopRenewal(billing, billing.bot.api, license);
       await billing.licenses.remove(license.id);
+      // The servers' fingerprints go with it; a trial another license shares is gone for it too.
+      await billing.trials.prints.remove(license.id);
       await record(ctx.admin, {
         actor: ctx.me!.username,
         action: "license.delete",
