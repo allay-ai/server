@@ -77,12 +77,12 @@ export const accessRoutes: Route[] = [
     async handle(ctx) {
       const { admin } = ctx;
       if (!(await needsSetup(admin))) return error(409, "ADMIN_EXISTS", "An admin exists already; sign in");
-      const wait = admin.limiter.blocked(ctx.ip, "(setup)");
+      const wait = admin.limiter.blocked(ctx.ip);
       if (wait) return error(429, "RATE_LIMITED", "Too many tries; wait a little", { retry_after: wait });
       const input = await parse(ctx, setupSchema);
       if (!input.ok) return input.response;
       if (!admin.setup.check(input.data.code)) {
-        admin.limiter.fail(ctx.ip, "(setup)");
+        admin.limiter.fail(ctx.ip);
         return error(400, "BAD_CODE", admin.selfHosted ? "The code is wrong or expired; run /allay init again" : "The code is wrong; take it from the backend's log");
       }
       if (admin.envAdmin?.username === input.data.username) return error(409, "NAME_TAKEN", "That name belongs to the environment's admin");
@@ -107,12 +107,12 @@ export const accessRoutes: Route[] = [
     async handle(ctx) {
       const { admin } = ctx;
       if (!admin.selfHosted) return error(404, "NOT_SELFHOSTED", "This backend has no recovery from the game; ask another owner to reset your password");
-      const wait = admin.limiter.blocked(ctx.ip, "(recover)");
+      const wait = admin.limiter.blocked(ctx.ip);
       if (wait) return error(429, "RATE_LIMITED", "Too many tries; wait a little", { retry_after: wait });
       const input = await parse(ctx, recoverSchema);
       if (!input.ok) return input.response;
       if (!admin.recovery.check(input.data.code)) {
-        admin.limiter.fail(ctx.ip, "(recover)");
+        admin.limiter.fail(ctx.ip);
         return error(400, "BAD_CODE", "The code is wrong or expired; run /allay init again");
       }
       const name = input.data.username;
@@ -122,7 +122,7 @@ export const accessRoutes: Route[] = [
       await admin.accounts.update(name, { password_hash: await hashPassword(input.data.password), last_login_at: admin.now() });
       admin.recovery.spend();
       await admin.sessions.removeAll(name);
-      admin.limiter.succeed(name);
+      admin.limiter.succeed(name, ctx.ip);
       logger.info(`Admin ${name} set a new password through recovery`);
       await record(admin, { actor: name, action: "recover", target: name, ip: ctx.ip });
       return signIn(ctx, name);
@@ -144,7 +144,7 @@ export const accessRoutes: Route[] = [
         admin.limiter.fail(ctx.ip, name);
         return error(401, "BAD_CREDENTIALS", "Wrong name or password");
       }
-      admin.limiter.succeed(name);
+      admin.limiter.succeed(name, ctx.ip);
       if (!me.env) await admin.accounts.update(name, { last_login_at: admin.now() });
       await record(admin, { actor: name, action: "sign_in", ip: ctx.ip });
       return signIn(ctx, name);

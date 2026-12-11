@@ -128,24 +128,54 @@ export class LoginLimiter {
     return entry.count >= max ? Math.ceil((entry.start + this.windowMs - this.now()) / 1000) : 0;
   }
 
-  /** Seconds to wait, or 0 when this sign-in may be tried. */
-  blocked(address: string, username: string): number {
-    return Math.max(this.left(`ip:${rateKey(address)}`, this.perAddress), this.left(`name:${username}`, this.perName));
+  /** Where each name signed in lately: a name's lock doesn't keep its owner out from there. */
+  private readonly known = new Map<string, number>();
+
+  /**
+   * Seconds to wait, or 0 when this sign-in may be tried. Without a name (setup and recovery codes) only the address
+   * counts, so nobody can lock everyone out by sending wrong codes.
+   */
+  blocked(address: string, username?: string): number {
+    const byAddress = this.left(`ip:${rateKey(address)}`, this.perAddress);
+    if (username === undefined || this.knows(address, username)) return byAddress;
+    return Math.max(byAddress, this.left(`name:${username}`, this.perName));
   }
 
-  fail(address: string, username: string) {
-    for (const key of [`ip:${rateKey(address)}`, `name:${username}`]) {
+  fail(address: string, username?: string) {
+    for (const key of [`ip:${rateKey(address)}`, ...(username === undefined ? [] : [`name:${username}`])]) {
       const entry = this.failures.get(key);
       if (!entry || this.now() - entry.start >= this.windowMs) this.failures.set(key, { start: this.now(), count: 1 });
       else entry.count++;
     }
-    if (this.failures.size > 50_000) this.failures.clear();
+    if (this.failures.size > 50_000) this.prune();
   }
 
-  succeed(username: string) {
+  succeed(username: string, address?: string) {
     this.failures.delete(`name:${username}`);
+    if (address === undefined) return;
+    this.known.set(`${rateKey(address)}\n${username}`, this.now() + KNOWN_FOR);
+    if (this.known.size > 10_000) for (const [key, until] of this.known) if (until <= this.now()) this.known.delete(key);
+  }
+
+  private knows(address: string, username: string) {
+    return (this.known.get(`${rateKey(address)}\n${username}`) ?? 0) > this.now();
+  }
+
+  /**
+   * Keeps the map bounded without lifting a live lock on a name: expired entries go first, then addresses, whose loss
+   * gives a flood a few more tries per address but never more guesses at one account.
+   */
+  private prune() {
+    for (const [key, entry] of this.failures) if (this.now() - entry.start >= this.windowMs) this.failures.delete(key);
+    for (const key of this.failures.keys()) {
+      if (this.failures.size <= 50_000) break;
+      if (key.startsWith("ip:")) this.failures.delete(key);
+    }
   }
 }
+
+/** How long a sign-in from an address keeps that address past its name's lock. */
+const KNOWN_FOR = 30 * 86_400_000;
 
 // Spent on unknown names too, so timing doesn't tell which names exist.
 let dummyHash: Promise<string> | undefined;

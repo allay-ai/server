@@ -189,10 +189,10 @@ describe("recovery", () => {
     expect((await call("GET", "/api/admin/me", undefined, { Cookie: fresh })).status).toBe(200);
   });
 
-  test("a wrong code is refused, and five lock recovery for a while", async () => {
+  test("a wrong code is refused, and ten from one address lock it out of recovery for a while", async () => {
     const { call, init, codeOf, advance } = await withOwner();
     const code = codeOf((await init()).body.url);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 10; i++) {
       const wrong = await call("POST", "/api/admin/recover", { code: `x${i}`, username: "owner", password: NEW });
       expect(wrong).toMatchObject({ status: 400, body: { error: { code: "BAD_CODE" } } });
     }
