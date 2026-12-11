@@ -43,6 +43,8 @@ interface Range {
 
 const rangeOf = (cidr: string): Range | undefined => {
   const [ip, length] = cidr.trim().split("/");
+  // "10.0.0.1/" would read as /0 and trust every address.
+  if (length !== undefined && !/^\d{1,3}$/.test(length)) return undefined;
   const parsed = parse(ip);
   if (!parsed) return undefined;
   const max = parsed.v6 ? 128 : 32;
