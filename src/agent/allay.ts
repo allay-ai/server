@@ -174,6 +174,9 @@ const byokFailure = (error: APICallError, text: string): ApiFailure | undefined 
   return undefined;
 };
 
+/** What a cancelled first step is charged when no finished step tells its price: a little over a whole question's cost. */
+const CANCELLED_STEP_USD = 0.001;
+
 /** Blanks out the server's own key and the backend's keys, since a provider's message reaches the plugin as it is. */
 const scrub = (text: string, provider?: ByokProvider) =>
   [provider?.apiKey, settings.get("OPENROUTER_API_KEY"), settings.get("PERPLEXITY_API_KEY")].reduce<string>((t, key) => redact(t, key), text);
@@ -357,6 +360,8 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
     options.spend?.(usd);
   };
   const telemetry = traceOf(context, deps, options);
+  // A step the model streams and nobody has charged yet: a cancel before its step-finish still costs it.
+  let inStep = false;
   let askx: "accepted" | "rechecked" = "accepted";
   try {
     const model = deps.models({ provider: context.provider, platform: context.platform, model: context.model });
@@ -481,6 +486,7 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
     const consume = async (stream: AgentStream) => {
       for await (const chunk of stream.fullStream) {
         const payload = chunk.payload ?? {};
+        if (chunk.type !== "step-finish") inStep = true;
         switch (chunk.type) {
           case "reasoning-delta":
             if (typeof payload.text === "string" && payload.text) {
@@ -530,6 +536,7 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
             break;
           }
           case "step-finish": {
+            inStep = false;
             if (chat) write(chat.flush());
             steps++;
             exchange.endStep();
@@ -649,6 +656,9 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
   } catch (error) {
     for (const outcome of outcomes) await deps.history.noteOutcome(ownerOf(context), outcome);
     const failure = classify(error, signal, context.provider);
+    // The provider bills what it streamed before the cancel, but no step-finish brought the price: the run's steps so
+    // far set the estimate, so reading an answer and cancelling it before its end costs what a step costs.
+    if (failure.code === API_ERRORS.CANCELLED.code && inStep) spend(steps ? cost / steps : CANCELLED_STEP_USD);
     logger.warn(`Run ${runId} failed: ${failure.code} ${failure.message}${error instanceof ApiFailure || APICallError.isInstance(error) ? "" : ` (${redact(error instanceof Error ? error.message : String(error), context.provider?.apiKey)})`}`);
     report(deps, context, options, {
       at: new Date(started),
