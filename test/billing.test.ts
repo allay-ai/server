@@ -758,3 +758,24 @@ describe("the Telegram bot", () => {
     expect(h.telegram.last("editMessageText").text).toContain("Your servers");
   });
 });
+
+describe("payments from another account", () => {
+  test("pre-checkout refuses anyone but the license's own account, and a stranger's subscription never becomes the license's", async () => {
+    const h = await hosted();
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    const id = h.created.license_id;
+    const preCheckout = (from: object) =>
+      handleUpdate(h.billing, h.telegram.api, {
+        update_id: 5,
+        pre_checkout_query: { id: "pc", from, currency: "XTR", total_amount: planOf("month")!.stars, invoice_payload: `month:${id}` },
+      } as any);
+    await preCheckout(user(8));
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false });
+    await preCheckout(user(7));
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+    const stranger = payment("month", id, "charge-x", { is_recurring: true, is_first_recurring: true });
+    stranger.message.from = user(8);
+    await handleUpdate(h.billing, h.telegram.api, stranger as any);
+    expect((await h.billing.licenses.get(id))!.subscription_charge_id).toBeUndefined();
+  });
+});
