@@ -7,6 +7,7 @@ import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import { LOADERS, SIDES } from "../../agent/agent.types";
 import { identify } from "../auth/caller";
+import { writesRefusal } from "../billing/writes";
 import { settings } from "../settings/settings";
 import { trustOf } from "../settings/trust";
 
@@ -42,6 +43,8 @@ export const handleServer = (deps: AllayDeps) => async (req: Request, server?: S
   if (req.method !== "PUT") return jsonError(apierror(API_ERRORS.METHOD_NOT_SUPPORTED));
   const caller = await identify(deps.billing, req);
   if (caller instanceof ApiFailure) return jsonError(caller.toApiError());
+  const refused = writesRefusal(deps.billing, caller.tenant);
+  if (refused) return refused;
   const json = await readJson(req);
   if (!json.ok) return jsonError(json.error);
   const body = ServerBody.safeParse(json.body);
@@ -50,7 +53,10 @@ export const handleServer = (deps: AllayDeps) => async (req: Request, server?: S
   const { id, ...info } = body.data;
   const defined = Object.fromEntries(Object.entries(info).filter(([, value]) => value !== undefined));
   try {
-    const result = await deps.servers.register({ tenant: caller.tenant, server_id: id, ip: clientAddress(req, server, trustOf(settings)), ...defined }, new Date());
+    // A hosted license keeps a few servers: enough to move or reinstall, too few to flood the panel and its metrics.
+    const max = deps.billing.enabled ? settings.get("MAX_SERVERS_PER_LICENSE") : undefined;
+    const result = await deps.servers.register({ tenant: caller.tenant, server_id: id, ip: clientAddress(req, server, trustOf(settings)), ...defined }, new Date(), max);
+    if (result === "full") return jsonError(apierror(API_ERRORS.SERVER_LIMIT));
     if (result === "taken") return jsonError({ code: "NAME_TAKEN", message: `Another server on this backend is called “${info.name}”; pick another name`, statusCode: 409 });
     // The license takes the name its server goes by, so the bot and the panel call it that, not by the MOTD.
     if (info.name && caller.license && caller.license.name !== info.name) await deps.billing.licenses.update(caller.license.id, { name: info.name });

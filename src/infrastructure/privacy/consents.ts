@@ -48,6 +48,8 @@ export interface ConsentStore {
   touch(owner: Owner): Promise<void>;
   /** The ids of every player with a record on [tenant]: since 6.1 that's everyone who asked there. */
   users(tenant: string): Promise<string[]>;
+  /** How many players of [tenant] have an agreement in force. */
+  inForce(tenant: string): Promise<number>;
 }
 
 export const MAX_CONSENT_VERSION = 1000;
@@ -111,6 +113,9 @@ export const mongoConsents: ConsentStore = {
   async users(tenant) {
     return ConsentModel.distinct("user_id", { tenant });
   },
+  async inForce(tenant) {
+    return ConsentModel.countDocuments({ tenant, withdrawn_at: { $exists: false } });
+  },
 };
 
 /** For tests and local runs without MongoDB. */
@@ -141,6 +146,9 @@ export const memoryConsents = (): ConsentStore => {
     async touch() {},
     async users(tenant) {
       return [...store.keys()].filter((key) => key.startsWith(`${tenant}\n`)).map((key) => key.slice(tenant.length + 1));
+    },
+    async inForce(tenant) {
+      return [...store.entries()].filter(([key, consent]) => key.startsWith(`${tenant}\n`) && !consent.withdrawn_at).length;
     },
   };
 };

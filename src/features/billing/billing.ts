@@ -5,7 +5,7 @@ import type { TelegramApi } from "../telegram/telegram.client";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { Net } from "./byok";
-import { Limiter, byokLimiter, byokTotalLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter } from "./limits";
+import { Limiter, byokLimiter, byokTotalLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, writesLimiter } from "./limits";
 import { type LicenseKind, type Quota, allocate, kindOf, quotaOf } from "./plans";
 
 /** Everything billing needs; production builds it from the environment, tests from fakes. */
@@ -24,7 +24,7 @@ export interface Billing {
     admins: number[];
   };
   /** Per tenant, except the totals: `byokTotal` and `licensesTotal` count everyone under the key "all". */
-  limits: { byok: Limiter; byokTotal: Limiter; hosted: Limiter; licenses: Limiter; licensesTotal: Limiter };
+  limits: { byok: Limiter; byokTotal: Limiter; hosted: Limiter; licenses: Limiter; licensesTotal: Limiter; writes: Limiter };
   now: () => Date;
 }
 
@@ -34,6 +34,7 @@ export const newLimits = () => ({
   hosted: hostedLimiter(),
   licenses: licenseLimiter(),
   licensesTotal: licenseTotalLimiter(),
+  writes: writesLimiter(),
 });
 
 export const selfHosted = () => ["1", "true", "yes"].includes((process.env.SELFHOSTED || "").toLowerCase());

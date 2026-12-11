@@ -89,7 +89,8 @@ export const handleChatHistory = (deps: AllayDeps) => async (req: Request): Prom
   // A private line goes to someone.
   if (body.data.lines.some((line) => line.channel === "private" && !line.to)) return jsonError(apierror(API_ERRORS.BAD_REQUEST, "lines: a private line needs to"));
   if (!deps.chats) return Response.json({ saved: 0 });
-  const wait = throttled(`${caller.tenant}\n${body.data.server_id}`, body.data.lines.length);
+  // On a hosted backend the cap is the license's, whatever server_id it names; a self-hosted one counts each server.
+  const wait = throttled(deps.billing.enabled ? caller.tenant : `${caller.tenant}\n${body.data.server_id}`, body.data.lines.length);
   if (wait) return jsonError({ code: "RATE_LIMITED", message: `More than ${MAX_CHAT_PER_MINUTE} chat lines a minute from this server`, statusCode: 429, retry_after: wait });
   try {
     return Response.json({ saved: await deps.chats.add(caller.tenant, body.data.server_id, body.data.lines) });

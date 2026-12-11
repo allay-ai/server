@@ -165,6 +165,9 @@ export const unfieldKey = (key: string) => key.replace(/%([0-9A-F]{2})/g, (_, he
 
 /** What a run adds to its day, as MongoDB's $inc and $addToSet. */
 export const rollupUpdate = (run: RunRecord) => {
+  // A day is one document for every tenant, so names a plugin chooses fold into one key each: a server's own model is
+  // `byok`, another plugin's tool `expansion`.
+  const model = run.payer === "byok" ? "byok" : run.model;
   const inc: Record<string, number> = {
     runs: 1,
     questions: run.kind === "summary" ? 0 : 1,
@@ -175,11 +178,12 @@ export const rollupUpdate = (run: RunRecord) => {
     output_tokens: run.output_tokens,
     searches: run.searches,
     [`kinds.${run.kind}`]: 1,
-    [`models.${fieldKey(run.model)}.runs`]: 1,
-    [`models.${fieldKey(run.model)}.cost`]: run.cost,
+    [`models.${fieldKey(model)}.runs`]: 1,
+    [`models.${fieldKey(model)}.cost`]: run.cost,
   };
   if (run.kind !== "summary") inc[`durations.${bucketOf(run.duration_ms)}`] = 1;
-  for (const tool of run.tools) {
+  for (const { name, ...rest } of run.tools) {
+    const tool = { ...rest, name: name.startsWith("x_") ? "expansion" : name };
     inc[`tools.${fieldKey(tool.name)}.calls`] = (inc[`tools.${fieldKey(tool.name)}.calls`] ?? 0) + 1;
     inc[`tools.${fieldKey(tool.name)}.failed`] = (inc[`tools.${fieldKey(tool.name)}.failed`] ?? 0) + (tool.ok ? 0 : 1);
     if (!tool.ok && tool.code) inc[`tools.${fieldKey(tool.name)}.why.${tool.code}`] = (inc[`tools.${fieldKey(tool.name)}.why.${tool.code}`] ?? 0) + 1;

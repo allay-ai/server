@@ -46,6 +46,9 @@ export const API_ERRORS = {
   QUOTA_EXCEEDED: { code: 'QUOTA_EXCEEDED', message: "This server's Allay limit is used up", statusCode: 402 },
   PLAYER_BLOCKED: { code: 'PLAYER_BLOCKED', message: 'This player may not ask Allay on this server', statusCode: 403 },
   SOLO_PLAYER_TAKEN: { code: 'SOLO_PLAYER_TAKEN', message: "This Solo license belongs to another player", statusCode: 403 },
+  WRITES_LIMITED: { code: 'RATE_LIMITED', message: 'Too many writes from this server; try again in a minute', statusCode: 429 },
+  PLAYER_LIMIT: { code: 'PLAYER_LIMIT', message: 'This license keeps as many players as it may; a new player is refused', statusCode: 403 },
+  SERVER_LIMIT: { code: 'SERVER_LIMIT', message: 'This license has seen as many servers as it may in 30 days', statusCode: 409 },
   CONSENT_REQUIRED: { code: 'CONSENT_REQUIRED', message: "This player hasn't agreed to Allay's notice on this server", statusCode: 403 },
   BILLING_UNAVAILABLE: { code: 'BILLING_UNAVAILABLE', message: 'Payments are not set up on this backend', statusCode: 503 },
 } as const;

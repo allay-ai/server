@@ -73,6 +73,7 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
         ...(info?.side ? { side: info.side } : {}),
       },
       new Date(),
+      deps.billing.enabled ? settings.get("MAX_SERVERS_PER_LICENSE") : undefined,
     )
     .catch((error) => logger.warn(`Couldn't note a server of ${caller.tenant}: ${String(error)}`));
 

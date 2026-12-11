@@ -24,6 +24,7 @@ export class Limiter {
 
   take(key: string, now = Date.now()): Take {
     const { windows, concurrent } = typeof this.caps === "function" ? this.caps() : { windows: this.caps, concurrent: this.fixedConcurrent };
+    if (this.counts.size > 10_000) this.prune(windows, now);
     const counters = (this.counts.get(key) ?? windows.map(() => ({ start: now, count: 0 }))).map((c, i) =>
       now - c.start >= (windows[i]?.ms ?? 0) ? { start: now, count: 0 } : c,
     );
@@ -51,6 +52,13 @@ export class Limiter {
       },
     };
   }
+
+  /** Forgets keys whose windows all ended and that run nothing: every client address would stay otherwise. */
+  private prune(windows: Window[], now: number) {
+    for (const [key, counters] of this.counts) {
+      if (!this.running.has(key) && counters.every((c, i) => now - c.start >= (windows[i]?.ms ?? 0))) this.counts.delete(key);
+    }
+  }
 }
 
 const MINUTE = 60_000;
@@ -69,6 +77,8 @@ export const byokLimiter = () =>
 export const byokTotalLimiter = () => new Limiter(() => ({ windows: [], concurrent: settings.get("BYOK_ACTIVE_RUNS") }));
 /** Subscriptions pay per dollar; this only keeps one server from taking every slot at once. */
 export const hostedLimiter = () => new Limiter([], 4);
+/** A license's writes to its players' data, servers, and export links, so no license fills the database alone. */
+export const writesLimiter = () => new Limiter(() => ({ windows: [{ ms: MINUTE, max: settings.get("PLAYER_WRITES_PER_MINUTE") }], concurrent: Number.POSITIVE_INFINITY }));
 /** New licenses per client address (an IPv6 /64 counts as one), so nobody fills the database with them. */
 export const licenseLimiter = () => new Limiter([{ ms: 3_600_000, max: 10 }]);
 /** New licenses from everyone together, a ceiling for a flood from many addresses. */

@@ -180,6 +180,16 @@ export const DEFINITIONS = {
     max: 10_000,
     description: "Questions at once from all servers with their own key together, so free servers can't take every slot from paying ones",
   },
+  PLAYER_WRITES_PER_MINUTE: {
+    type: "int",
+    group: "billing",
+    default: 600,
+    min: 10,
+    max: 100_000,
+    description: "Writes a minute from one license to its players' data, its servers, and export links; erasures don't count",
+  },
+  MAX_PLAYERS_PER_LICENSE: { type: "int", group: "billing", default: 5_000, min: 1, max: 1_000_000, description: "Players with an agreement in force on one license; a new one past it is refused" },
+  MAX_SERVERS_PER_LICENSE: { type: "int", group: "billing", default: 10, min: 1, max: 10_000, description: "Servers one license may have seen in 30 days; a new one past it is refused" },
   STAR_USD: { type: "number", group: "billing", default: 0.013, min: 0, max: 1, description: "What a Star brings in US dollars, for the revenue estimates" },
 
   TELEGRAM_BOT_TOKEN: { type: "secret", group: "telegram", description: "The payment bot's token; without it there are no payment links" },

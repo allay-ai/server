@@ -8,6 +8,7 @@ import { CATEGORIES, type Draft, KINDS, MAX_MEMORY_CHARS, MAX_TAG_CHARS, MAX_TAG
 import { DIMENSIONS } from "../../agent/agent.types";
 import { identify } from "../auth/caller";
 import { mayKeep } from "../auth/consent";
+import { writesRefusal } from "../billing/writes";
 import { erasePlayer, exportPlayer, withdrawPlayer } from "./privacy";
 import { AGE_BANDS, type Agreement, MAX_CONSENT_VERSION } from "../../infrastructure/privacy/consents";
 import { POLICY_REVISION } from "../../shared/policy";
@@ -97,6 +98,11 @@ const ownerOf = async (deps: AllayDeps, req: Routed): Promise<Owner | Response> 
   if (caller instanceof ApiFailure) return jsonError(caller.toApiError());
   const userId = req.params?.userId;
   if (!userId || !USER_ID.test(userId)) return badUser();
+  // Reads and erasures always go through; what adds or changes data counts against the license's writes.
+  if (["PUT", "POST", "PATCH"].includes(req.method)) {
+    const refused = writesRefusal(deps.billing, caller.tenant);
+    if (refused) return refused;
+  }
   return { tenant: caller.tenant, userId };
 };
 
@@ -143,6 +149,10 @@ export const handleConsent = (deps: AllayDeps) => async (req: Routed): Promise<R
     // The current revision comes along, so the plugin can hash the notice it would show now and compare.
     if (req.method === "GET") return noStore({ consent: await deps.consents.get(owner), revision: POLICY_REVISION });
     if (agreement) {
+      // A license keeps a bounded number of players, so one license can't invent players to fill the database.
+      if (deps.billing.enabled && !(await deps.consents.get(owner)) && (await deps.consents.inForce(owner.tenant)) >= settings.get("MAX_PLAYERS_PER_LICENSE")) {
+        return jsonError(apierror(API_ERRORS.PLAYER_LIMIT));
+      }
       const consent = await deps.consents.give(owner, agreement);
       privacyRequest("consent_given", owner.tenant);
       return noStore({ consent, revision: POLICY_REVISION });

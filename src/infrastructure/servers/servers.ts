@@ -14,9 +14,13 @@ export type RegisteredServer = Omit<KnownServer, "first_seen" | "last_seen">;
  * since that's the same owner moving, but another tenant's server can't.
  */
 export interface ServerDirectory {
-  seen(server: SeenServer, at: Date): Promise<void>;
-  /** Records the server and its name; `taken` when a server of another tenant holds the name, and then nothing changes. */
-  register(server: RegisteredServer, at: Date): Promise<"ok" | "taken">;
+  /** Records the server; with [max], a new one goes unrecorded once the tenant has seen that many in 30 days. */
+  seen(server: SeenServer, at: Date, max?: number): Promise<void>;
+  /**
+   * Records the server and its name; `taken` when a server of another tenant holds the name, `full` when the server is
+   * new and the tenant has seen [max] servers in 30 days, and then nothing changes.
+   */
+  register(server: RegisteredServer, at: Date, max?: number): Promise<"ok" | "taken" | "full">;
   /** Every server of [tenant], or of every tenant, newest first. */
   list(tenant?: string): Promise<KnownServer[]>;
 }
@@ -52,11 +56,21 @@ const fields = (server: RegisteredServer, keys: Array<keyof RegisteredServer>) =
 const SEEN = ["address", "port", "software", "version", "plugin_version", "loader", "side"] as const;
 const REGISTERED = [...SEEN, "name", "motd"] as const;
 
+/** How far back a tenant's servers count against its cap: a server moved or reinstalled long ago frees its place. */
+const RECENT_MS = 30 * 86_400_000;
+
+/** Whether a server the tenant hasn't got yet would take it past [max]. */
+const full = async (tenant: string, serverId: string, at: Date, max?: number) =>
+  max !== undefined &&
+  !(await ServerModel.exists({ tenant, server_id: serverId })) &&
+  (await ServerModel.countDocuments({ tenant, last_seen: { $gt: new Date(at.getTime() - RECENT_MS) } })) >= max;
+
 /** Mongo's answer to a second document with the same unique key. */
 const duplicate = (error: unknown) => (error as { code?: number }).code === 11000;
 
 export const mongoServers: ServerDirectory = {
-  async seen(server, at) {
+  async seen(server, at, max) {
+    if (await full(server.tenant, server.server_id, at, max)) return;
     const { set, unset } = fields(server, [...SEEN]);
     await ServerModel.updateOne(
       { tenant: server.tenant, server_id: server.server_id },
@@ -64,7 +78,8 @@ export const mongoServers: ServerDirectory = {
       { upsert: true },
     );
   },
-  async register(server, at) {
+  async register(server, at, max) {
+    if (await full(server.tenant, server.server_id, at, max)) return "full";
     const lower = server.name?.toLowerCase();
     if (lower) {
       const holder = await ServerModel.findOne({ name_lower: lower }).lean<ServerDocument>();
@@ -97,10 +112,12 @@ export const mongoServers: ServerDirectory = {
 /** For tests and local runs without MongoDB. */
 export const memoryServers = (): ServerDirectory & { all: KnownServer[] } => {
   const all: KnownServer[] = [];
+  const recent = (tenant: string, at: Date) => all.filter((s) => s.tenant === tenant && s.last_seen.getTime() > at.getTime() - RECENT_MS).length;
   return {
     all,
-    async seen(server, at) {
+    async seen(server, at, max) {
       const known = all.find((s) => s.tenant === server.tenant && s.server_id === server.server_id);
+      if (!known && max !== undefined && recent(server.tenant, at) >= max) return;
       const next: KnownServer = {
         ...server,
         ...(known?.name ? { name: known.name } : {}),
@@ -111,7 +128,9 @@ export const memoryServers = (): ServerDirectory & { all: KnownServer[] } => {
       if (known) all.splice(all.indexOf(known), 1, next);
       else all.push(next);
     },
-    async register(server, at) {
+    async register(server, at, max) {
+      const mine = all.find((s) => s.tenant === server.tenant && s.server_id === server.server_id);
+      if (!mine && max !== undefined && recent(server.tenant, at) >= max) return "full";
       const lower = server.name?.toLowerCase();
       const holder = lower ? all.find((s) => s.name?.toLowerCase() === lower) : undefined;
       if (holder && holder.tenant !== server.tenant) return "taken";
