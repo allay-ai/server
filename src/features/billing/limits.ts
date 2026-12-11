@@ -81,7 +81,8 @@ export const hostedLimiter = () => new Limiter([], 4);
 export const writesLimiter = () => new Limiter(() => ({ windows: [{ ms: MINUTE, max: settings.get("PLAYER_WRITES_PER_MINUTE") }], concurrent: Number.POSITIVE_INFINITY }));
 /** Trial answers from every license together (since 6.37): a trial is charged after it runs, so this caps the overshoot. */
 export const trialLimiter = () => new Limiter(() => ({ windows: [], concurrent: settings.get("TRIAL_CONCURRENT") }));
-/** New licenses per client address (an IPv6 /64 counts as one), so nobody fills the database with them. */
-export const licenseLimiter = () => new Limiter([{ ms: 3_600_000, max: 10 }]);
+/** New licenses per client address (an IPv6 /64 counts as one), so nobody fills the database with them or farms trials. */
+export const licenseLimiter = () =>
+  new Limiter(() => ({ windows: [{ ms: 86_400_000, max: settings.get("LICENSES_PER_ADDRESS_DAY") }], concurrent: Number.POSITIVE_INFINITY }));
 /** New licenses from everyone together, a ceiling for a flood from many addresses. */
 export const licenseTotalLimiter = () => new Limiter([{ ms: 3_600_000, max: 500 }]);

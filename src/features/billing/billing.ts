@@ -159,7 +159,7 @@ export const refusal = (quota: Quota, trial: "active" | "ended" | null = null): 
 export const charge = async (billing: Billing, license: Pick<LicenseRecord, "id" | "trial_grant">, usd: number) => {
   try {
     const grants = await windowsOf(billing.licenses, license);
-    for (const part of allocate(grants, usd, billing.now())) await billing.licenses.charge(part.grant, part.usd);
+    for (const part of allocate(grants, usd, billing.now())) await billing.licenses.charge(part.grant, part.usd, part.period);
   } catch (error) {
     logger.error(`Couldn't charge license ${license.id} $${usd}: ${String(error)}`);
   }

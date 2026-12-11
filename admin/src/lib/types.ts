@@ -296,6 +296,8 @@ export interface License {
   budget: number;
   spent: number;
   used_percent: number;
+  /** What may be spent now (6.37): a year's pool also stops at its 30 days' cap. */
+  remaining: number;
   /** Dollars the open budget windows spent a day on average; null before anything was spent. */
   daily_spend: number | null;
   resets_at: string | null;

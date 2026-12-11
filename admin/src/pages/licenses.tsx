@@ -503,7 +503,19 @@ const DeleteDialog = ({ id, stars, payments, onRefund }: { id: string; stars: nu
 
 interface LicenseDetail {
   license: License;
-  grants: Array<{ id: string; payment: string | null; budget: number; spent: number; starts: string; ends: string; trial: boolean; shared: boolean }>;
+  grants: Array<{
+    id: string;
+    payment: string | null;
+    budget: number;
+    spent: number;
+    starts: string;
+    ends: string;
+    trial: boolean;
+    shared: boolean;
+    /** A year's pool (6.37): at most this per 30 days, and what the current 30 days spent. */
+    cap: number | null;
+    cap_spent: number | null;
+  }>;
   /** Admins only: what trials keep about the license's servers. */
   prints: Array<{ at: string; name: string | null; motd: string | null; max_players: number | null; address: boolean }>;
   payments: Payment[];
@@ -547,6 +559,7 @@ const daysUntil = (at: string) => Math.max(0, Math.ceil((new Date(at).getTime() 
  */
 const LastsFor = ({ license }: { license: License }) => {
   const { t } = useTranslation();
+  // A year's pool counts what the whole year has left, not only this 30 days' cap.
   const left = license.budget - license.spent;
   if (!license.daily_spend || left <= 0) return null;
   const days = Math.floor(left / license.daily_spend);
@@ -662,11 +675,12 @@ export const LicensePage = () => {
             />
             <StatTile
               label={t("licenses.budgetNow")}
-              value={license.budget ? usd(license.budget - license.spent) : t("licenses.noBudget")}
+              value={license.budget ? usd(license.remaining ?? license.budget - license.spent) : t("licenses.noBudget")}
               hint={
                 license.budget ? (
                   <span className="flex flex-col gap-1.5 pt-1">
-                    <Meter spent={license.spent} budget={license.budget} label={t("licenses.budgetNow")} />
+                    {/* The share operators see: a year's pool counts its 30 days' cap when that's tighter. */}
+                    <Meter spent={license.used_percent} budget={100} label={t("licenses.budgetNow")} />
                     <span>{t("licenses.spentOf", { spent: usd(license.spent), budget: usd(license.budget), percent: license.used_percent })}</span>
                   </span>
                 ) : undefined
@@ -818,6 +832,9 @@ export const LicensePage = () => {
                         <TableCell>{date(g.ends)}</TableCell>
                         <TableCell>
                           <BudgetCell spent={g.spent} budget={g.budget} />
+                          {g.cap !== null && (
+                            <div className="text-xs text-muted-foreground">{t("licenses.capNote", { cap: usd(g.cap), spent: usd(g.cap_spent ?? 0) })}</div>
+                          )}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           {g.payment ? t("licenses.fromPayment") : g.trial ? t(g.shared ? "licenses.fromSharedTrial" : "licenses.fromTrial") : t("licenses.byHand")}

@@ -12,6 +12,10 @@ export interface GrantRecord {
   ends: Date;
   /** A trial budget (since 6.37); several licenses of one server may run on it. */
   trial?: boolean;
+  /** Since 6.37: a year's pool spends at most this much per 30 days from `starts`; `period` is which 30 days `period_spent` counts. */
+  cap?: number;
+  period?: number;
+  period_spent?: number;
 }
 
 export interface PaymentRecord {
@@ -53,13 +57,14 @@ export interface LicenseStore {
   payment(chargeId: string): Promise<PaymentRecord | null>;
   /** Marks a payment refunded and closes the windows it opened. */
   refund(chargeId: string, at: Date): Promise<PaymentRecord | null>;
-  charge(grantId: string, usd: number): Promise<void>;
+  /** Adds to what a window spent; [period] for a capped one, whose 30 days start counting again in a new period. */
+  charge(grantId: string, usd: number, period?: number): Promise<void>;
   /** Newest first, for the admin panel; `search` matches the id or the name's start. */
   list(options: { search?: string; limit: number; skip: number }): Promise<{ licenses: LicenseRecord[]; total: number }>;
   /** Newest first. */
   payments(options: { license?: string; from?: Date; before?: Date; limit: number }): Promise<PaymentRecord[]>;
   /** A budget window an admin gave by hand, or a trial, without a payment. */
-  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends" | "trial">): Promise<GrantRecord>;
+  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends" | "trial" | "cap">): Promise<GrantRecord>;
   moveEnd(grantId: string, ends: Date): Promise<void>;
   /** How many licenses stopped renewal since a time. */
   stoppedSince(from: Date): Promise<number>;
@@ -91,6 +96,7 @@ const grantRecord = (g: GrantRecord): GrantRecord => ({
   starts: g.starts,
   ends: g.ends,
   ...(g.trial ? { trial: true } : {}),
+  ...(g.cap !== undefined && g.cap !== null ? { cap: g.cap, period: g.period ?? 0, period_spent: g.period_spent ?? 0 } : {}),
 });
 
 export const mongoLicenses: LicenseStore = {
@@ -161,8 +167,27 @@ export const mongoLicenses: LicenseStore = {
     if (payment) await GrantModel.deleteMany({ payment: chargeId });
     return payment;
   },
-  async charge(grantId, usd) {
-    await GrantModel.updateOne({ id: grantId }, { $inc: { spent: usd } });
+  async charge(grantId, usd, period) {
+    if (period === undefined) return void (await GrantModel.updateOne({ id: grantId }, { $inc: { spent: usd } }));
+    // One update, so two charges at once never lose each other: a new period starts its count from this charge.
+    await GrantModel.updateOne({ id: grantId }, [
+      {
+        $set: {
+          spent: { $add: ["$spent", usd] },
+          // The same 30 days add up, newer ones start over, and a late charge for earlier ones leaves the count alone.
+          period_spent: {
+            $switch: {
+              branches: [
+                { case: { $eq: [{ $ifNull: ["$period", 0] }, period] }, then: { $add: [{ $ifNull: ["$period_spent", 0] }, usd] } },
+                { case: { $lt: [{ $ifNull: ["$period", 0] }, period] }, then: usd },
+              ],
+              default: { $ifNull: ["$period_spent", 0] },
+            },
+          },
+          period: { $max: [{ $ifNull: ["$period", 0] }, period] },
+        },
+      },
+    ], { updatePipeline: true });
   },
   async list({ search, limit, skip }) {
     const filter = search ? { $or: [{ id: search }, { name: { $regex: `^${search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, $options: "i" } }] } : {};
@@ -262,9 +287,15 @@ export const memoryLicenses = (): LicenseStore => {
       for (let i = grants.length - 1; i >= 0; i--) if (grants[i].payment === chargeId) grants.splice(i, 1);
       return { ...payment };
     },
-    async charge(grantId, usd) {
+    async charge(grantId, usd, period) {
       const grant = grants.find((g) => g.id === grantId);
-      if (grant) grant.spent += usd;
+      if (!grant) return;
+      grant.spent += usd;
+      if (period === undefined) return;
+      const current = grant.period ?? 0;
+      if (current === period) grant.period_spent = (grant.period_spent ?? 0) + usd;
+      else if (current < period) grant.period_spent = usd;
+      grant.period = Math.max(current, period);
     },
     async list({ search, limit, skip }) {
       const found = [...licenses.values()]

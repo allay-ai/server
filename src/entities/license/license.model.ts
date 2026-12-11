@@ -74,6 +74,10 @@ export interface GrantDocument {
   ends: Date;
   /** Since 6.37: a trial budget, which counts against the trials' shared windows; licenses may share one. */
   trial?: boolean;
+  /** Since 6.37: a year's pool, at most `cap` dollars per 30 days from `starts`; `period_spent` counts the 30 days `period`. */
+  cap?: number;
+  period?: number;
+  period_spent?: number;
 }
 
 const grantSchema = new Schema<GrantDocument>({
@@ -85,6 +89,9 @@ const grantSchema = new Schema<GrantDocument>({
   starts: { type: Date, required: true },
   ends: { type: Date, required: true },
   trial: Boolean,
+  cap: { type: Number, min: 0 },
+  period: Number,
+  period_spent: Number,
 });
 
 // The trials' windows read every trial of the last 30 days.

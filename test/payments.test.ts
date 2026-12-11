@@ -161,17 +161,21 @@ describe("two ways of paying together", () => {
   });
 
   test("a plan has a price for each way of paying, and weeks aren't sold by card", async () => {
-    process.env.PLAN_MONTH_EUR = "7";
-    process.env.PLAN_SOLO_YEAR_EUR = "25";
+    // decision-6: €7 and €70, Solo €3 and €25; a year costs ten months in Stars too.
+    expect(priceOf(planOf("month")!, "card")).toBe(7);
+    expect(priceOf(planOf("month")!, "stars")).toBe(500);
+    expect(priceOf(planOf("year")!, "card")).toBe(70);
+    expect(priceOf(planOf("year")!, "stars")).toBe(5000);
+    expect(priceOf(planOf("solo_year")!, "stars")).toBe(1500);
+    expect(planOf("week")!.eur).toBeNull();
+    expect(cardPlans("server").map((p) => p.id)).toEqual(["month", "year"]);
+    expect(cardPlans("solo").map((p) => p.id)).toEqual(["solo_month", "solo_year"]);
+    // A price of 0 takes a plan off the card.
+    process.env.PLAN_YEAR_EUR = "0";
     try {
-      expect(priceOf(planOf("month")!, "card")).toBe(7);
-      expect(priceOf(planOf("month")!, "stars")).toBe(500);
-      expect(planOf("week")!.eur).toBeNull();
       expect(cardPlans("server").map((p) => p.id)).toEqual(["month"]);
-      expect(cardPlans("solo").map((p) => p.id)).toEqual(["solo_year"]);
     } finally {
-      delete process.env.PLAN_MONTH_EUR;
-      delete process.env.PLAN_SOLO_YEAR_EUR;
+      delete process.env.PLAN_YEAR_EUR;
     }
   });
 });

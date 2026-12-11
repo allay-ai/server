@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { serve, type Server } from "bun";
+import mongoose from "mongoose";
 import { APICallError } from "ai";
 import { routes } from "../src/application/routes";
 import { handleAsk } from "../src/features/ask/ask.controller";
@@ -16,7 +17,8 @@ import { refundLicense } from "../src/features/billing/payments";
 import type { TelegramApi } from "../src/features/telegram/telegram.client";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { handleConsent, handleMemories, handleMemory, handleSession, handleUser } from "../src/features/users/users.controller";
-import type { GrantRecord } from "../src/infrastructure/billing/licenses";
+import { type GrantRecord, type LicenseStore, memoryLicenses, mongoLicenses } from "../src/infrastructure/billing/licenses";
+import { GrantModel } from "../src/entities/license/license.model";
 import { AUTH, fakeNet, finish, readSse, scripted, testBilling, testDeps, text, toolCall } from "./helpers";
 
 const handlers = {
@@ -118,16 +120,62 @@ describe("plans and quotas", () => {
     expect(quota.paidUntil).toEqual(new Date(T0.getTime() + 37 * DAY));
   });
 
-  test("a year refills monthly: twelve windows, one open at a time", () => {
-    const year = grants(windowsFor(planOf("year")!, T0, null));
-    expect(year).toHaveLength(12);
-    expect(year.at(-1)!.ends).toEqual(new Date(T0.getTime() + 365 * DAY));
-    const spent = year.map((g, i) => (i === 0 ? { ...g, spent: 6.2 } : g));
-    const quota = quotaOf(spent, new Date(T0.getTime() + DAY));
-    expect(quota).toMatchObject({ active: true, remaining: 0, usedPercent: 100 });
-    // Used up: it refills when the next window opens.
-    expect(quota.resetsAt).toEqual(year[1].starts);
+  test("a year is one pool for the year, at most two months' budget per 30 days", () => {
+    const [year] = grants(windowsFor(planOf("year")!, T0, null));
+    expect(year).toMatchObject({ budget: 36, cap: 6, starts: T0, ends: new Date(T0.getTime() + 365 * DAY) });
+    const day = new Date(T0.getTime() + DAY);
+    expect(quotaOf([year], day)).toMatchObject({ remaining: 6, usedPercent: 0, resetsAt: new Date(T0.getTime() + 30 * DAY) });
+    // $4.80 of this 30 days' $6: the tighter share shows.
+    const busy = { ...year, spent: 4.8, period: 0, period_spent: 4.8 };
+    expect(quotaOf([busy], day)).toMatchObject({ remaining: expect.closeTo(1.2, 6), usedPercent: 80 });
+    // Capped: it opens again when the next 30 days begin, with the rest of the year.
+    const capped = { ...year, spent: 6.2, period: 0, period_spent: 6.2 };
+    expect(quotaOf([capped], day)).toMatchObject({ active: true, remaining: 0, usedPercent: 100, resetsAt: new Date(T0.getTime() + 30 * DAY) });
+    expect(quotaOf([capped], new Date(T0.getTime() + 31 * DAY))).toMatchObject({ remaining: 6, usedPercent: 17 });
+    // The whole pool spent: only a payment helps.
+    const gone = { ...year, spent: 36, period: 11, period_spent: 2 };
+    expect(quotaOf([gone], new Date(T0.getTime() + 335 * DAY))).toMatchObject({ remaining: 0, usedPercent: 100, resetsAt: null });
+    // Charges say their 30 days, so the count starts over.
+    expect(allocate([busy], 0.5, new Date(T0.getTime() + 45 * DAY))).toEqual([{ grant: year.id, usd: 0.5, period: 1 }]);
+    expect(allocate([capped], 0.5, day)).toEqual([{ grant: year.id, usd: 0.5, period: 0 }]);
   });
+
+  test("a year bought before 6.37 still refills monthly", () => {
+    const old = Array.from({ length: 12 }, (_, i) => ({
+      id: `g${i}`, license: "l", budget: 6, spent: i === 0 ? 6.2 : 0,
+      starts: new Date(T0.getTime() + i * 30 * DAY), ends: new Date(T0.getTime() + (i + 1) * 30 * DAY),
+    }));
+    const quota = quotaOf(old, new Date(T0.getTime() + DAY));
+    expect(quota).toMatchObject({ active: true, remaining: 0, usedPercent: 100, resetsAt: old[1].starts });
+  });
+
+  const countsApart = async (store: LicenseStore) => {
+    const grant = await store.grant("l", { budget: 36, starts: T0, ends: new Date(T0.getTime() + 365 * DAY), cap: 6 });
+    await store.charge(grant.id, 2, 0);
+    await store.charge(grant.id, 1, 0);
+    await store.charge(grant.id, 0.5, 1);
+    const [kept] = await store.grants("l");
+    expect(kept).toMatchObject({ spent: 3.5, period: 1, period_spent: 0.5 });
+    // A late charge for earlier 30 days counts in the year, never in these 30 days.
+    await store.charge(grant.id, 0.25, 0);
+    expect((await store.grants("l"))[0]).toMatchObject({ spent: 3.75, period: 1, period_spent: 0.5 });
+  };
+
+  test("the store counts a capped window's 30 days apart", () => countsApart(memoryLicenses()));
+
+  const MONGODB = process.env.ALLAY_TEST_MONGODB;
+  if (MONGODB) {
+    test("MongoDB counts a capped window's 30 days apart in one update", async () => {
+      await mongoose.connect(MONGODB);
+      try {
+        await GrantModel.syncIndexes();
+        await countsApart(mongoLicenses);
+      } finally {
+        await mongoose.connection.dropDatabase();
+        await mongoose.disconnect();
+      }
+    });
+  }
 
   test("costs go to the window that ends first, and an overshoot still lands", () => {
     const g: GrantRecord[] = [
@@ -191,14 +239,14 @@ describe("licenses", () => {
     const base = start(testDeps(scripted([]).model, { billing }));
     const make = (forwarded: string) => fetch(`${base}/api/v2/license`, { method: "POST", headers: { "X-Forwarded-For": forwarded } });
     // Nobody is trusted: the header is the client's own word, and every request counts against the peer.
-    for (let i = 0; i < 10; i++) expect((await make(`203.0.113.${i}`)).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await make(`203.0.113.${i}`)).status).toBe(200);
     expect((await make("203.0.113.99")).status).toBe(429);
 
     process.env.TRUSTED_PROXIES = "127.0.0.1, ::1";
     try {
       const behind = start(testDeps(scripted([]).model, { billing: testBilling({ enabled: true }) }));
       const via = (forwarded: string) => fetch(`${behind}/api/v2/license`, { method: "POST", headers: { "X-Forwarded-For": forwarded } });
-      for (let i = 0; i < 10; i++) expect((await via("198.51.100.7")).status).toBe(200);
+      for (let i = 0; i < 5; i++) expect((await via("198.51.100.7")).status).toBe(200);
       expect((await via("198.51.100.7")).status).toBe(429);
       // Behind the proxy, another client has its own count; a value the client put first doesn't fool it.
       expect((await via("198.51.100.8")).status).toBe(200);
@@ -270,10 +318,11 @@ describe("the subscription gate", () => {
 
     await h.pay("year", "charge-2");
     const year = (await h.billing.licenses.grants(h.created.license_id)).filter((g) => g.payment === "charge-2");
-    await h.billing.licenses.charge(year[0].id, 6);
+    expect(year).toHaveLength(1);
+    await h.billing.licenses.charge(year[0].id, 6, 0);
     const waiting = await body(chat(h.base, {}, h.auth));
     expect(waiting.error.code).toBe("QUOTA_EXCEEDED");
-    expect(waiting.error.resets_at).toBe(year[1].starts.toISOString());
+    expect(waiting.error.resets_at).toBe(new Date(year[0].starts.getTime() + 30 * DAY).toISOString());
     h.tick(31 * DAY);
     expect((await readSse(await chat(h.base, {}, h.auth))).at(-1)!.event).toBe("done");
   });

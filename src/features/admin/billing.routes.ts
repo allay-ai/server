@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type GrantRecord, type LicenseRecord, type PaymentRecord, windowsOf } from "../../infrastructure/billing/licenses";
 import { type Billing, licenseName, quotaFor, serverName } from "../billing/billing";
-import { INFINITY_DAYS, LICENSE_KINDS, infinityBudget, kindOf, quotaOf } from "../billing/plans";
+import { INFINITY_DAYS, LICENSE_KINDS, infinityBudget, kindOf, periodOf, quotaOf } from "../billing/plans";
 import { LicenseRefundFailure, MethodUnavailable, methodFor, refundLicense, refundPayment, stopRenewal } from "../billing/payments";
 import { methodOf } from "../billing/methods";
 import { allows, record } from "./admin";
@@ -63,6 +63,8 @@ const licenseView = async (billing: Billing, license: LicenseRecord, grants?: Gr
     budget: usd(open.reduce((sum, g) => sum + g.budget, 0)),
     spent: usd(open.reduce((sum, g) => sum + g.spent, 0)),
     used_percent: quota.usedPercent,
+    // What may be spent now: a year's pool also stops at its 30 days' cap (since 6.37).
+    remaining: usd(quota.remaining),
     daily_spend: spent > 0 ? usd(spent / Math.max(1, (now.getTime() - since) / DAY)) : null,
     resets_at: iso(quota.resetsAt),
     telegram_user_id: payers ? (license.telegram_user_id ?? null) : null,
@@ -232,6 +234,9 @@ export const billingRoutes: Route[] = [
             ends: iso(g.ends),
             trial: !!g.trial,
             shared: g.license !== license.id,
+            // A year's pool (6.37): at most `cap` per 30 days from its start, `cap_spent` in the current 30 days.
+            cap: g.cap !== undefined ? usd(g.cap) : null,
+            cap_spent: g.cap !== undefined ? usd(periodOf(g, ctx.deps.billing.now()) === (g.period ?? 0) ? (g.period_spent ?? 0) : 0) : null,
           })),
         prints: prints.map((p) => ({
           at: iso(p.at),
