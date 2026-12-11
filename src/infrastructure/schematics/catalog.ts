@@ -26,6 +26,12 @@ export type Schematic = z.infer<typeof record>;
 
 const indexSchema = z.object({ version: z.literal(1), schematics: z.array(z.unknown()) });
 
+/** How big a build is by its blocks, as a player means it: a small hut or farm, a medium house, a large mansion or castle, a huge city or ship. */
+export const SIZES = ["small", "medium", "large", "huge"] as const;
+export type Size = (typeof SIZES)[number];
+
+export const sizeOf = (blocks: number): Size => (blocks < 2_000 ? "small" : blocks < 20_000 ? "medium" : blocks < 100_000 ? "large" : "huge");
+
 /** What a search may hold to: a player's limits and the server's game, and what kind of build they asked for. */
 export interface Filters {
   maxBlocks?: number;
@@ -34,6 +40,7 @@ export interface Filters {
   dataVersion?: number;
   type?: string;
   style?: string;
+  size?: Size;
 }
 
 export interface Found {
@@ -108,6 +115,7 @@ const fits = (s: Schematic, filters: Filters) =>
   (filters.maxBlocks === undefined || s.blocks <= filters.maxBlocks) &&
   (filters.maxSide === undefined || Math.max(s.size.x, s.size.y, s.size.z) <= filters.maxSide) &&
   (filters.dataVersion === undefined || s.data_version <= filters.dataVersion) &&
+  (!filters.size || sizeOf(s.blocks) === filters.size) &&
   // A type or style rules out only a build whose tags say otherwise: one the describer hasn't tagged yet stays in.
   (!filters.type || !s.tags.type?.length || s.tags.type.includes(filters.type)) &&
   (!filters.style || !s.tags.style?.length || s.tags.style.includes(filters.style));

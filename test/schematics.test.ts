@@ -83,6 +83,11 @@ describe("the build catalog", () => {
     expect(medieval.schematics.map((s) => s.id)).toEqual(["mills/medieval-windmill"]);
     expect((await catalog.search("castle", { dataVersion: 4440 }, 0, 5)).total).toBe(0);
     expect((await catalog.search("house", { maxSide: 16 }, 0, 5)).total).toBe(0);
+    // A small one is under 2 000 blocks, a medium under 20 000, a large under 100 000.
+    expect((await catalog.search("medieval house castle windmill", { size: "small" }, 0, 5)).schematics.map((s) => s.id)).toEqual(["mills/medieval-windmill"]);
+    expect((await catalog.search("medieval house castle windmill", { size: "medium" }, 0, 5)).schematics.map((s) => s.id)).toEqual(["houses/japanese-house"]);
+    expect((await catalog.search("medieval house castle windmill", { size: "large" }, 0, 5)).schematics.map((s) => s.id)).toEqual(["castles/stone-keep"]);
+    expect((await catalog.search("medieval house castle windmill", { size: "huge" }, 0, 5)).total).toBe(0);
     expect((await catalog.search("medieval", { type: "castle" }, 0, 5)).schematics.map((s) => s.id)).toEqual(["castles/stone-keep"]);
   });
 

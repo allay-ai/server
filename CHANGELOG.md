@@ -2,6 +2,10 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 6.36.0
+
+- 📐 **Builds by size.** “A small house”, «домик поменьше», “something huge”: `search_schematics` takes `size` (small under 2 000 blocks, medium under 20 000, large under 100 000, huge past that), and every build it finds says its `scale`.
+
 ## 6.35.0
 
 - 💸 **Claude models read the prompt from the cache across players.** The stable start of the system prompt (Allay's rules, a server's expansions and about text) goes as a system message of its own with an hour-long cache mark, before what changes by the player and the day. The next question within the hour, from any player of the server, reads it back instead of paying for it again. A real pair of questions on Claude Haiku cost $0.00287 for the first and $0.00029 for the second player's. `OPENROUTER_PROMPT_CACHE` (`1h`, or `5m` as before) sets it in the panel; other models get one system message, as before.
