@@ -2,6 +2,10 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 6.36.1
+
+- ⬆️ Mongoose 9.13.5, tslog 5.5.1, MongoDB 8.0.40 in the compose files, and the panel's libraries (Vite 8.4.3 among them) move to their newest releases.
+
 ## 6.36.0
 
 - 📐 **Builds by size.** “A small house”, «домик поменьше», “something huge”: `search_schematics` takes `size` (small under 2 000 blocks, medium under 20 000, large under 100 000, huge past that), and every build it finds says its `scale`.
