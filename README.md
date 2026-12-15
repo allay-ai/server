@@ -1,22 +1,22 @@
-# 🛠️ Allay Server
+# Allay Server
 
-[![GitHub Release](https://img.shields.io/github/v/release/allay-ai/server?style=flat&logo=github&color=blue)](https://github.com/allay-ai/server/releases) [![Build](https://img.shields.io/github/actions/workflow/status/allay-ai/server/build.yml?branch=master&style=flat&logo=githubactions&logoColor=white&label=build)](https://github.com/allay-ai/server/actions/workflows/build.yml) [![Docker image](https://img.shields.io/badge/ghcr.io-allay--ai%2Fserver-2496ED?style=flat&logo=docker&logoColor=white)](https://github.com/allay-ai/server/pkgs/container/server) [![License](https://img.shields.io/github/license/allay-ai/server?style=flat)](LICENSE)
+[![GitHub Release](https://img.shields.io/github/v/release/allay-ai/server?style=flat&logo=github&color=blue)](https://github.com/allay-ai/server/releases) [![Build](https://img.shields.io/github/actions/workflow/status/allay-ai/server/build.yml?branch=master&style=flat&logo=githubactions&logoColor=white&label=build)](https://github.com/allay-ai/server/actions/workflows/build.yml) [![License](https://img.shields.io/github/license/allay-ai/server?style=flat)](LICENSE)
 
 [Русская версия](https://github.com/allay-ai/server/blob/master/README.RU.md)
 
-**Allay Server** is the brain behind [Allay](https://github.com/allay-ai/minecraft), the AI helper for Minecraft players. It answers every `/ask` from your server: it looks into the player’s game, searches the web, and remembers each player. Run it yourself with one Docker Compose file, or use the hosted one at `allay.chat`.
+**Allay Server** is the backend for [Allay](https://github.com/allay-ai/minecraft), the AI helper for Minecraft players. It answers every `/ask` from your server: it reads the player’s game, searches the web, and remembers each player. Run it yourself with one Docker Compose file, or use the hosted one at `allay.chat`.
 
 ## What you get
 
 - **Answers about your world.** The agent reads the asker’s inventory, surroundings, recipes, and the server’s plugins before it answers.
 - **Help in the world.** Trails to a spot, ghost blocks to build into, glowing chests that hold what you need, buttons right in every answer.
-- **Agents that do the chores.** Sorting chests, smelting, brewing, and crafting run as automation agents that report back.
+- **Automation agents.** Sorting chests, smelting, brewing, and crafting run as agents that report back.
 - **Fresh facts and exact math.** Web search when a question needs it, and calculations at 64 significant digits.
 - **A memory per player.** A session for follow-ups, plus up to 200 lasting facts and places the player controls, with tags and pins. Allay changes a fact when it changes and knows the places near the player.
-- **Privacy by design.** Every request says which server sends it, and a server reaches only its own players. Game tools see only the asker, the admin panel names players but never shows what anyone asked, and each player can get a copy of their data or have it erased.
+- **Privacy.** Every request says which server sends it, and a server reaches only its own players. Game tools see only the asker, the admin panel names players but never shows what anyone asked, and each player can get a copy of their data or have it erased.
 - **An admin panel.** Every setting, accounts with roles, and statistics on questions, cost, models, and tools.
 - **OpenTelemetry.** Traces of every run, metrics per server, and events go to any OTLP collector, with ready Grafana dashboards. Numbers only: no question or answer leaves.
-- **Your key, your rules.** Bring any OpenAI-compatible key, subscribe in Telegram Stars, or self-host with no limits.
+- **Your key or a subscription.** Bring any OpenAI-compatible key, subscribe in Telegram Stars, or self-host with no limits.
 
 ## Get started
 
@@ -70,4 +70,4 @@ The [wiki](https://github.com/allay-ai/server/wiki) holds the full manual.
 - **[minecraft-exporter](https://github.com/MairwunNx/minecraft-exporter)** – Prometheus metrics from WorldAPI.
 - **[minecraft-grafana](https://github.com/MairwunNx/minecraft-grafana)** – the Grafana dashboard for WorldAPI.
 
-> 🫡 Made by Pavel Erokhin (Павел Ерохин), aka mairwunnx.
+> Made by Pavel Erokhin (Павел Ерохин), aka mairwunnx.

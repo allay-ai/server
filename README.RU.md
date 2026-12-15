@@ -1,22 +1,22 @@
-# 🛠️ Allay Server
+# Allay Server
 
-[![GitHub Release](https://img.shields.io/github/v/release/allay-ai/server?style=flat&logo=github&color=blue)](https://github.com/allay-ai/server/releases) [![Build](https://img.shields.io/github/actions/workflow/status/allay-ai/server/build.yml?branch=master&style=flat&logo=githubactions&logoColor=white&label=build)](https://github.com/allay-ai/server/actions/workflows/build.yml) [![Docker image](https://img.shields.io/badge/ghcr.io-allay--ai%2Fserver-2496ED?style=flat&logo=docker&logoColor=white)](https://github.com/allay-ai/server/pkgs/container/server) [![License](https://img.shields.io/github/license/allay-ai/server?style=flat)](LICENSE)
+[![GitHub Release](https://img.shields.io/github/v/release/allay-ai/server?style=flat&logo=github&color=blue)](https://github.com/allay-ai/server/releases) [![Build](https://img.shields.io/github/actions/workflow/status/allay-ai/server/build.yml?branch=master&style=flat&logo=githubactions&logoColor=white&label=build)](https://github.com/allay-ai/server/actions/workflows/build.yml) [![License](https://img.shields.io/github/license/allay-ai/server?style=flat)](LICENSE)
 
 [English version](https://github.com/allay-ai/server/blob/master/README.md)
 
-**Allay Server** — мозг [Allay](https://github.com/allay-ai/minecraft), ИИ-помощника для игроков Minecraft. Он отвечает на каждый `/ask` с вашего сервера: заглядывает в игру игрока, ищет в интернете и помнит каждого. Запустите его сами одним файлом Docker Compose или пользуйтесь готовым на `allay.chat`.
+**Allay Server** — бэкенд [Allay](https://github.com/allay-ai/minecraft), ИИ-помощника для игроков Minecraft. Он отвечает на каждый `/ask` с вашего сервера: заглядывает в игру игрока, ищет в интернете и помнит каждого. Запустите его сами одним файлом Docker Compose или пользуйтесь готовым на `allay.chat`.
 
 ## Что вы получаете
 
 - **Ответы про ваш мир.** Прежде чем ответить, агент смотрит инвентарь спросившего, что вокруг, рецепты и плагины сервера.
 - **Помощь прямо в мире.** Тропа к месту, призрачные блоки для постройки, подсвеченные сундуки с нужным, кнопки прямо в каждом ответе.
-- **Агенты для рутины.** Сортировку сундуков, переплавку, зельеварение и крафт ведут агенты автоматизации и сами отчитываются.
+- **Автоматизация.** Сортировку сундуков, переплавку, зельеварение и крафт ведут агенты и сами отчитываются.
 - **Свежие факты и точный счёт.** Поиск в интернете, когда вопрос того требует, и вычисления с 64 значащими цифрами.
 - **Память для каждого игрока.** Сессия для уточняющих вопросов и до 200 долгих фактов и мест с тегами и закреплением, которыми игрок управляет сам. Allay правит факт, когда тот меняется, и знает сохранённые места рядом с игроком.
-- **Приватность по умолчанию.** Каждый запрос называет свой сервер, и сервер видит только своих игроков. Инструменты игры видят только спросившего, панель администратора называет игроков по нику, но никогда не показывает вопросы, а каждый игрок может получить копию своих данных или стереть их.
+- **Приватность.** Каждый запрос называет свой сервер, и сервер видит только своих игроков. Инструменты игры видят только спросившего, панель администратора называет игроков по нику, но никогда не показывает вопросы, а каждый игрок может получить копию своих данных или стереть их.
 - **Панель администратора.** Все настройки, учётные записи с ролями и статистика по вопросам, расходам, моделям и инструментам.
 - **OpenTelemetry.** Трейсы каждого запуска, метрики по серверам и события уходят в любой OTLP-коллектор, к ним есть готовые дашборды Grafana. Только числа: ни вопрос, ни ответ не уходят.
-- **Ваш ключ — ваши правила.** Свой ключ любого OpenAI-совместимого API, подписка за Telegram Stars или свой бэкенд без лимитов.
+- **Свой ключ или подписка.** Подойдёт любой ключ OpenAI-совместимого API, можно подписаться за Telegram Stars или развернуть свой бэкенд без лимитов.
 
 ## С чего начать
 
@@ -70,4 +70,4 @@
 - **[minecraft-exporter](https://github.com/MairwunNx/minecraft-exporter)** — метрики Prometheus из WorldAPI.
 - **[minecraft-grafana](https://github.com/MairwunNx/minecraft-grafana)** — дашборд Grafana для WorldAPI.
 
-> 🫡 Сделано Павлом Ерохиным (Pavel Erokhin), aka mairwunnx.
+> Сделано Павлом Ерохиным (Pavel Erokhin), aka mairwunnx.
