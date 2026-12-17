@@ -19,13 +19,19 @@ export class PolarFailure extends Error {
 }
 
 export const POLAR_API = "https://api.polar.sh";
+/**
+ * The API version every call pins (Polar-Version). Without it Polar answers with its Current version, which changes
+ * each quarter; the webhook endpoints pin the same one (api_version), and test/fixtures/polar/ are its payloads.
+ * Polar removes a version about nine months after it appears: 2026-10 goes in early April 2027.
+ */
+export const POLAR_VERSION = "2026-10";
 export const POLAR_SANDBOX_API = "https://sandbox-api.polar.sh";
 
 export const polarApi = (token: string, sandbox: boolean, fetcher: (url: string, init?: RequestInit) => Promise<Response>): PolarApi => ({
   async call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown) {
     const response = await fetcher(`${sandbox ? POLAR_SANDBOX_API : POLAR_API}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Polar-Version": POLAR_VERSION, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const parsed = (await response.json().catch(() => undefined)) as { error?: unknown; type?: unknown } | undefined;

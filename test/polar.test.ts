@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { AllayDeps } from "../src/agent/allay";
 import { type Billing, createLicense, statusOf } from "../src/features/billing/billing";
 import { CheckoutRefused, createCheckout } from "../src/features/billing/card/checkout";
-import { type PolarApi, PolarFailure, polarApi } from "../src/features/billing/card/polar.client";
+import { POLAR_VERSION, type PolarApi, PolarFailure, polarApi } from "../src/features/billing/card/polar.client";
 import { handlePolar } from "../src/features/billing/card/polar.controller";
 import { polarMethod } from "../src/features/billing/card/polar.method";
 import { signWebhook } from "../src/features/billing/card/signature";
@@ -318,6 +318,7 @@ describe("Polar's client", () => {
     const failure = await api.call("GET", "/v1/orders/x").catch((e: Error) => e);
     expect(seen[0].url).toBe("https://sandbox-api.polar.sh/v1/orders/x");
     expect(new Headers(seen[0].init?.headers).get("Authorization")).toBe("Bearer polar_oat_secret");
+    expect(new Headers(seen[0].init?.headers).get("Polar-Version")).toBe(POLAR_VERSION);
     expect(failure).toBeInstanceOf(PolarFailure);
     expect((failure as Error).message).toBe("Polar answered 403 NotPermitted");
   });
