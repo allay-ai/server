@@ -1,7 +1,10 @@
 import type { GrantRecord } from "../../infrastructure/billing/licenses";
 import { settings } from "../settings/settings";
 
-export type PlanId = "week" | "month" | "year" | "solo_week" | "solo_month" | "solo_year";
+/** The plans the code sells by itself; allay.toml may add its own under any id (since 6.37). */
+export const BUILT_IN = ["week", "month", "year", "solo_week", "solo_month", "solo_year"] as const;
+export type BuiltInPlan = (typeof BUILT_IN)[number];
+export type PlanId = string;
 
 /**
  * Who a license serves: a `server` with its players, or `solo`, one player in their own game (a mod on the client, a
@@ -20,7 +23,8 @@ export const kindOf = (license: { kind?: string }): LicenseKind => (license.kind
 export interface Plan {
   id: PlanId;
   kind: LicenseKind;
-  stars: number;
+  /** The price in Stars; null where the bot doesn't sell it (a plan of your own without `[plans.<id>.stars]`). */
+  stars: number | null;
   days: number;
   /** Dollars per window. Since 6.37 a year is one window for the whole year with a [cap]. */
   budget: number;
@@ -28,41 +32,110 @@ export interface Plan {
   /** Since 6.37: at most this many dollars per 30 days of the window, counted from its start (a year's pool). */
   cap?: number;
   /**
-   * Paid as a subscription that renews every 30 days by itself, in Stars or by card. A year by card is a subscription
-   * too, renewing every 365 days (decision-7); a year in Stars isn't, so this stays false for it.
+   * Paid in Stars as a subscription that renews every 30 days by itself, Telegram's only period. A card renews what its
+   * Polar product renews: a year by card every 365 days (decision-7), while a year in Stars is bought once.
    */
   subscription: boolean;
   /** Since 6.37: the price by card in euros, VAT included; null where a card doesn't sell it (weeks, whose fixed fee eats the price). */
   eur: number | null;
+  /** Polar's product for it, without which a card doesn't sell it. */
+  product?: string;
+  /** Since 6.37: false keeps it off sale while what was bought renews and reads as before. */
+  sale: boolean;
+  /** A plan of your own, from allay.toml: its names by language (`en` at least, or its id), a note, and how many questions it buys about. */
+  custom: boolean;
+  names?: Record<string, string>;
+  description?: string;
+  questions?: number;
 }
+
+type Tree = Record<string, unknown>;
+const table = (value: unknown): Tree => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Tree) : {});
+const num = (value: unknown) => (typeof value === "number" ? value : typeof value === "string" && value.trim() && Number.isFinite(Number(value)) ? Number(value) : undefined);
+const flag = (value: unknown) => (typeof value === "boolean" ? value : typeof value === "string" ? ["1", "true", "yes", "on"].includes(value.trim().toLowerCase()) : undefined);
 
 /** A card price setting of 0 means the plan isn't sold by card. */
 const eur = (key: "PLAN_MONTH_EUR" | "PLAN_YEAR_EUR" | "PLAN_SOLO_MONTH_EUR" | "PLAN_SOLO_YEAR_EUR") => settings.get(key) || null;
+
+/** What allay.toml adds to a built-in plan: off sale, its names, its note, its questions. */
+const extras = (raw: Tree) => ({
+  sale: flag(raw.sale) ?? true,
+  ...(Object.keys(table(raw.name)).length ? { names: table(raw.name) as Record<string, string> } : {}),
+  ...(typeof raw.description === "string" ? { description: raw.description } : {}),
+  ...(num(raw.questions) !== undefined ? { questions: num(raw.questions) } : {}),
+});
 
 /**
  * Prices and budgets are settings (PLAN_WEEK_STARS, PLAN_SOLO_WEEK_BUDGET, …); a change never touches periods already
  * paid. Solo plans are the same three for one player; the bot sells them only with SOLO_PLANS on.
  */
-const every = (): Plan[] => [
-  { id: "week", kind: "server", stars: settings.get("PLAN_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_WEEK_BUDGET"), windows: 1, subscription: false },
-  { id: "month", kind: "server", stars: settings.get("PLAN_MONTH_STARS"), eur: eur("PLAN_MONTH_EUR"), days: 30, budget: settings.get("PLAN_MONTH_BUDGET"), windows: 1, subscription: true },
-  // A year is one pool for the whole year at the price of ten months; no 30 days take more than PLAN_YEAR_BUDGET.
-  { id: "year", kind: "server", stars: settings.get("PLAN_YEAR_STARS"), eur: eur("PLAN_YEAR_EUR"), days: 365, budget: settings.get("PLAN_YEAR_TOTAL"), cap: settings.get("PLAN_YEAR_BUDGET"), windows: 1, subscription: false },
-  { id: "solo_week", kind: "solo", stars: settings.get("PLAN_SOLO_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_SOLO_WEEK_BUDGET"), windows: 1, subscription: false },
-  { id: "solo_month", kind: "solo", stars: settings.get("PLAN_SOLO_MONTH_STARS"), eur: eur("PLAN_SOLO_MONTH_EUR"), days: 30, budget: settings.get("PLAN_SOLO_MONTH_BUDGET"), windows: 1, subscription: true },
-  { id: "solo_year", kind: "solo", stars: settings.get("PLAN_SOLO_YEAR_STARS"), eur: eur("PLAN_SOLO_YEAR_EUR"), days: 365, budget: settings.get("PLAN_SOLO_YEAR_TOTAL"), cap: settings.get("PLAN_SOLO_YEAR_BUDGET"), windows: 1, subscription: false },
-];
+const builtIn = (section: Tree): Plan[] => {
+  const plan = (id: BuiltInPlan, fields: Omit<Plan, "id" | "sale" | "custom" | "windows">): Plan => ({ id, windows: 1, custom: false, ...fields, ...extras(table(section[id])) });
+  return [
+    plan("week", { kind: "server", stars: settings.get("PLAN_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_WEEK_BUDGET"), subscription: false }),
+    plan("month", { kind: "server", stars: settings.get("PLAN_MONTH_STARS"), eur: eur("PLAN_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_MONTH"), days: 30, budget: settings.get("PLAN_MONTH_BUDGET"), subscription: true }),
+    // A year is one pool for the whole year at the price of ten months; no 30 days take more than PLAN_YEAR_BUDGET.
+    plan("year", { kind: "server", stars: settings.get("PLAN_YEAR_STARS"), eur: eur("PLAN_YEAR_EUR"), product: settings.get("POLAR_PRODUCT_YEAR"), days: 365, budget: settings.get("PLAN_YEAR_TOTAL"), cap: settings.get("PLAN_YEAR_BUDGET"), subscription: false }),
+    plan("solo_week", { kind: "solo", stars: settings.get("PLAN_SOLO_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_SOLO_WEEK_BUDGET"), subscription: false }),
+    plan("solo_month", { kind: "solo", stars: settings.get("PLAN_SOLO_MONTH_STARS"), eur: eur("PLAN_SOLO_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_MONTH"), days: 30, budget: settings.get("PLAN_SOLO_MONTH_BUDGET"), subscription: true }),
+    plan("solo_year", { kind: "solo", stars: settings.get("PLAN_SOLO_YEAR_STARS"), eur: eur("PLAN_SOLO_YEAR_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_YEAR"), days: 365, budget: settings.get("PLAN_SOLO_YEAR_TOTAL"), cap: settings.get("PLAN_SOLO_YEAR_BUDGET"), subscription: false }),
+  ];
+};
 
-/** What a license of [kind] may buy. */
-export const plans = (kind: LicenseKind = "server"): Plan[] => every().filter((plan) => plan.kind === kind);
+/**
+ * Plans of your own, `[plans.<id>]` in allay.toml (since 6.37): a kind, days, a budget, maybe a cap per 30 days, and a
+ * part for each way of paying that sells it. The config's check at start has made sure of the shapes.
+ */
+const custom = (section: Tree): Plan[] =>
+  Object.entries(section)
+    .filter(([id]) => !(BUILT_IN as readonly string[]).includes(id))
+    .map(([id, value]) => {
+      const raw = table(value);
+      const stars = table(raw.stars);
+      const polar = table(raw.polar);
+      const days = num(raw.days)!;
+      return {
+        id,
+        kind: raw.kind === "solo" ? "solo" : "server",
+        stars: num(stars.price) ?? null,
+        eur: num(polar.price) ?? null,
+        ...(typeof polar.product === "string" ? { product: polar.product } : {}),
+        days,
+        budget: num(raw.budget)!,
+        ...(num(raw.cap) !== undefined ? { cap: num(raw.cap) } : {}),
+        windows: 1,
+        // Telegram renews a Stars subscription every 30 days and no other way; a longer plan is bought once in Stars.
+        subscription: (flag(raw.renews) ?? false) && days === 30,
+        custom: true,
+        ...extras(raw),
+      } satisfies Plan;
+    });
 
-/** What a license of [kind] may buy by card: the plans with a price in euros. */
+/** Every plan the backend knows, on sale or not: payments and renewals name any of them. */
+const every = (): Plan[] => {
+  const section = settings.section("plans");
+  return [...builtIn(section), ...custom(section)];
+};
+
+/** What a license of [kind] may buy: the plans on sale. */
+export const plans = (kind: LicenseKind = "server"): Plan[] => every().filter((plan) => plan.kind === kind && plan.sale);
+
+/** What a license of [kind] may buy by card: the plans on sale with a price in euros. A checkout wants Polar's product too. */
 export const cardPlans = (kind: LicenseKind = "server"): Plan[] => plans(kind).filter((plan) => plan.eur !== null);
+
+/** What a license of [kind] may buy in Stars. */
+export const starPlans = (kind: LicenseKind = "server"): Plan[] => plans(kind).filter((plan) => plan.stars !== null);
 
 /** A plan's price for a way of paying: Stars, or euros by card; null where that way doesn't sell it. */
 export const priceOf = (plan: Plan, method: "stars" | "card") => (method === "stars" ? plan.stars : plan.eur);
 
 export const planOf = (id: string): Plan | undefined => every().find((plan) => plan.id === id);
+
+/** The plan a Polar product sells, on sale or not, or undefined for a product that isn't one of ours. */
+export const planOfProduct = (product: string | null | undefined) => (product ? every().find((plan) => plan.product === product)?.id : undefined);
+
+/** A plan's name in [language], for a plan of your own: its own, else English, else its id. Built-in plans have texts. */
+export const customName = (plan: Plan, language: string) => plan.names?.[language] ?? plan.names?.en ?? plan.id;
 
 /** Whether the bot sells Solo plans, and new licenses from a player's own game become Solo. */
 export const soloOn = () => settings.get("SOLO_PLANS");

@@ -22,7 +22,8 @@ export interface SettingField {
   type: FieldType;
   description: string;
   restart: boolean;
-  source: "env" | "stored" | "default";
+  /** Weakest first: the code, allay.toml (since 6.37), the panel, the environment. */
+  source: "env" | "stored" | "file" | "default";
   options?: string[];
   min?: number;
   max?: number;
@@ -48,6 +49,8 @@ export interface SettingsView {
     secrets_key_last4: string | null;
     env_admin: boolean;
     version: string;
+    /** Since 6.37: where allay.toml came from and its profile. */
+    config?: { origin: string | null; profile: string | null };
   };
 }
 

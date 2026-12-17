@@ -72,7 +72,8 @@ export const newLimits = () => ({
   checkouts: checkoutLimiter(),
 });
 
-export const selfHosted = () => ["1", "true", "yes"].includes((process.env.SELFHOSTED || "").toLowerCase());
+/** SELFHOSTED (server.selfhosted): billing off, every plugin with PLUGIN_TOKEN on this backend's key. */
+export const selfHosted = () => settings.startup("SELFHOSTED");
 
 export const sha256 = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex");
 

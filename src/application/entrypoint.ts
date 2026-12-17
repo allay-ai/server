@@ -19,7 +19,6 @@ import {
 import { logger } from "../shared/logging/logger";
 import { connect as mongoConnect, disconnect as mongoDisconnect } from "../infrastructure/database/mongodb.client";
 import { settings } from "../features/settings/settings";
-import { productionVault } from "../infrastructure/settings/secrets";
 import { DATA_KEY_LABEL, useDataKey } from "../infrastructure/crypto/data";
 import { mongoSettings } from "../infrastructure/settings/store";
 import { prepareDatabase } from "../infrastructure/database/migrations";
@@ -29,6 +28,9 @@ import { selfHosted } from "../features/billing/billing";
 import { TRIAL_ADDRESS_LABEL } from "../features/billing/trial/trial";
 import { productionDeps } from "./deps";
 import { routes } from "./routes";
+import { loadStartup, startupVault } from "./startup";
+import { providerProblems } from "../features/billing/providers";
+import { planOf } from "../features/billing/plans";
 import { guardAborts } from "./aborts";
 import mongoose from "mongoose";
 import { startTelemetry } from "../infrastructure/telemetry/telemetry";
@@ -36,6 +38,7 @@ import { watchGauges, watchMongo, watchProcess } from "../infrastructure/telemet
 
 guardAborts();
 logger.info("Allay Server is starting...");
+loadStartup();
 // Before anything else, so the first run and the first MongoDB command are counted.
 const telemetry = startTelemetry({ version: process.env.APP_VERSION || "dev", selfHosted: selfHosted() });
 
@@ -44,7 +47,7 @@ if (telemetry.metrics) {
   watchMongo(mongoose.connection);
   watchProcess();
 }
-const vault = productionVault();
+const vault = startupVault();
 await settings.attach(mongoSettings, vault);
 const pseudonyms = pseudonymsWith(await vault.derive(PSEUDONYM_LABEL));
 // Players' memories, sessions, deaths, state, and traces are sealed with a key of their own, derived from the vault's.
@@ -59,14 +62,24 @@ const prune = () => mongoRuns.prune(new Date()).catch((error) => logger.warn(`Co
 void prune();
 setInterval(prune, 86_400_000).unref();
 
+if (deps.billing.enabled) {
+  for (const problem of providerProblems()) logger.warn(problem);
+  // A plan someone's subscription renews must stay in allay.toml: a renewal for an unknown plan would go back as a refund.
+  const lost = (await deps.billing.licenses.renewingPlans()).filter((id) => !planOf(id));
+  if (lost.length) {
+    logger.fatal(`Subscriptions renew plans allay.toml no longer has: ${lost.join(", ")}. Put them back with sale = false to stop selling them`);
+    process.exit(1);
+  }
+}
+
 if (selfHosted() && (settings.get("PLUGIN_TOKEN")?.trim().length ?? 0) < 24) {
   logger.warn("PLUGIN_TOKEN is not set (or shorter than 24 characters): this self-hosted backend answers no plugin until it is");
 }
 
 const server = serve({
-  port: Number(process.env.PORT) || 3000,
+  port: settings.startup("PORT"),
   // In a container the port must listen on every interface; compose publishes it on 127.0.0.1 only.
-  hostname: process.env.HOST || "0.0.0.0",
+  hostname: settings.startup("HOST"),
   // Questions are 2000 characters, tool results a few dozen kilobytes; nothing needs Bun's 128 MB default.
   maxRequestBodySize: 2 * 1024 * 1024,
   routes: routes(deps, {

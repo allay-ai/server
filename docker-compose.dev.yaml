@@ -15,6 +15,8 @@ services:
         condition: service_healthy
     env_file: .env.dev
     environment:
+      # allay.toml's profile, when the file below is mounted.
+      ALLAY_PROFILE: ${ALLAY_PROFILE:-}
       API_NAME: ${API_NAME}
       API_URL: ${API_URL}
       CHAT_TTL_SECONDS: ${CHAT_TTL_SECONDS}

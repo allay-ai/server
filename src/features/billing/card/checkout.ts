@@ -3,25 +3,13 @@ import { logger } from "../../../shared/logging/logger";
 import { settings } from "../../settings/settings";
 import type { Billing } from "../billing";
 import { renewing } from "../payments";
-import { type PlanId, cardPlans, kindOf } from "../plans";
-
-/** Each plan sold by card is a product in Polar, priced there at the plan's PLAN_*_EUR. */
-const PRODUCTS = {
-  month: "POLAR_PRODUCT_MONTH",
-  year: "POLAR_PRODUCT_YEAR",
-  solo_month: "POLAR_PRODUCT_SOLO_MONTH",
-  solo_year: "POLAR_PRODUCT_SOLO_YEAR",
-} as const satisfies Partial<Record<PlanId, string>>;
+import { cardPlans, kindOf, planOf, planOfProduct } from "../plans";
+import { sells } from "../providers";
 
 /** Polar's product for a plan, or undefined when it isn't set up. */
-export const productOf = (plan: string) => {
-  const key = PRODUCTS[plan as keyof typeof PRODUCTS];
-  return (key && settings.get(key)) || undefined;
-};
+export const productOf = (plan: string) => planOf(plan)?.product || undefined;
 
-/** The plan a Polar product sells, or undefined for a product that isn't one of ours. */
-export const planOfProduct = (product: string | null | undefined) =>
-  product ? (Object.keys(PRODUCTS) as Array<keyof typeof PRODUCTS>).find((plan) => productOf(plan) === product) : undefined;
+export { planOfProduct };
 
 /** Why the backend won't make a checkout, as the code an API answers with. */
 export class CheckoutRefused extends Error {
@@ -47,9 +35,9 @@ export const createCheckout = async (
   planId: string,
   options: { successUrl?: string; returnUrl?: string; locale?: string } = {},
 ): Promise<Checkout> => {
-  if (!billing.polar) throw new CheckoutRefused("CARD_OFF");
+  if (!billing.polar || !sells("polar")) throw new CheckoutRefused("CARD_OFF");
   const plan = cardPlans(kindOf(license)).find((p) => p.id === planId);
-  const product = plan && productOf(plan.id);
+  const product = plan?.product;
   if (!plan || !product) throw new CheckoutRefused("PLAN_UNAVAILABLE");
   if (license.blocked_at || license.revoked_at) throw new CheckoutRefused("LICENSE_BLOCKED");
   // One subscription at a time: a second one would be charged alongside the first.

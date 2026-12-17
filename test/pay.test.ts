@@ -13,6 +13,8 @@ import mongoose from "mongoose";
 import { GrantModel, LicenseModel, PaymentModel } from "../src/entities/license/license.model";
 import { type LicenseStore, memoryLicenses, mongoLicenses } from "../src/infrastructure/billing/licenses";
 import { testBilling } from "./helpers";
+import { EMPTY_CONFIG, loadConfig } from "../src/features/settings/config";
+import { settings } from "../src/features/settings/settings";
 
 const DAY = 86_400_000;
 const T0 = new Date("2026-12-11T10:00:00Z");
@@ -406,4 +408,50 @@ test("the claim code is kept only as a digest", async () => {
   const kept = JSON.stringify(await s.billing.licenses.get(s.made.license_id));
   expect(kept).not.toContain(s.made.claim_code);
   expect(kept).toContain(sha256(s.made.claim_code));
+});
+
+describe("plans of your own on the pay page (since 6.37)", () => {
+  const PRO = "44444444-4444-4444-8444-444444444444";
+  const CONFIG = `
+[plans.pro_month]
+days = 30
+budget = 15
+renews = true
+questions = 3000
+name = { en = "Pro month", de = "Pro-Monat" }
+stars = { price = 2500 }
+polar = { price = 35, product = "${PRO}" }
+`;
+  beforeAll(() => settings.useConfig(loadConfig({ ALLAY_CONFIG_TOML: CONFIG })));
+  afterAll(() => settings.useConfig(EMPTY_CONFIG));
+
+  test("shows it with its names and questions beside the built-in ones", async () => {
+    const s = await setup();
+    const page = await s.pay(s.made.claim_code);
+    expect(page.body.plans.map((p: any) => p.id)).toEqual(["week", "month", "year", "pro_month"]);
+    expect(page.body.plans.at(-1)).toEqual({ id: "pro_month", days: 30, stars: 2500, eur: 35, stars_renews: true, card_renews: true, name: { en: "Pro month", de: "Pro-Monat" }, questions: 3000 });
+  });
+
+  test("sells it by card through its own product, and books the order by that product", async () => {
+    const s = await setup();
+    const made = await s.pay(s.made.claim_code, "checkout", { plan: "pro_month" });
+    expect(made.status).toBe(200);
+    expect(s.polar.calls.at(-1)).toMatchObject({ method: "POST", path: "/v1/checkouts/", body: { products: [PRO], metadata: { license: s.made.license_id, plan: "pro_month" } } });
+    const paid = await fixture("order.paid.json", s.made.license_id, { product_id: PRO, metadata: { license: s.made.license_id } });
+    expect((await s.deliver(paid)).status).toBe(202);
+    expect((await s.billing.licenses.get(s.made.license_id))!.plan).toBe("pro_month");
+  });
+
+  test("PAYMENT_PROVIDERS without polar keeps it off the card", async () => {
+    settings.useConfig(loadConfig({ ALLAY_CONFIG_TOML: `${CONFIG}\n[payments]\nproviders = ["stars"]` }));
+    try {
+      const s = await setup();
+      const page = await s.pay(s.made.claim_code);
+      expect(page.body.plans.every((p: any) => p.eur === null)).toBe(true);
+      expect(page.body.card).toBe(false);
+      expect((await s.pay(s.made.claim_code, "checkout", { plan: "pro_month" })).status).toBe(409);
+    } finally {
+      settings.useConfig(loadConfig({ ALLAY_CONFIG_TOML: CONFIG }));
+    }
+  });
 });

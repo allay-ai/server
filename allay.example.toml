@@ -1,0 +1,81 @@
+#:schema https://raw.githubusercontent.com/allay-ai/server/master/docs/allay.schema.json
+#
+# allay.toml: Allay Server's settings in one file (since 6.37). Copy it to
+# allay.toml next to the backend or to /etc/allay/allay.toml, or name it with
+# ALLAY_CONFIG. Every key is optional: what the file leaves out keeps the code's
+# default. The panel overrides the file, and an environment variable overrides
+# both and locks the field in the panel.
+#
+# ${NAME} takes a value from the environment, ${NAME:-default} gives a fallback,
+# ${NAME:?message} stops the start when NAME is unset. Keep secrets there.
+# `bun dist/application/config.js check` prints every value and where it came from.
+
+[server]
+public_url = "https://allay.example.com"
+api_url = "https://allay.example.com"
+
+[database]
+# Without a password: it comes from MONGODB_PASSWORD. A full MONGODB_URI in the environment still wins.
+uri = "mongodb://allay@allay-server-mongo:27017/?authSource=admin"
+name = "allay"
+
+[log]
+level = "info"   # debug | info | warn | error
+format = "text"  # text | json
+
+[model]
+name = "~anthropic/claude-haiku-latest"
+# Secrets work from the environment under their own names (OPENROUTER_API_KEY,
+# TELEGRAM_BOT_TOKEN, POLAR_ACCESS_TOKEN, …) without a line here. A line like
+# this one takes them from a variable of any name instead.
+# api_key = "${ALLAY_OPENROUTER_KEY:?set ALLAY_OPENROUTER_KEY}"
+
+[payments]
+# stars, polar, both, or "none". Left out: every provider whose token is set.
+providers = ["stars", "polar"]
+
+[payments.stars]
+support = "support@example.com"
+
+[payments.polar]
+mode = "live"  # live | sandbox
+organization = "your-polar-slug"
+
+# Built-in plans (week, month, year, solo_week, solo_month, solo_year): only what differs from the code.
+[plans.month.polar]
+product = "00000000-0000-4000-8000-000000000001"
+
+[plans.year.polar]
+product = "00000000-0000-4000-8000-000000000002"
+
+[plans.week]
+sale = false  # renewals of what was sold keep working
+
+# A plan of your own, sold in Stars and by card next to the built-in ones.
+[plans.pro_month]
+kind = "server"   # server | solo
+days = 30
+budget = 15.0     # dollars of model costs for the period
+renews = true
+questions = 3000  # what the pay page promises
+name = { en = "Pro month", ru = "Pro на месяц", es = "Mes Pro" }
+
+[plans.pro_month.stars]
+price = 2500
+
+[plans.pro_month.polar]
+price = 35.0
+product = "00000000-0000-4000-8000-000000000003"
+
+# Profiles: the same tables laid over the file. ALLAY_PROFILE picks one by name.
+[profiles.dev]
+server = { public_url = "http://localhost:3000", api_url = "http://localhost:3000" }
+log = { level = "debug" }
+payments.polar = { mode = "sandbox" }
+
+[profiles.prod]
+log = { format = "json" }
+
+[profiles.prod-eu]
+extends = "prod"
+payments = { providers = ["polar"] }

@@ -13,10 +13,11 @@ services:
         condition: service_healthy
     env_file: .env
     environment:
+      # allay.toml's profile, when the file below is mounted.
+      ALLAY_PROFILE: ${ALLAY_PROFILE:-}
       API_NAME: ${API_NAME}
       API_URL: ${API_URL}
       CHAT_TTL_SECONDS: ${CHAT_TTL_SECONDS}
-      MAX_MESSAGES: ${MAX_MESSAGES}
       MONGODB_DATABASE: ${MONGODB_DATABASE}
       MONGODB_URI: ${MONGODB_URI}
       OPENROUTER_API_CTX: ${OPENROUTER_API_CTX}
@@ -61,6 +62,8 @@ services:
     # The key that seals secrets saved in the admin panel.
     volumes:
       - allay-server-data:/data
+      # Settings in one file: copy allay.example.toml to allay.toml and uncomment.
+      # - ./allay.toml:/etc/allay/allay.toml:ro
   allay-server-mongo:
     command: ["--wiredTigerCacheSizeGB", "0.25"]
     container_name: allay-server-mongo

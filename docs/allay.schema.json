@@ -1,0 +1,2586 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "allay.toml",
+  "description": "Allay Server's settings file. Values may use ${VAR}, ${VAR:-default}, and ${VAR:?message}.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_key": {
+          "type": "string",
+          "description": "OpenRouter key for runs on this backend's own key. Environment: OPENROUTER_API_KEY"
+        },
+        "url": {
+          "type": "string",
+          "default": "https://openrouter.ai/api/v1",
+          "description": "OpenRouter API address. Environment: OPENROUTER_API_URL"
+        },
+        "name": {
+          "type": "string",
+          "default": "~anthropic/claude-haiku-latest",
+          "description": "The agent's model; ~anthropic/claude-haiku-latest is the recommended one. It must support tool calling: perplexity/sonar* won't do. Environment: OPENROUTER_API_MODEL"
+        },
+        "reasoning": {
+          "type": "string",
+          "enum": [
+            "unset",
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium",
+          "description": "How hard a model that reasons thinks before it answers. unset sends nothing: OpenRouter then leaves it to the model, and Claude models don't reason at all. Environment: OPENROUTER_REASONING_EFFORT"
+        },
+        "prompt_cache": {
+          "type": "string",
+          "enum": [
+            "5m",
+            "1h"
+          ],
+          "default": "1h",
+          "description": "How long Claude models keep the stable start of the prompt cached: 1h serves questions minutes apart from the cache, at twice the price of a write instead of 1.25×. Environment: OPENROUTER_PROMPT_CACHE"
+        },
+        "data_collection": {
+          "type": "string",
+          "enum": [
+            "deny",
+            "allow"
+          ],
+          "default": "deny",
+          "description": "deny routes requests only to providers that don't store or train on them (OpenRouter's data_collection); allow lets OpenRouter pick any. Environment: OPENROUTER_DATA_COLLECTION"
+        },
+        "app_name": {
+          "type": "string",
+          "default": "allay",
+          "description": "The name OpenRouter shows for this backend's requests. Environment: API_NAME"
+        }
+      }
+    },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "perplexity_key": {
+          "type": "string",
+          "description": "Perplexity's Search API for web search on the backend's own key; without it SEARCH_MODEL searches. Environment: PERPLEXITY_API_KEY"
+        },
+        "model": {
+          "type": "string",
+          "default": "perplexity/sonar",
+          "description": "Online model for web search without a Perplexity key, and for servers with their own key. Environment: SEARCH_MODEL"
+        },
+        "schematics_repo": {
+          "type": "string",
+          "default": "allay-ai/schematics",
+          "description": "The GitHub repository whose index.json the build search reads, as owner/name. Since 6.33. Environment: SCHEMATICS_REPO"
+        },
+        "schematics_refresh_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400,
+          "default": 600,
+          "description": "How often the build search looks for a newer catalog, in seconds. Since 6.33. Environment: SCHEMATICS_REFRESH_SECONDS"
+        },
+        "context": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium",
+          "description": "Search context size of the online model. Environment: OPENROUTER_API_CTX"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tool_timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 120000,
+          "default": 15000,
+          "description": "How long to wait for the plugin's tool result, in milliseconds. Environment: TOOL_TIMEOUT_MS"
+        },
+        "agent_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 26,
+          "description": "Model calls per question. Environment: MAX_AGENT_STEPS"
+        },
+        "task_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 32,
+          "description": "Model calls per wake of an automation agent. Environment: MAX_TASK_STEPS"
+        },
+        "active_runs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 200,
+          "description": "Streaming questions at once. Environment: MAX_ACTIVE_RUNS"
+        },
+        "sse_ping_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 120000,
+          "default": 15000,
+          "description": "Ping interval that keeps proxies from closing the stream, in milliseconds. Environment: SSE_PING_MS"
+        },
+        "run_detach_seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 900,
+          "default": 240,
+          "description": "How long a run goes on after its plugin's connection dropped, waiting for it to read on, in seconds. Environment: RUN_DETACH_SECONDS"
+        },
+        "run_linger_seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 900,
+          "default": 120,
+          "description": "How long a finished run's events stay for a plugin that lost the last of them, in seconds. Environment: RUN_LINGER_SECONDS"
+        },
+        "run_journal_bytes": {
+          "type": "integer",
+          "minimum": 100000,
+          "maximum": 64000000,
+          "default": 4000000,
+          "description": "The most of a run's events kept for a plugin to read again, in bytes. Environment: RUN_JOURNAL_BYTES"
+        },
+        "memories": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 1000,
+          "default": 200,
+          "description": "Memories a player may keep, places included. Environment: MEMORY_MAX"
+        },
+        "deaths": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 100,
+          "description": "Deaths kept per player, newest first. Environment: DEATHS_MAX"
+        },
+        "calc_timeout_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000,
+          "default": 1000,
+          "description": "How long exact_calculations gives one expression, in milliseconds. Environment: CALC_TIMEOUT_MS"
+        }
+      }
+    },
+    "sessions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ttl_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 2592000,
+          "default": 2592000,
+          "description": "How long a chat session lives after the last question, in seconds. Environment: CHAT_TTL_SECONDS"
+        },
+        "public_ttl_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 2592000,
+          "default": 7200,
+          "description": "How long a server's thread of public questions lives after the last one, in seconds. Environment: PUBLIC_CHAT_TTL_SECONDS"
+        },
+        "task_ttl_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 2592000,
+          "default": 7200,
+          "description": "How long an automation agent's thread lives after its last wake, in seconds. Environment: TASK_CHAT_TTL_SECONDS"
+        },
+        "task_max_keep_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 2592000,
+          "default": 604800,
+          "description": "The longest an agent waiting for items may keep its thread after its last wake, in seconds. Environment: TASK_CHAT_MAX_KEEP_SECONDS"
+        },
+        "fold_tokens": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 1000000,
+          "default": 32000,
+          "description": "A session folds into its summary past this many tokens. Environment: CHAT_FOLD_TOKENS"
+        },
+        "keep_tokens": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 1000000,
+          "default": 12000,
+          "description": "About how many tokens of the newest exchanges stay verbatim after a fold. Environment: CHAT_KEEP_TOKENS"
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 1000000,
+          "default": 42000,
+          "description": "Past this many tokens, a session folds before the answer. Environment: CHAT_MAX_TOKENS"
+        }
+      }
+    },
+    "tracing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sample": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "The share of runs traced, 0 turns tracing off; every run by default. Environment: TRACE_SAMPLE"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365,
+          "default": 30,
+          "description": "How long traces stay, in days. Environment: TRACE_DAYS"
+        }
+      }
+    },
+    "billing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "solo": {
+          "type": "boolean",
+          "default": false,
+          "description": "Sell Solo plans, for one player in their own game, and make new licenses from a player's game Solo. Environment: SOLO_PLANS"
+        },
+        "solo_release_days": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365,
+          "default": 30,
+          "description": "How often a Solo license's payer may hand it to another player in the bot or on the pay page, in days; 0 any time. The panel may always. Environment: SOLO_RELEASE_DAYS"
+        },
+        "infinity_budget": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 1000,
+          "description": "What Infinity's 366 days may cost in all, in US dollars. Never sold: an owner grants it in the panel. Environment: PLAN_INFINITY_BUDGET"
+        },
+        "byok_per_minute": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 20,
+          "description": "Questions a minute from a server with its own key. Environment: BYOK_PER_MINUTE"
+        },
+        "byok_per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "default": 2000,
+          "description": "Questions a day from a server with its own key. Environment: BYOK_PER_DAY"
+        },
+        "byok_concurrent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 4,
+          "description": "Questions at once from a server with its own key. Environment: BYOK_CONCURRENT"
+        },
+        "byok_active_runs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 100,
+          "description": "Questions at once from all servers with their own key together, so free servers can't take every slot from paying ones. Environment: BYOK_ACTIVE_RUNS"
+        },
+        "player_writes_per_minute": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 100000,
+          "default": 600,
+          "description": "Writes a minute from one license to its players' data, its servers, and export links; erasures don't count. Environment: PLAYER_WRITES_PER_MINUTE"
+        },
+        "concurrent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 4,
+          "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 6.37). Environment: HOSTED_CONCURRENT"
+        },
+        "concurrent_license": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 12,
+          "description": "Questions at once from all the servers of one license together, a network's included (since 6.37). Environment: HOSTED_CONCURRENT_LICENSE"
+        },
+        "players_per_license": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "default": 5000,
+          "description": "Players with an agreement in force on one license; a new one past it is refused. Environment: MAX_PLAYERS_PER_LICENSE"
+        },
+        "servers_per_license": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 10,
+          "description": "Servers one license may have seen in 30 days; a new one past it is refused. Environment: MAX_SERVERS_PER_LICENSE"
+        },
+        "licenses_per_address_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 5,
+          "description": "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 6.37). Environment: LICENSES_PER_ADDRESS_DAY"
+        }
+      }
+    },
+    "payments": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "providers": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\s*(none|[a-z0-9_-]+(\\s*,\\s*[a-z0-9_-]+)*)?\\s*$"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          ],
+          "description": "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 6.37. Environment: PAYMENT_PROVIDERS"
+        },
+        "pay_url": {
+          "type": "string",
+          "pattern": "^https://[^\\s?#]+/$",
+          "default": "https://allay.chat/pay/",
+          "description": "The site's pay page that /allay link opens, with the claim code after it (since 6.37). Environment: PAY_URL"
+        },
+        "on_site": {
+          "type": "boolean",
+          "default": true,
+          "description": "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 6.37. Environment: PAY_ON_SITE"
+        },
+        "stars": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "usd": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.013,
+              "description": "What a Star brings in US dollars, for the revenue estimates. Environment: STAR_USD"
+            },
+            "bot_token": {
+              "type": "string",
+              "description": "The payment bot's token; without it there are no payment links. Environment: TELEGRAM_BOT_TOKEN"
+            },
+            "admin_ids": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\s*(\\d+\\s*(,\\s*\\d+\\s*)*)?$"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ]
+                  }
+                }
+              ],
+              "description": "Telegram user ids, comma-separated, that may /refund <charge id> in the bot. Environment: TELEGRAM_ADMIN_IDS"
+            },
+            "webhook_secret": {
+              "type": "string",
+              "description": "The webhook's secret token; derived from the bot token when empty. Environment: TELEGRAM_WEBHOOK_SECRET"
+            },
+            "support": {
+              "type": "string",
+              "description": "Who to contact for more than the plans give, like @name or an email; the bot shows it under the plans. Environment: SUPPORT_CONTACT"
+            },
+            "polling": {
+              "type": "boolean",
+              "default": false,
+              "description": "Take updates by long polling instead of the webhook, for local runs. Environment: TELEGRAM_POLLING"
+            },
+            "api_url": {
+              "type": "string",
+              "default": "https://api.telegram.org",
+              "description": "A Bot API server of your own. Environment: TELEGRAM_API_URL"
+            },
+            "test_env": {
+              "type": "boolean",
+              "default": false,
+              "description": "Talk to Telegram's test environment. Environment: TELEGRAM_TEST_ENV"
+            }
+          }
+        },
+        "polar": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "access_token": {
+              "type": "string",
+              "description": "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 6.37. Environment: POLAR_ACCESS_TOKEN"
+            },
+            "webhook_secret": {
+              "type": "string",
+              "description": "The secret (whsec_…) of Polar's webhook endpoint at API_URL/api/polar/webhook; without it the webhook answers 404. Environment: POLAR_WEBHOOK_SECRET"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "live",
+                "sandbox"
+              ],
+              "default": "live",
+              "description": "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 6.37). Environment: POLAR_MODE"
+            },
+            "organization": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]*$",
+              "description": "The Polar organization's slug, for the customer portal at polar.sh/<slug>/portal where a payer cancels. Environment: POLAR_ORGANIZATION"
+            }
+          }
+        }
+      }
+    },
+    "trial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 0.1,
+          "description": "A new license's trial budget for its first questions on our models, in US dollars; 0 turns trials off. Environment: TRIAL_BUDGET"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90,
+          "default": 7,
+          "description": "How long a trial budget lasts, in days. Environment: TRIAL_DAYS"
+        },
+        "window_day": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000,
+          "default": 3,
+          "description": "All trials together in the last 24 hours: what they spent plus what active ones still hold, in US dollars. Environment: TRIAL_WINDOW_DAY"
+        },
+        "window_week": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000,
+          "default": 12,
+          "description": "All trials together in the last 7 days, in US dollars. Environment: TRIAL_WINDOW_WEEK"
+        },
+        "window_month": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 30,
+          "description": "All trials together in the last 30 days, in US dollars. Environment: TRIAL_WINDOW_MONTH"
+        },
+        "concurrent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 5,
+          "description": "Trial answers at once from every license together. Environment: TRIAL_CONCURRENT"
+        },
+        "match_score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 50,
+          "description": "A new license that scores this much against a kept fingerprint is the same server and shares its trial. Environment: TRIAL_MATCH_SCORE"
+        },
+        "similar_high": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.8,
+          "description": "Trigram similarity of a name or MOTD that earns full points. Environment: TRIAL_SIMILAR_HIGH"
+        },
+        "similar_low": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.65,
+          "description": "Trigram similarity of a name or MOTD that earns partial points. Environment: TRIAL_SIMILAR_LOW"
+        },
+        "name_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 60,
+          "description": "Points for a name at TRIAL_SIMILAR_HIGH or above. Environment: TRIAL_NAME_POINTS"
+        },
+        "name_partial_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 35,
+          "description": "Points for a name between TRIAL_SIMILAR_LOW and TRIAL_SIMILAR_HIGH. Environment: TRIAL_NAME_PARTIAL_POINTS"
+        },
+        "motd_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 45,
+          "description": "Points for a MOTD at TRIAL_SIMILAR_HIGH or above. Environment: TRIAL_MOTD_POINTS"
+        },
+        "motd_partial_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 25,
+          "description": "Points for a MOTD between TRIAL_SIMILAR_LOW and TRIAL_SIMILAR_HIGH. Environment: TRIAL_MOTD_PARTIAL_POINTS"
+        },
+        "players_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 15,
+          "description": "Points for the same unusual max-players, only when the name or the MOTD already scored. Environment: TRIAL_PLAYERS_POINTS"
+        },
+        "min_length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 4,
+          "description": "A normalised name or MOTD shorter than this isn't compared. Environment: TRIAL_MIN_LENGTH"
+        },
+        "common_words": {
+          "anyOf": [
+            {
+              "type": "string",
+              "default": "server, smp, survival, minecraft, mc, craft, network, сервер, выживание"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          ],
+          "description": "Comma-separated words left out of names and MOTDs before they're compared. Environment: TRIAL_COMMON_WORDS"
+        },
+        "default_motds": {
+          "anyOf": [
+            {
+              "type": "string",
+              "default": "A Minecraft Server, * - New World"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          ],
+          "description": "Comma-separated MOTDs that score nothing, * for any text; add hosting providers' stock MOTDs here. Environment: TRIAL_DEFAULT_MOTDS"
+        },
+        "default_max_players": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 20,
+          "description": "A dedicated server's stock max-players, which scores nothing. Environment: TRIAL_DEFAULT_MAX_PLAYERS"
+        },
+        "lan_max_players": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 8,
+          "description": "A LAN world's stock max-players, which scores nothing. Environment: TRIAL_LAN_MAX_PLAYERS"
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_url": {
+          "type": "string",
+          "default": "https://allay.chat",
+          "description": "The backend's public address; the Telegram webhook goes to API_URL/api/telegram/webhook. Environment: API_URL"
+        },
+        "public_url": {
+          "type": "string",
+          "description": "Where people reach this backend in a browser, with any path prefix; the setup link starts with it. API_URL when empty. Environment: PUBLIC_URL"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 3000,
+          "description": "The port to listen on. Environment: PORT"
+        },
+        "host": {
+          "type": "string",
+          "default": "0.0.0.0",
+          "description": "The address to listen on inside the container. Environment: HOST"
+        },
+        "selfhosted": {
+          "type": "boolean",
+          "default": false,
+          "description": "Billing off: every plugin with PLUGIN_TOKEN runs on this backend's key. Environment: SELFHOSTED"
+        }
+      }
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plugin_token": {
+          "type": "string",
+          "description": "Self-hosted: the token every plugin sends as Authorization: Bearer (server.token in its config.yml), at least 24 characters. Without it the backend answers no plugin. Environment: PLUGIN_TOKEN"
+        },
+        "trusted_proxies": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9A-Fa-f:.,/\\s]*$"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          ],
+          "description": "Addresses and CIDR ranges of the reverse proxies in front of the backend, comma-separated; only their forwarding headers count. Empty trusts nobody. Environment: TRUSTED_PROXIES"
+        },
+        "client_ip_header": {
+          "type": "string",
+          "enum": [
+            "x-forwarded-for",
+            "x-real-ip",
+            "cf-connecting-ip"
+          ],
+          "default": "x-forwarded-for",
+          "description": "The header a trusted proxy puts the client's address in. Environment: CLIENT_IP_HEADER"
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "type": "string",
+          "description": "Where MongoDB lives, like mongodb://allay@mongo:27017/?authSource=admin. Environment: MONGODB_URI"
+        },
+        "name": {
+          "type": "string",
+          "description": "The database's name, like allay. Environment: MONGODB_DATABASE"
+        },
+        "password": {
+          "type": "string",
+          "description": "The password for MONGODB_URI's user, when the address holds none (since 6.37). Environment: MONGODB_PASSWORD"
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Any string; it seals stored secrets and players' data. Never change it. Environment: SECRETS_KEY"
+        },
+        "key_file": {
+          "type": "string",
+          "default": "/data/secrets.key",
+          "description": "Where the key file lives when SECRETS_KEY is unset. Environment: SECRETS_KEY_FILE"
+        }
+      }
+    },
+    "admin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "username": {
+          "type": "string",
+          "description": "An owner account defined here; it turns setup off. Environment: ADMIN_USERNAME"
+        },
+        "password": {
+          "type": "string",
+          "description": "That account's password. Environment: ADMIN_PASSWORD"
+        },
+        "password_hash": {
+          "type": "string",
+          "description": "That account's password as an argon2id hash, instead of ADMIN_PASSWORD. Environment: ADMIN_PASSWORD_HASH"
+        }
+      }
+    },
+    "log": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "default": "info",
+          "description": "The least important lines the log keeps (since 6.37). Environment: LOG_LEVEL"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "default": "text",
+          "description": "text, or json with one object a line for Loki and the like (since 6.37). Environment: LOG_FORMAT"
+        }
+      }
+    },
+    "plans": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{1,31}$": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "server",
+                "solo"
+              ],
+              "default": "server",
+              "description": "A server's plan or one player's (Solo)"
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "How long it lasts"
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0.01,
+              "description": "What its runs may cost in all, in US dollars"
+            },
+            "cap": {
+              "type": "number",
+              "minimum": 0.01,
+              "description": "At most this many dollars in each 30 days from the purchase"
+            },
+            "renews": {
+              "type": "boolean",
+              "default": false,
+              "description": "Renews by itself: every 30 days in Stars (only a 30-day plan), as its Polar product says by card"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "price"
+              ],
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              },
+              "description": "Sold by stars"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "price",
+                "product"
+              ],
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 10000
+                },
+                "product": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "description": "Sold by polar"
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "week": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 150,
+                  "description": "Price of a week in Stars. Environment: PLAN_WEEK_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 0.75,
+              "description": "What a week's runs may cost, in US dollars. Environment: PLAN_WEEK_BUDGET"
+            }
+          }
+        },
+        "month": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 500,
+                  "description": "Price of a month in Stars, a subscription that renews every 30 days. Environment: PLAN_MONTH_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 3,
+              "description": "What a month's runs may cost, in US dollars. Environment: PLAN_MONTH_BUDGET"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "default": 7,
+                  "description": "Price of a month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_MONTH_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for a month, a subscription every month at PLAN_MONTH_EUR. Environment: POLAR_PRODUCT_MONTH"
+                }
+              }
+            }
+          }
+        },
+        "year": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 5000,
+                  "description": "Price of a year in Stars, about ten months; 10 000 is Telegram's cap. Environment: PLAN_YEAR_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 36,
+              "description": "What a year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_YEAR_TOTAL"
+            },
+            "cap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 6,
+              "description": "What a year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_YEAR_BUDGET"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "default": 70,
+                  "description": "Price of a year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_YEAR_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for a year, a subscription every year at PLAN_YEAR_EUR. Environment: POLAR_PRODUCT_YEAR"
+                }
+              }
+            }
+          }
+        },
+        "solo_month": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "default": 3,
+                  "description": "Price of a Solo month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_SOLO_MONTH_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for a Solo month at PLAN_SOLO_MONTH_EUR. Environment: POLAR_PRODUCT_SOLO_MONTH"
+                }
+              }
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 150,
+                  "description": "Price of a Solo month in Stars, a subscription that renews every 30 days. Environment: PLAN_SOLO_MONTH_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 1,
+              "description": "What a Solo month's runs may cost, in US dollars. Environment: PLAN_SOLO_MONTH_BUDGET"
+            }
+          }
+        },
+        "solo_year": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "default": 25,
+                  "description": "Price of a Solo year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_SOLO_YEAR_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for a Solo year at PLAN_SOLO_YEAR_EUR. Environment: POLAR_PRODUCT_SOLO_YEAR"
+                }
+              }
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 1500,
+                  "description": "Price of a Solo year in Stars, about ten months. Environment: PLAN_SOLO_YEAR_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 12,
+              "description": "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_SOLO_YEAR_TOTAL"
+            },
+            "cap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 2,
+              "description": "What a Solo year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_SOLO_YEAR_BUDGET"
+            }
+          }
+        },
+        "solo_week": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 50,
+                  "description": "Price of a Solo week in Stars. Environment: PLAN_SOLO_WEEK_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 0.25,
+              "description": "What a Solo week's runs may cost, in US dollars. Environment: PLAN_SOLO_WEEK_BUDGET"
+            }
+          }
+        }
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "api_key": {
+                "type": "string",
+                "description": "OpenRouter key for runs on this backend's own key. Environment: OPENROUTER_API_KEY"
+              },
+              "url": {
+                "type": "string",
+                "default": "https://openrouter.ai/api/v1",
+                "description": "OpenRouter API address. Environment: OPENROUTER_API_URL"
+              },
+              "name": {
+                "type": "string",
+                "default": "~anthropic/claude-haiku-latest",
+                "description": "The agent's model; ~anthropic/claude-haiku-latest is the recommended one. It must support tool calling: perplexity/sonar* won't do. Environment: OPENROUTER_API_MODEL"
+              },
+              "reasoning": {
+                "type": "string",
+                "enum": [
+                  "unset",
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "default": "medium",
+                "description": "How hard a model that reasons thinks before it answers. unset sends nothing: OpenRouter then leaves it to the model, and Claude models don't reason at all. Environment: OPENROUTER_REASONING_EFFORT"
+              },
+              "prompt_cache": {
+                "type": "string",
+                "enum": [
+                  "5m",
+                  "1h"
+                ],
+                "default": "1h",
+                "description": "How long Claude models keep the stable start of the prompt cached: 1h serves questions minutes apart from the cache, at twice the price of a write instead of 1.25×. Environment: OPENROUTER_PROMPT_CACHE"
+              },
+              "data_collection": {
+                "type": "string",
+                "enum": [
+                  "deny",
+                  "allow"
+                ],
+                "default": "deny",
+                "description": "deny routes requests only to providers that don't store or train on them (OpenRouter's data_collection); allow lets OpenRouter pick any. Environment: OPENROUTER_DATA_COLLECTION"
+              },
+              "app_name": {
+                "type": "string",
+                "default": "allay",
+                "description": "The name OpenRouter shows for this backend's requests. Environment: API_NAME"
+              }
+            }
+          },
+          "search": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "perplexity_key": {
+                "type": "string",
+                "description": "Perplexity's Search API for web search on the backend's own key; without it SEARCH_MODEL searches. Environment: PERPLEXITY_API_KEY"
+              },
+              "model": {
+                "type": "string",
+                "default": "perplexity/sonar",
+                "description": "Online model for web search without a Perplexity key, and for servers with their own key. Environment: SEARCH_MODEL"
+              },
+              "schematics_repo": {
+                "type": "string",
+                "default": "allay-ai/schematics",
+                "description": "The GitHub repository whose index.json the build search reads, as owner/name. Since 6.33. Environment: SCHEMATICS_REPO"
+              },
+              "schematics_refresh_seconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 86400,
+                "default": 600,
+                "description": "How often the build search looks for a newer catalog, in seconds. Since 6.33. Environment: SCHEMATICS_REFRESH_SECONDS"
+              },
+              "context": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "default": "medium",
+                "description": "Search context size of the online model. Environment: OPENROUTER_API_CTX"
+              }
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tool_timeout_ms": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 120000,
+                "default": 15000,
+                "description": "How long to wait for the plugin's tool result, in milliseconds. Environment: TOOL_TIMEOUT_MS"
+              },
+              "agent_steps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 26,
+                "description": "Model calls per question. Environment: MAX_AGENT_STEPS"
+              },
+              "task_steps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 32,
+                "description": "Model calls per wake of an automation agent. Environment: MAX_TASK_STEPS"
+              },
+              "active_runs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 200,
+                "description": "Streaming questions at once. Environment: MAX_ACTIVE_RUNS"
+              },
+              "sse_ping_ms": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 120000,
+                "default": 15000,
+                "description": "Ping interval that keeps proxies from closing the stream, in milliseconds. Environment: SSE_PING_MS"
+              },
+              "run_detach_seconds": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 900,
+                "default": 240,
+                "description": "How long a run goes on after its plugin's connection dropped, waiting for it to read on, in seconds. Environment: RUN_DETACH_SECONDS"
+              },
+              "run_linger_seconds": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 900,
+                "default": 120,
+                "description": "How long a finished run's events stay for a plugin that lost the last of them, in seconds. Environment: RUN_LINGER_SECONDS"
+              },
+              "run_journal_bytes": {
+                "type": "integer",
+                "minimum": 100000,
+                "maximum": 64000000,
+                "default": 4000000,
+                "description": "The most of a run's events kept for a plugin to read again, in bytes. Environment: RUN_JOURNAL_BYTES"
+              },
+              "memories": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 1000,
+                "default": 200,
+                "description": "Memories a player may keep, places included. Environment: MEMORY_MAX"
+              },
+              "deaths": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 100,
+                "description": "Deaths kept per player, newest first. Environment: DEATHS_MAX"
+              },
+              "calc_timeout_ms": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 10000,
+                "default": 1000,
+                "description": "How long exact_calculations gives one expression, in milliseconds. Environment: CALC_TIMEOUT_MS"
+              }
+            }
+          },
+          "sessions": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ttl_seconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 2592000,
+                "default": 2592000,
+                "description": "How long a chat session lives after the last question, in seconds. Environment: CHAT_TTL_SECONDS"
+              },
+              "public_ttl_seconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 2592000,
+                "default": 7200,
+                "description": "How long a server's thread of public questions lives after the last one, in seconds. Environment: PUBLIC_CHAT_TTL_SECONDS"
+              },
+              "task_ttl_seconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 2592000,
+                "default": 7200,
+                "description": "How long an automation agent's thread lives after its last wake, in seconds. Environment: TASK_CHAT_TTL_SECONDS"
+              },
+              "task_max_keep_seconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 2592000,
+                "default": 604800,
+                "description": "The longest an agent waiting for items may keep its thread after its last wake, in seconds. Environment: TASK_CHAT_MAX_KEEP_SECONDS"
+              },
+              "fold_tokens": {
+                "type": "integer",
+                "minimum": 2000,
+                "maximum": 1000000,
+                "default": 32000,
+                "description": "A session folds into its summary past this many tokens. Environment: CHAT_FOLD_TOKENS"
+              },
+              "keep_tokens": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 1000000,
+                "default": 12000,
+                "description": "About how many tokens of the newest exchanges stay verbatim after a fold. Environment: CHAT_KEEP_TOKENS"
+              },
+              "max_tokens": {
+                "type": "integer",
+                "minimum": 2000,
+                "maximum": 1000000,
+                "default": 42000,
+                "description": "Past this many tokens, a session folds before the answer. Environment: CHAT_MAX_TOKENS"
+              }
+            }
+          },
+          "tracing": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sample": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 1,
+                "description": "The share of runs traced, 0 turns tracing off; every run by default. Environment: TRACE_SAMPLE"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365,
+                "default": 30,
+                "description": "How long traces stay, in days. Environment: TRACE_DAYS"
+              }
+            }
+          },
+          "billing": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "solo": {
+                "type": "boolean",
+                "default": false,
+                "description": "Sell Solo plans, for one player in their own game, and make new licenses from a player's game Solo. Environment: SOLO_PLANS"
+              },
+              "solo_release_days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365,
+                "default": 30,
+                "description": "How often a Solo license's payer may hand it to another player in the bot or on the pay page, in days; 0 any time. The panel may always. Environment: SOLO_RELEASE_DAYS"
+              },
+              "infinity_budget": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000,
+                "default": 1000,
+                "description": "What Infinity's 366 days may cost in all, in US dollars. Never sold: an owner grants it in the panel. Environment: PLAN_INFINITY_BUDGET"
+              },
+              "byok_per_minute": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 20,
+                "description": "Questions a minute from a server with its own key. Environment: BYOK_PER_MINUTE"
+              },
+              "byok_per_day": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000,
+                "default": 2000,
+                "description": "Questions a day from a server with its own key. Environment: BYOK_PER_DAY"
+              },
+              "byok_concurrent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 4,
+                "description": "Questions at once from a server with its own key. Environment: BYOK_CONCURRENT"
+              },
+              "byok_active_runs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 100,
+                "description": "Questions at once from all servers with their own key together, so free servers can't take every slot from paying ones. Environment: BYOK_ACTIVE_RUNS"
+              },
+              "player_writes_per_minute": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 100000,
+                "default": 600,
+                "description": "Writes a minute from one license to its players' data, its servers, and export links; erasures don't count. Environment: PLAYER_WRITES_PER_MINUTE"
+              },
+              "concurrent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 4,
+                "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 6.37). Environment: HOSTED_CONCURRENT"
+              },
+              "concurrent_license": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 12,
+                "description": "Questions at once from all the servers of one license together, a network's included (since 6.37). Environment: HOSTED_CONCURRENT_LICENSE"
+              },
+              "players_per_license": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000,
+                "default": 5000,
+                "description": "Players with an agreement in force on one license; a new one past it is refused. Environment: MAX_PLAYERS_PER_LICENSE"
+              },
+              "servers_per_license": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 10,
+                "description": "Servers one license may have seen in 30 days; a new one past it is refused. Environment: MAX_SERVERS_PER_LICENSE"
+              },
+              "licenses_per_address_day": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 5,
+                "description": "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 6.37). Environment: LICENSES_PER_ADDRESS_DAY"
+              }
+            }
+          },
+          "payments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "providers": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*(none|[a-z0-9_-]+(\\s*,\\s*[a-z0-9_-]+)*)?\\s*$"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ]
+                    }
+                  }
+                ],
+                "description": "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 6.37. Environment: PAYMENT_PROVIDERS"
+              },
+              "pay_url": {
+                "type": "string",
+                "pattern": "^https://[^\\s?#]+/$",
+                "default": "https://allay.chat/pay/",
+                "description": "The site's pay page that /allay link opens, with the claim code after it (since 6.37). Environment: PAY_URL"
+              },
+              "on_site": {
+                "type": "boolean",
+                "default": true,
+                "description": "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 6.37. Environment: PAY_ON_SITE"
+              },
+              "stars": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "usd": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "default": 0.013,
+                    "description": "What a Star brings in US dollars, for the revenue estimates. Environment: STAR_USD"
+                  },
+                  "bot_token": {
+                    "type": "string",
+                    "description": "The payment bot's token; without it there are no payment links. Environment: TELEGRAM_BOT_TOKEN"
+                  },
+                  "admin_ids": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\s*(\\d+\\s*(,\\s*\\d+\\s*)*)?$"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "integer"
+                          ]
+                        }
+                      }
+                    ],
+                    "description": "Telegram user ids, comma-separated, that may /refund <charge id> in the bot. Environment: TELEGRAM_ADMIN_IDS"
+                  },
+                  "webhook_secret": {
+                    "type": "string",
+                    "description": "The webhook's secret token; derived from the bot token when empty. Environment: TELEGRAM_WEBHOOK_SECRET"
+                  },
+                  "support": {
+                    "type": "string",
+                    "description": "Who to contact for more than the plans give, like @name or an email; the bot shows it under the plans. Environment: SUPPORT_CONTACT"
+                  },
+                  "polling": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Take updates by long polling instead of the webhook, for local runs. Environment: TELEGRAM_POLLING"
+                  },
+                  "api_url": {
+                    "type": "string",
+                    "default": "https://api.telegram.org",
+                    "description": "A Bot API server of your own. Environment: TELEGRAM_API_URL"
+                  },
+                  "test_env": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Talk to Telegram's test environment. Environment: TELEGRAM_TEST_ENV"
+                  }
+                }
+              },
+              "polar": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "access_token": {
+                    "type": "string",
+                    "description": "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 6.37. Environment: POLAR_ACCESS_TOKEN"
+                  },
+                  "webhook_secret": {
+                    "type": "string",
+                    "description": "The secret (whsec_…) of Polar's webhook endpoint at API_URL/api/polar/webhook; without it the webhook answers 404. Environment: POLAR_WEBHOOK_SECRET"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "live",
+                      "sandbox"
+                    ],
+                    "default": "live",
+                    "description": "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 6.37). Environment: POLAR_MODE"
+                  },
+                  "organization": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]*$",
+                    "description": "The Polar organization's slug, for the customer portal at polar.sh/<slug>/portal where a payer cancels. Environment: POLAR_ORGANIZATION"
+                  }
+                }
+              }
+            }
+          },
+          "trial": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "budget": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10,
+                "default": 0.1,
+                "description": "A new license's trial budget for its first questions on our models, in US dollars; 0 turns trials off. Environment: TRIAL_BUDGET"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 90,
+                "default": 7,
+                "description": "How long a trial budget lasts, in days. Environment: TRIAL_DAYS"
+              },
+              "window_day": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "default": 3,
+                "description": "All trials together in the last 24 hours: what they spent plus what active ones still hold, in US dollars. Environment: TRIAL_WINDOW_DAY"
+              },
+              "window_week": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "default": 12,
+                "description": "All trials together in the last 7 days, in US dollars. Environment: TRIAL_WINDOW_WEEK"
+              },
+              "window_month": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000,
+                "default": 30,
+                "description": "All trials together in the last 30 days, in US dollars. Environment: TRIAL_WINDOW_MONTH"
+              },
+              "concurrent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 5,
+                "description": "Trial answers at once from every license together. Environment: TRIAL_CONCURRENT"
+              },
+              "match_score": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 50,
+                "description": "A new license that scores this much against a kept fingerprint is the same server and shares its trial. Environment: TRIAL_MATCH_SCORE"
+              },
+              "similar_high": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 0.8,
+                "description": "Trigram similarity of a name or MOTD that earns full points. Environment: TRIAL_SIMILAR_HIGH"
+              },
+              "similar_low": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 0.65,
+                "description": "Trigram similarity of a name or MOTD that earns partial points. Environment: TRIAL_SIMILAR_LOW"
+              },
+              "name_points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "default": 60,
+                "description": "Points for a name at TRIAL_SIMILAR_HIGH or above. Environment: TRIAL_NAME_POINTS"
+              },
+              "name_partial_points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "default": 35,
+                "description": "Points for a name between TRIAL_SIMILAR_LOW and TRIAL_SIMILAR_HIGH. Environment: TRIAL_NAME_PARTIAL_POINTS"
+              },
+              "motd_points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "default": 45,
+                "description": "Points for a MOTD at TRIAL_SIMILAR_HIGH or above. Environment: TRIAL_MOTD_POINTS"
+              },
+              "motd_partial_points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "default": 25,
+                "description": "Points for a MOTD between TRIAL_SIMILAR_LOW and TRIAL_SIMILAR_HIGH. Environment: TRIAL_MOTD_PARTIAL_POINTS"
+              },
+              "players_points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "default": 15,
+                "description": "Points for the same unusual max-players, only when the name or the MOTD already scored. Environment: TRIAL_PLAYERS_POINTS"
+              },
+              "min_length": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "default": 4,
+                "description": "A normalised name or MOTD shorter than this isn't compared. Environment: TRIAL_MIN_LENGTH"
+              },
+              "common_words": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "default": "server, smp, survival, minecraft, mc, craft, network, сервер, выживание"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ]
+                    }
+                  }
+                ],
+                "description": "Comma-separated words left out of names and MOTDs before they're compared. Environment: TRIAL_COMMON_WORDS"
+              },
+              "default_motds": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "default": "A Minecraft Server, * - New World"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ]
+                    }
+                  }
+                ],
+                "description": "Comma-separated MOTDs that score nothing, * for any text; add hosting providers' stock MOTDs here. Environment: TRIAL_DEFAULT_MOTDS"
+              },
+              "default_max_players": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "default": 20,
+                "description": "A dedicated server's stock max-players, which scores nothing. Environment: TRIAL_DEFAULT_MAX_PLAYERS"
+              },
+              "lan_max_players": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "default": 8,
+                "description": "A LAN world's stock max-players, which scores nothing. Environment: TRIAL_LAN_MAX_PLAYERS"
+              }
+            }
+          },
+          "server": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "api_url": {
+                "type": "string",
+                "default": "https://allay.chat",
+                "description": "The backend's public address; the Telegram webhook goes to API_URL/api/telegram/webhook. Environment: API_URL"
+              },
+              "public_url": {
+                "type": "string",
+                "description": "Where people reach this backend in a browser, with any path prefix; the setup link starts with it. API_URL when empty. Environment: PUBLIC_URL"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "default": 3000,
+                "description": "The port to listen on. Environment: PORT"
+              },
+              "host": {
+                "type": "string",
+                "default": "0.0.0.0",
+                "description": "The address to listen on inside the container. Environment: HOST"
+              },
+              "selfhosted": {
+                "type": "boolean",
+                "default": false,
+                "description": "Billing off: every plugin with PLUGIN_TOKEN runs on this backend's key. Environment: SELFHOSTED"
+              }
+            }
+          },
+          "access": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "plugin_token": {
+                "type": "string",
+                "description": "Self-hosted: the token every plugin sends as Authorization: Bearer (server.token in its config.yml), at least 24 characters. Without it the backend answers no plugin. Environment: PLUGIN_TOKEN"
+              },
+              "trusted_proxies": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9A-Fa-f:.,/\\s]*$"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ]
+                    }
+                  }
+                ],
+                "description": "Addresses and CIDR ranges of the reverse proxies in front of the backend, comma-separated; only their forwarding headers count. Empty trusts nobody. Environment: TRUSTED_PROXIES"
+              },
+              "client_ip_header": {
+                "type": "string",
+                "enum": [
+                  "x-forwarded-for",
+                  "x-real-ip",
+                  "cf-connecting-ip"
+                ],
+                "default": "x-forwarded-for",
+                "description": "The header a trusted proxy puts the client's address in. Environment: CLIENT_IP_HEADER"
+              }
+            }
+          },
+          "database": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "Where MongoDB lives, like mongodb://allay@mongo:27017/?authSource=admin. Environment: MONGODB_URI"
+              },
+              "name": {
+                "type": "string",
+                "description": "The database's name, like allay. Environment: MONGODB_DATABASE"
+              },
+              "password": {
+                "type": "string",
+                "description": "The password for MONGODB_URI's user, when the address holds none (since 6.37). Environment: MONGODB_PASSWORD"
+              }
+            }
+          },
+          "secrets": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Any string; it seals stored secrets and players' data. Never change it. Environment: SECRETS_KEY"
+              },
+              "key_file": {
+                "type": "string",
+                "default": "/data/secrets.key",
+                "description": "Where the key file lives when SECRETS_KEY is unset. Environment: SECRETS_KEY_FILE"
+              }
+            }
+          },
+          "admin": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "username": {
+                "type": "string",
+                "description": "An owner account defined here; it turns setup off. Environment: ADMIN_USERNAME"
+              },
+              "password": {
+                "type": "string",
+                "description": "That account's password. Environment: ADMIN_PASSWORD"
+              },
+              "password_hash": {
+                "type": "string",
+                "description": "That account's password as an argon2id hash, instead of ADMIN_PASSWORD. Environment: ADMIN_PASSWORD_HASH"
+              }
+            }
+          },
+          "log": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "debug",
+                  "info",
+                  "warn",
+                  "error"
+                ],
+                "default": "info",
+                "description": "The least important lines the log keeps (since 6.37). Environment: LOG_LEVEL"
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "json"
+                ],
+                "default": "text",
+                "description": "text, or json with one object a line for Loki and the like (since 6.37). Environment: LOG_FORMAT"
+              }
+            }
+          },
+          "plans": {
+            "type": "object",
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{1,31}$": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "server",
+                      "solo"
+                    ],
+                    "default": "server",
+                    "description": "A server's plan or one player's (Solo)"
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650,
+                    "description": "How long it lasts"
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "description": "What its runs may cost in all, in US dollars"
+                  },
+                  "cap": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "description": "At most this many dollars in each 30 days from the purchase"
+                  },
+                  "renews": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Renews by itself: every 30 days in Stars (only a 30-day plan), as its Polar product says by card"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "price"
+                    ],
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      }
+                    },
+                    "description": "Sold by stars"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "price",
+                      "product"
+                    ],
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 10000
+                      },
+                      "product": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "description": "Sold by polar"
+                  }
+                }
+              }
+            },
+            "additionalProperties": false,
+            "properties": {
+              "week": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 150,
+                        "description": "Price of a week in Stars. Environment: PLAN_WEEK_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 0.75,
+                    "description": "What a week's runs may cost, in US dollars. Environment: PLAN_WEEK_BUDGET"
+                  }
+                }
+              },
+              "month": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 500,
+                        "description": "Price of a month in Stars, a subscription that renews every 30 days. Environment: PLAN_MONTH_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 3,
+                    "description": "What a month's runs may cost, in US dollars. Environment: PLAN_MONTH_BUDGET"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "default": 7,
+                        "description": "Price of a month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_MONTH_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for a month, a subscription every month at PLAN_MONTH_EUR. Environment: POLAR_PRODUCT_MONTH"
+                      }
+                    }
+                  }
+                }
+              },
+              "year": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 5000,
+                        "description": "Price of a year in Stars, about ten months; 10 000 is Telegram's cap. Environment: PLAN_YEAR_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "default": 36,
+                    "description": "What a year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_YEAR_TOTAL"
+                  },
+                  "cap": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 6,
+                    "description": "What a year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_YEAR_BUDGET"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "default": 70,
+                        "description": "Price of a year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_YEAR_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for a year, a subscription every year at PLAN_YEAR_EUR. Environment: POLAR_PRODUCT_YEAR"
+                      }
+                    }
+                  }
+                }
+              },
+              "solo_month": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "default": 3,
+                        "description": "Price of a Solo month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_SOLO_MONTH_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for a Solo month at PLAN_SOLO_MONTH_EUR. Environment: POLAR_PRODUCT_SOLO_MONTH"
+                      }
+                    }
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 150,
+                        "description": "Price of a Solo month in Stars, a subscription that renews every 30 days. Environment: PLAN_SOLO_MONTH_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 1,
+                    "description": "What a Solo month's runs may cost, in US dollars. Environment: PLAN_SOLO_MONTH_BUDGET"
+                  }
+                }
+              },
+              "solo_year": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "default": 25,
+                        "description": "Price of a Solo year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_SOLO_YEAR_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for a Solo year at PLAN_SOLO_YEAR_EUR. Environment: POLAR_PRODUCT_SOLO_YEAR"
+                      }
+                    }
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 1500,
+                        "description": "Price of a Solo year in Stars, about ten months. Environment: PLAN_SOLO_YEAR_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "default": 12,
+                    "description": "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_SOLO_YEAR_TOTAL"
+                  },
+                  "cap": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 2,
+                    "description": "What a Solo year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_SOLO_YEAR_BUDGET"
+                  }
+                }
+              },
+              "solo_week": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 50,
+                        "description": "Price of a Solo week in Stars. Environment: PLAN_SOLO_WEEK_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 0.25,
+                    "description": "What a Solo week's runs may cost, in US dollars. Environment: PLAN_SOLO_WEEK_BUDGET"
+                  }
+                }
+              }
+            }
+          },
+          "extends": {
+            "type": "string",
+            "description": "Another profile this one builds on"
+          }
+        }
+      },
+      "description": "Profiles under any name; ALLAY_PROFILE picks one"
+    }
+  },
+  "x-plan-keys": [
+    "sale",
+    "name",
+    "questions",
+    "description",
+    "kind",
+    "days",
+    "budget",
+    "cap",
+    "renews"
+  ]
+}

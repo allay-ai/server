@@ -43,10 +43,13 @@ export const polarApi = (token: string, sandbox: boolean, fetcher: (url: string,
   },
 });
 
+/** Whether Polar takes test money: POLAR_MODE (payments.polar.mode), or POLAR_SANDBOX before 6.37. */
+export const sandbox = () => settings.get("POLAR_MODE") === "sandbox";
+
 /** Polar as the settings set it up: nothing without POLAR_ACCESS_TOKEN, so nothing is sold by card. */
 export const polarFromSettings = (fetcher: (url: string, init?: RequestInit) => Promise<Response>): PolarApi | undefined => {
   const token = settings.get("POLAR_ACCESS_TOKEN");
-  return token ? polarApi(token, settings.get("POLAR_SANDBOX"), fetcher) : undefined;
+  return token ? polarApi(token, sandbox(), fetcher) : undefined;
 };
 
 /**
@@ -55,5 +58,5 @@ export const polarFromSettings = (fetcher: (url: string, init?: RequestInit) => 
  */
 export const portalUrl = () => {
   const organization = settings.get("POLAR_ORGANIZATION");
-  return organization ? `https://${settings.get("POLAR_SANDBOX") ? "sandbox." : ""}polar.sh/${organization}/portal` : null;
+  return organization ? `https://${sandbox() ? "sandbox." : ""}polar.sh/${organization}/portal` : null;
 };

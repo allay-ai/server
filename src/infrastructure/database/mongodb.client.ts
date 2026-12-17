@@ -1,13 +1,12 @@
 import mongoose from 'mongoose';
 import { logger } from '../../shared/logging/logger';
-import { MONGODB_DATABASE, MONGODB_URI } from './mongodb.env';
+import { mongoDatabase, mongoUri } from './mongodb.env';
 
 /** [monitorCommands] lets telemetry time each command (telemetry/gauges.ts). */
 export const connect = async (options: { monitorCommands?: boolean } = {}) => {
-  let connectionString = MONGODB_URI;
-  const url = new URL(MONGODB_URI);
-  url.pathname = `/${MONGODB_DATABASE}`;
-  connectionString = url.toString();
+  const url = new URL(mongoUri());
+  url.pathname = `/${mongoDatabase()}`;
+  const connectionString = url.toString();
 
   logger.info(`Connecting to MongoDB`);
 

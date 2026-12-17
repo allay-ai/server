@@ -72,14 +72,13 @@ const fileKey = (path: string) => {
   };
 };
 
-/** SECRETS_KEY, any string, when set; otherwise the key file. */
-export const productionVault = (): Vault => {
-  const fromEnv = process.env.SECRETS_KEY;
-  if (fromEnv) {
-    const key = createHash("sha256").update(fromEnv).digest();
+/** SECRETS_KEY, any string, when set; otherwise the key file. The caller reads both (settings.startup). */
+export const productionVault = (options: { key?: string; file?: string }): Vault => {
+  if (options.key) {
+    const key = createHash("sha256").update(options.key).digest();
     return vaultWith(async () => key);
   }
-  return vaultWith(fileKey(process.env.SECRETS_KEY_FILE || SECRETS_KEY_FILE));
+  return vaultWith(fileKey(options.file || SECRETS_KEY_FILE));
 };
 
 /** A fixed key, for tests. */

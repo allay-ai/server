@@ -10,7 +10,7 @@ import { mongoWebhooks } from "../infrastructure/billing/webhooks";
 import { polarFromSettings } from "../features/billing/card/polar.client";
 import { polarMethod } from "../features/billing/card/polar.method";
 import { trialsWith } from "../features/billing/trial/trial";
-import { MONGODB_DATABASE, MONGODB_URI } from "../infrastructure/database/mongodb.env";
+import { mongoDatabase, mongoUri } from "../infrastructure/database/mongodb.env";
 import { mongoHistory } from "../infrastructure/history/history";
 import { tracing } from "../infrastructure/observability/tracing";
 import { mongoMemories } from "../infrastructure/memory/memory";
@@ -44,7 +44,7 @@ const admins = () =>
  * Built once the stored settings are loaded, since tracing reads them at start.
  */
 export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayDeps => {
-  const mastra = tracing(MONGODB_URI, MONGODB_DATABASE);
+  const mastra = tracing(mongoUri(), mongoDatabase());
   return {
     models: openrouterModels,
     history: mongoHistory(),
@@ -102,7 +102,11 @@ export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayD
       settings,
       setup: new SetupCodes(),
       recovery: new SetupCodes(),
-      envAdmin: envAdminOf(),
+      envAdmin: envAdminOf({
+        ADMIN_USERNAME: settings.startup("ADMIN_USERNAME"),
+        ADMIN_PASSWORD: settings.startup("ADMIN_PASSWORD"),
+        ADMIN_PASSWORD_HASH: settings.startup("ADMIN_PASSWORD_HASH"),
+      }),
       selfHosted: selfHosted(),
       limiter: new LoginLimiter(),
       traces: mastra ? mongoTraces : undefined,

@@ -2,9 +2,11 @@ import { logger } from "../../shared/logging/logger";
 import type { SealedSecret, Vault } from "../../infrastructure/settings/secrets";
 import { testVault } from "../../infrastructure/settings/secrets";
 import { type SettingsStore, type StoredSettings, memorySettings } from "../../infrastructure/settings/store";
-import { DEFINITIONS, KEYS, type SettingDefinition, type SettingKey, type Value, type ValueOf } from "./settings.definitions";
+import { type Config, ConfigError, EMPTY_CONFIG, fileValue, valueAt, type Tree } from "./config";
+import { DEFINITIONS, KEYS, STARTUP, type SettingDefinition, type SettingKey, type StartupDefinition, type StartupKey, type Value, type ValueOf } from "./settings.definitions";
 
-export type Source = "env" | "stored" | "default";
+/** Where a value comes from, weakest first: the code, allay.toml (its profile included), the panel, the environment. */
+export type Source = "env" | "stored" | "file" | "default";
 
 type Parsed = { ok: true; value: Value | undefined } | { ok: false; error: string };
 
@@ -12,7 +14,7 @@ const TRUE = ["1", "true", "yes", "on"];
 const FALSE = ["0", "false", "no", "off"];
 
 /** A value from the environment (always a string) or the panel (typed JSON) as its setting's type; empty means unset. */
-export const parseValue = (definition: SettingDefinition, raw: unknown): Parsed => {
+export const parseValue = (definition: SettingDefinition | StartupDefinition, raw: unknown): Parsed => {
   if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) return { ok: true, value: undefined };
   switch (definition.type) {
     case "int":
@@ -20,7 +22,7 @@ export const parseValue = (definition: SettingDefinition, raw: unknown): Parsed 
       const value = typeof raw === "number" ? raw : Number(String(raw).trim());
       if (!Number.isFinite(value)) return { ok: false, error: "not a number" };
       if (definition.type === "int" && !Number.isInteger(value)) return { ok: false, error: "not a whole number" };
-      if (value < definition.min || value > definition.max) return { ok: false, error: `must be ${definition.min}–${definition.max}` };
+      if (definition.min !== undefined && definition.max !== undefined && (value < definition.min || value > definition.max)) return { ok: false, error: `must be ${definition.min}–${definition.max}` };
       return { ok: true, value };
     }
     case "bool": {
@@ -32,7 +34,8 @@ export const parseValue = (definition: SettingDefinition, raw: unknown): Parsed 
     }
     case "enum": {
       const text = String(raw).trim();
-      return definition.options.includes(text) ? { ok: true, value: text } : { ok: false, error: `must be one of ${definition.options.join(", ")}` };
+      const options = definition.options ?? [];
+      return options.includes(text) ? { ok: true, value: text } : { ok: false, error: `must be one of ${options.join(", ")}` };
     }
     case "url": {
       const text = String(raw).trim();
@@ -49,7 +52,7 @@ export const parseValue = (definition: SettingDefinition, raw: unknown): Parsed 
       if (typeof raw !== "string") return { ok: false, error: "not text" };
       const text = raw.trim();
       if (definition.type === "string" && definition.max && text.length > definition.max) return { ok: false, error: `at most ${definition.max} characters` };
-      if (definition.type === "string" && definition.pattern && !new RegExp(definition.pattern).test(text)) return { ok: false, error: "doesn't match the expected form" };
+      if (definition.type === "string" && "pattern" in definition && definition.pattern && !new RegExp(definition.pattern).test(text)) return { ok: false, error: "doesn't match the expected form" };
       return { ok: true, value: text };
     }
   }
@@ -98,12 +101,81 @@ export class Settings {
   /** Stored secrets the current key can't open. */
   private broken = new Set<SettingKey>();
   private listeners: Array<(keys: SettingKey[]) => void> = [];
+  /** allay.toml's values, parsed once: what the file sets for each setting. */
+  private file = new Map<SettingKey, Value>();
+  private envFile = new Map<SettingKey, Value>();
 
   constructor(
     private store: SettingsStore = memorySettings(),
     private vault: Vault = testVault(),
     private readonly env: NodeJS.ProcessEnv = process.env,
-  ) {}
+    private config: Config = EMPTY_CONFIG,
+  ) {
+    this.useConfig(config);
+  }
+
+  /**
+   * Takes allay.toml's values (since 6.37). Every value the file or an `ALLAY__` variable sets must parse, or this
+   * throws a [ConfigError] and the backend doesn't start: a typo shouldn't quietly leave the default in place.
+   */
+  useConfig(config: Config) {
+    const read = (tree: Tree, where: string) => {
+      const values = new Map<SettingKey, Value>();
+      for (const key of KEYS) {
+        const definition = DEFINITIONS[key] as SettingDefinition;
+        const parsed = parseValue(definition, fileValue(tree, definition));
+        if (!parsed.ok) throw new ConfigError(`${definition.path} (${key}) in ${where}: ${parsed.error}`);
+        if (parsed.value !== undefined) values.set(key, parsed.value);
+      }
+      for (const [key, definition] of Object.entries(STARTUP) as Array<[StartupKey, StartupDefinition]>) {
+        const parsed = parseValue(definition, fileValue(tree, definition));
+        if (!parsed.ok) throw new ConfigError(`${definition.path} (${key}) in ${where}: ${parsed.error}`);
+      }
+      return values;
+    };
+    const file = read(config.tree, config.origin ?? "allay.toml");
+    const envFile = read(config.envTree, "the ALLAY__ variables");
+    this.config = config;
+    this.file = file;
+    this.envFile = envFile;
+  }
+
+  /** Where allay.toml came from and its profile, for the panel and the log. */
+  get origin() {
+    return { origin: this.config.origin ?? null, profile: this.config.profile ?? null };
+  }
+
+  /** A part of allay.toml with the `ALLAY__` variables laid over it, for what isn't a setting: the plans. */
+  section(path: string): Tree {
+    const pick = (tree: Tree) => {
+      const node = valueAt(tree, path);
+      return typeof node === "object" && node !== null && !Array.isArray(node) ? (node as Tree) : {};
+    };
+    const deep = (base: Tree, over: Tree): Tree => {
+      const out: Tree = { ...base };
+      for (const [key, value] of Object.entries(over)) {
+        const inner = out[key];
+        out[key] = typeof value === "object" && value !== null && !Array.isArray(value) && typeof inner === "object" && inner !== null && !Array.isArray(inner) ? deep(inner as Tree, value as Tree) : value;
+      }
+      return out;
+    };
+    return deep(pick(this.config.tree), pick(this.config.envTree));
+  }
+
+  /**
+   * What the backend needs to start (STARTUP): its variable, an `ALLAY__` one, allay.toml, then the default.
+   * Never in the panel.
+   */
+  startup<K extends StartupKey>(key: K): (typeof STARTUP)[K] extends { type: "int" } ? number : (typeof STARTUP)[K] extends { type: "bool" } ? boolean : (typeof STARTUP)[K] extends { default: string } ? string : string | undefined {
+    const definition = STARTUP[key] as StartupDefinition;
+    const raw = this.env[key];
+    for (const candidate of [raw && raw.trim() ? raw : undefined, fileValue(this.config.envTree, definition), fileValue(this.config.tree, definition)]) {
+      const parsed = parseValue(definition, candidate);
+      if (parsed.ok && parsed.value !== undefined) return parsed.value as never;
+      if (!parsed.ok) logger.warn(`Ignoring ${key}: ${parsed.error}`);
+    }
+    return definition.default as never;
+  }
 
   /** Switches to the real store and vault and reads what's saved. */
   async attach(store: SettingsStore, vault: Vault) {
@@ -146,16 +218,21 @@ export class Settings {
 
   private fromEnv(key: SettingKey): Value | undefined {
     const raw = this.envText(key);
-    if (raw === undefined) return undefined;
+    if (raw === undefined) return this.envFile.get(key);
     const parsed = parseValue(DEFINITIONS[key], raw);
     if (parsed.ok) return parsed.value;
     logger.warn(`Ignoring ${key} from the environment: ${parsed.error}`);
-    return undefined;
+    return this.envFile.get(key);
   }
 
   private fromStore(key: SettingKey): Value | undefined {
-    if (DEFINITIONS[key].type === "secret") return this.opened.get(key);
-    return this.stored.values[key];
+    const definition = DEFINITIONS[key] as SettingDefinition;
+    if (definition.type === "secret") return this.opened.get(key);
+    return this.stored.values[key] ?? definition.stored?.(this.stored.values);
+  }
+
+  private fromFile(key: SettingKey): Value | undefined {
+    return this.file.get(key);
   }
 
   private fallback(key: SettingKey): Value | undefined {
@@ -165,12 +242,13 @@ export class Settings {
   }
 
   get<K extends SettingKey>(key: K): ValueOf<K> {
-    return (this.fromEnv(key) ?? this.fromStore(key) ?? this.fallback(key)) as ValueOf<K>;
+    return (this.fromEnv(key) ?? this.fromStore(key) ?? this.fromFile(key) ?? this.fallback(key)) as ValueOf<K>;
   }
 
   source(key: SettingKey): Source {
     if (this.fromEnv(key) !== undefined) return "env";
     if (this.fromStore(key) !== undefined) return "stored";
+    if (this.fromFile(key) !== undefined) return "file";
     return "default";
   }
 
@@ -184,10 +262,12 @@ export class Settings {
       version: this.stored.version,
       updated_at: this.stored.updated_at?.toISOString() ?? null,
       updated_by: this.stored.updated_by ?? null,
+      config: this.origin,
       fields: KEYS.map((key) => {
         const definition = DEFINITIONS[key] as SettingDefinition;
         const source = this.source(key);
-        const fallback = this.fallback(key);
+        // What clearing the panel's value goes back to: allay.toml's, or the code's.
+        const fallback = this.fromFile(key) ?? this.fallback(key);
         const common = {
           key,
           group: definition.group,
@@ -206,7 +286,7 @@ export class Settings {
             ...common,
             secret: {
               set: !!value,
-              last4: source === "env" ? (value && value.length > 8 ? value.slice(-4) : "") : (this.stored.secrets[key]?.last4 ?? ""),
+              last4: source === "env" || source === "file" ? (value && value.length > 8 ? value.slice(-4) : "") : (this.stored.secrets[key]?.last4 ?? ""),
               broken: this.broken.has(key),
             },
           };
@@ -265,7 +345,7 @@ export class Settings {
       const locked = Object.values(errors).every((e) => e === "set by the environment");
       return { ok: false, code: locked ? "LOCKED" : "INVALID", errors, message: "Some settings aren't valid" };
     }
-    const next = (key: SettingKey) => this.fromEnv(key) ?? (DEFINITIONS[key].type === "secret" ? plainSecrets.get(key) : values[key]) ?? this.fallback(key);
+    const next = (key: SettingKey) => this.fromEnv(key) ?? (DEFINITIONS[key].type === "secret" ? plainSecrets.get(key) : values[key]) ?? this.fromFile(key) ?? this.fallback(key);
     // A kept key goes only where it went before: a new address takes its key again in the same save, so an admin, who
     // sees a key's last four characters only, can't send the whole of it to a host of their own.
     const moved = Object.entries(SECRET_OF_URL).filter(([url, secret]) => touched.includes(url as SettingKey) && !touched.includes(secret) && next(url as SettingKey) !== this.get(url as SettingKey) && !!this.get(secret));

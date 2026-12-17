@@ -1,7 +1,8 @@
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
 import { type Billing, quotaFor, serverName, sha256 } from "../billing/billing";
-import { type Plan, kindOf, planOf, plans, soloOn } from "../billing/plans";
+import { type BuiltInPlan, type Plan, customName, kindOf, planOf, soloOn, starPlans } from "../billing/plans";
+import { sells } from "../billing/providers";
 import { methodOf } from "../billing/methods";
 import { releaseSolo } from "../billing/solo";
 import { book, refundPayment, renewing, stopRenewal, unbook } from "../billing/payments";
@@ -36,11 +37,18 @@ const onboarding = (api: TelegramApi, chat: number, language: string, hasServers
   return say(api, chat, t.welcome, buttons);
 };
 
-/** A license buys the plans of its kind; Solo ones only while SOLO_PLANS is on. */
-const forSale = (license: LicenseRecord): Plan[] => (kindOf(license) === "solo" && !soloOn() ? [] : plans(kindOf(license)));
+/** A license buys the plans of its kind with a price in Stars; Solo ones only while SOLO_PLANS is on, none while PAYMENT_PROVIDERS leaves Stars out. */
+const forSale = (license: LicenseRecord): Plan[] => (!sells("stars") || (kindOf(license) === "solo" && !soloOn()) ? [] : starPlans(kindOf(license)));
 
-/** Whether [plan] may be paid for [license] now. */
-const sells = (license: LicenseRecord, plan: Plan) => forSale(license).some((p) => p.id === plan.id);
+/**
+ * Whether [plan] may be paid for [license] at pre-checkout: a plan of its kind with a price in Stars, on sale or not, so
+ * a subscription to a plan taken off sale (or bought before Stars were turned off) still renews.
+ */
+const payable = (license: LicenseRecord, plan: Plan) => plan.kind === kindOf(license) && plan.stars !== null && (kindOf(license) !== "solo" || soloOn());
+
+/** A plan's name in the bot: its text for a built-in one, the name allay.toml gives one of your own. */
+const nameOf = (language: string, plan: Plan, form: "button" | "list" = "button") =>
+  plan.custom ? customName(plan, languageOf(language)) : form === "list" ? textsOf(language).plan[plan.id as BuiltInPlan] : PLAN_NAMES[languageOf(language)][plan.id as BuiltInPlan];
 
 /**
  * What the bot offers [license] now: no second subscription while one renews, since Telegram would charge both and
@@ -54,7 +62,7 @@ const offered = async (billing: Billing, license: LicenseRecord): Promise<Plan[]
 const planButtons = (language: string, license: LicenseRecord, offer: Plan[]): Button[][] =>
   offer.map((plan) => [
     {
-      text: fill(textsOf(language).plan_button, { plan: PLAN_NAMES[languageOf(language)][plan.id], stars: plan.stars }),
+      text: fill(textsOf(language).plan_button, { plan: nameOf(language, plan), stars: plan.stars ?? 0 }),
       callback_data: `buy:${plan.id}:${license.id}`,
     },
   ]);
@@ -62,7 +70,7 @@ const planButtons = (language: string, license: LicenseRecord, offer: Plan[]): B
 const planList = (language: string, offer: Plan[]) => {
   const t = textsOf(language);
   const contact = settings.get("SUPPORT_CONTACT")?.trim();
-  return [t.plans, "", ...offer.map((plan) => `• ${t.plan[plan.id]} — ${plan.stars} ⭐`), ...(contact ? ["", fill(t.more, { contact })] : [])].join("\n");
+  return [t.plans, "", ...offer.map((plan) => `• ${nameOf(language, plan, "list")} — ${plan.stars} ⭐`), ...(contact ? ["", fill(t.more, { contact })] : [])].join("\n");
 };
 
 const showPlans = async (billing: Billing, api: TelegramApi, chat: number, language: string, license: LicenseRecord) => {
@@ -165,13 +173,16 @@ const status = async (billing: Billing, api: TelegramApi, chat: number, from: Te
 
 const invoice = async (api: TelegramApi, language: string, license: LicenseRecord, plan: Plan) => {
   const t = textsOf(language);
-  const title = t.invoice_title[plan.id];
+  const title = plan.custom ? `Allay · ${customName(plan, languageOf(language))}`.slice(0, 32) : t.invoice_title[plan.id as BuiltInPlan];
+  const description = plan.custom
+    ? plan.description ?? [fill(plan.kind === "solo" ? t.custom_solo : t.custom_server, { server: serverName(license), days: plan.days }), ...(plan.subscription ? [t.custom_renews] : [])].join(" ")
+    : fill(t.invoice_description[plan.id as BuiltInPlan], { server: serverName(license) });
   return api.call<string>("createInvoiceLink", {
     title,
-    description: fill(t.invoice_description[plan.id], { server: serverName(license) }),
+    description: description.slice(0, 255),
     payload: `${plan.id}:${license.id}`,
     currency: "XTR",
-    prices: [{ label: title, amount: plan.stars }],
+    prices: [{ label: title, amount: plan.stars! }],
     ...(plan.subscription ? { subscription_period: SUBSCRIPTION_PERIOD } : {}),
   });
 };
@@ -203,7 +214,7 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
     const plan = planOf(a);
     if (!plan || !(await offered(billing, license)).some((p) => p.id === plan.id)) return say(api, chat, `⚠️ ${t.unavailable}`);
     const link = await invoice(api, language, license, plan);
-    return say(api, chat, `${t.invoice_ready}`, [[{ text: fill(t.pay_button, { stars: plan.stars }), url: link }]]);
+    return say(api, chat, `${t.invoice_ready}`, [[{ text: fill(t.pay_button, { stars: plan.stars ?? 0 }), url: link }]]);
   }
   if (action === "release") return release(billing, api, chat, language, license);
   if (action === "stop" || action === "resume") {
@@ -242,7 +253,7 @@ const preCheckout = async (billing: Billing, api: TelegramApi, query: NonNullabl
   // Only the license's own Telegram account pays for it: an invoice link someone kept or was forwarded can't tie another
   // account's subscription to the license, and a subscription that outlived a handover stops renewing.
   const ok =
-    !!plan && !!known && sells(known, plan) && !known.blocked_at && !known.revoked_at && known.telegram_user_id === query.from.id &&
+    !!plan && !!known && payable(known, plan) && !known.blocked_at && !known.revoked_at && known.telegram_user_id === query.from.id &&
     query.currency === "XTR" && query.total_amount === plan.stars;
   await api.call("answerPreCheckoutQuery", {
     pre_checkout_query_id: query.id,

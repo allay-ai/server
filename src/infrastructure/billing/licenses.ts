@@ -54,6 +54,8 @@ export interface LicenseStore {
    */
   transfer(from: string, to: string): Promise<void>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
+  /** The plans the subscriptions that renew now were bought for (since 6.37): a plan among them must stay known. */
+  renewingPlans(): Promise<string[]>;
   grants(license: string): Promise<GrantRecord[]>;
   /** One budget window by id, whoever's it is: a license may run on a trial another license got. */
   grantById(id: string): Promise<GrantRecord | null>;
@@ -135,6 +137,10 @@ export const mongoLicenses: LicenseStore = {
   async transfer(from, to) {
     await PaymentModel.updateMany({ license: from }, { $set: { license: to } });
     await GrantModel.updateMany({ license: from, trial: { $ne: true } }, { $set: { license: to } });
+  },
+  async renewingPlans() {
+    const charges = await LicenseModel.distinct("subscription_charge_id", { renews: true, subscription_charge_id: { $exists: true } });
+    return charges.length ? ((await PaymentModel.distinct("plan", { charge_id: { $in: charges } })) as string[]) : [];
   },
   async ofTelegram(userId) {
     return LicenseModel.find({ telegram_user_id: userId }).sort({ created_at: 1 }).lean<LicenseRecord[]>();
@@ -279,6 +285,10 @@ export const memoryLicenses = (): LicenseStore => {
     async transfer(from, to) {
       for (const payment of payments.values()) if (payment.license === from) payment.license = to;
       for (const grant of grants) if (grant.license === from && !grant.trial) grant.license = to;
+    },
+    async renewingPlans() {
+      const charges = new Set([...licenses.values()].filter((l) => l.renews && l.subscription_charge_id).map((l) => l.subscription_charge_id));
+      return [...new Set([...payments.values()].filter((p) => charges.has(p.charge_id)).map((p) => p.plan))];
     },
     async ofTelegram(userId) {
       return [...licenses.values()].filter((l) => l.telegram_user_id === userId).map((l) => ({ ...l }));

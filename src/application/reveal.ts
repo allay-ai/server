@@ -3,7 +3,7 @@ import { DATA_KEY_LABEL, useDataKey } from "../infrastructure/crypto/data";
 import { mongoAudit } from "../infrastructure/admin/audit";
 import { mongoTraces } from "../infrastructure/observability/traces";
 import { mongoRuns } from "../infrastructure/runs/runs";
-import { productionVault } from "../infrastructure/settings/secrets";
+import { loadStartup, startupVault } from "./startup";
 
 const USAGE = `Opens one run's trace, to look into a problem a player or a server reported, inside the backend's container:
 
@@ -24,9 +24,10 @@ const main = async (args: string[]) => {
     console.log("Say why you open this run: --reason with 10–500 characters");
     return 2;
   }
+  loadStartup();
   await connect();
   try {
-    useDataKey(await productionVault().derive(DATA_KEY_LABEL));
+    useDataKey(await startupVault().derive(DATA_KEY_LABEL));
     const run = await mongoRuns.get(runId);
     if (!run) {
       console.log("No such run");

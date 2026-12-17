@@ -3,7 +3,7 @@ import { purgeUntagged, retag, tenantCounts } from "../infrastructure/database/m
 import { PSEUDONYM_LABEL, pseudonymsWith } from "../infrastructure/privacy/pseudonyms";
 import { dashedUuid, mongoPlayers, restorePlayers } from "../infrastructure/privacy/players";
 import { mongoRuns } from "../infrastructure/runs/runs";
-import { productionVault } from "../infrastructure/settings/secrets";
+import { loadStartup, startupVault } from "./startup";
 import { TENANT } from "../features/auth/caller";
 
 const USAGE = `Moves data between tenants, inside the backend's container:
@@ -44,18 +44,19 @@ const main = async (args: string[]) => {
     console.log("players needs <name>=<uuid> pairs: a Minecraft name and its UUID, with or without dashes");
     return 2;
   }
+  loadStartup();
   await connect();
   try {
     if (command === "status") console.log(JSON.stringify(await tenantCounts(), null, 2));
     if (command === "purge-untagged") console.log(`Deleted ${await purgeUntagged()} memories without a tenant`);
     if (command === "retag") {
-      const pseudonyms = pseudonymsWith(await productionVault().derive(PSEUDONYM_LABEL));
+      const pseudonyms = pseudonymsWith(await startupVault().derive(PSEUDONYM_LABEL));
       const dryRun = args.includes("--dry-run");
       const result = await retag({ from: from!, to: to!, pseudonyms, dryRun });
       console.log(`${dryRun ? "Would move" : "Moved"} from ${from} to ${to}: ${JSON.stringify(result)}`);
     }
     if (command === "players") {
-      const pseudonyms = pseudonymsWith(await productionVault().derive(PSEUDONYM_LABEL));
+      const pseudonyms = pseudonymsWith(await startupVault().derive(PSEUDONYM_LABEL));
       const entries = named.map((p) => ({ name: p.name, userId: p.userId! }));
       for (const result of await restorePlayers(entries, { pseudonyms, runs: mongoRuns, players: mongoPlayers })) {
         const where = result.tenants.map((t) => `${t.tenant} ${t.pseudonym}${t.added ? "" : " (known)"}`).join(", ") || "no runs";

@@ -19,6 +19,8 @@ import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { handleConsent, handleMemories, handleMemory, handleSession, handleUser } from "../src/features/users/users.controller";
 import { type GrantRecord, type LicenseStore, memoryLicenses, mongoLicenses } from "../src/infrastructure/billing/licenses";
 import { GrantModel } from "../src/entities/license/license.model";
+import { EMPTY_CONFIG, loadConfig } from "../src/features/settings/config";
+import { settings } from "../src/features/settings/settings";
 import { AUTH, fakeNet, finish, readSse, scripted, testBilling, testDeps, text, toolCall } from "./helpers";
 
 const handlers = {
@@ -670,7 +672,7 @@ describe("the Telegram bot", () => {
     await h.pay("week", "charge-1");
     const license = (await h.billing.licenses.get(h.created.license_id))!;
     const done = await refundLicense(h.billing, license);
-    expect(done).toEqual({ stars: planOf("week")!.stars, payments: 1 });
+    expect(done).toEqual({ stars: planOf("week")!.stars!, payments: 1 });
     expect(h.telegram.last("sendMessage").text).toContain("revoked");
 
     expect((await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }))).error.code).toBe("LICENSE_INVALID");
@@ -846,5 +848,63 @@ describe("payments from another account", () => {
     stranger.message.from = user(8);
     await handleUpdate(h.billing, h.telegram.api, stranger as any);
     expect((await h.billing.licenses.get(id))!.subscription_charge_id).toBeUndefined();
+  });
+});
+
+describe("plans of your own in the bot (since 6.37)", () => {
+  const CONFIG = `
+[plans.month]
+sale = false
+
+[plans.pro_month]
+days = 30
+budget = 15
+renews = true
+name = { en = "Pro month", ru = "Pro на месяц" }
+stars = { price = 2500 }
+
+[plans.pro_quarter]
+days = 90
+budget = 40
+stars = { price = 6000 }
+description = "Three months of Allay, our biggest pool."
+`;
+  beforeEach(() => settings.useConfig(loadConfig({ ALLAY_CONFIG_TOML: CONFIG })));
+  afterEach(() => settings.useConfig(EMPTY_CONFIG));
+
+  test("listed with its own name, invoiced like a built-in plan, and booked", async () => {
+    const h = await hosted();
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`, user(7, "ru")) as any);
+    const callback = (data: string) => handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(7, "ru"), message: { chat: { id: 7 } }, data } } as any);
+    await callback(`plans:${h.created.license_id}`);
+    const list = h.telegram.last("sendMessage");
+    expect(list.text).toContain("Pro на месяц — 2500 ⭐");
+    // A plan off sale isn't offered.
+    const buttons = list.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
+    expect(buttons).toEqual([`buy:week:${h.created.license_id}`, `buy:year:${h.created.license_id}`, `buy:pro_month:${h.created.license_id}`, `buy:pro_quarter:${h.created.license_id}`]);
+
+    await callback(`buy:pro_month:${h.created.license_id}`);
+    const invoice = h.telegram.last("createInvoiceLink");
+    expect(invoice).toMatchObject({ title: "Allay · Pro на месяц", prices: [{ amount: 2500 }], payload: `pro_month:${h.created.license_id}`, subscription_period: 2592000 });
+    expect(invoice.description).toBe("Allay отвечает на вопросы игроков на сервере Moonlands SMP. Срок — 30 дн. Продлевается каждые 30 дней, отключить можно в любой момент.");
+
+    // Longer than 30 days: bought once in Stars, with the file's own text.
+    await callback(`buy:pro_quarter:${h.created.license_id}`);
+    expect(h.telegram.last("createInvoiceLink")).toMatchObject({ title: "Allay · pro_quarter", description: "Three months of Allay, our biggest pool.", prices: [{ amount: 6000 }] });
+    expect(h.telegram.last("createInvoiceLink").subscription_period).toBeUndefined();
+
+    await handleUpdate(h.billing, h.telegram.api, { update_id: 4, pre_checkout_query: { id: "pc", from: user(7), currency: "XTR", total_amount: 2500, invoice_payload: `pro_month:${h.created.license_id}` } } as any);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+    await h.pay("pro_month", "charge-pro", { is_recurring: true, is_first_recurring: true, subscription_expiration_date: 0 });
+    const license = (await h.billing.licenses.get(h.created.license_id))!;
+    expect(license).toMatchObject({ plan: "pro_month", renews: true });
+    expect((await h.billing.licenses.grants(license.id)).map((g) => g.budget)).toEqual([15]);
+  });
+
+  test("a subscription to a plan taken off sale still passes pre-checkout", async () => {
+    const h = await hosted();
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    await handleUpdate(h.billing, h.telegram.api, { update_id: 4, pre_checkout_query: { id: "pc", from: user(7), currency: "XTR", total_amount: 500, invoice_payload: `month:${h.created.license_id}` } } as any);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
   });
 });

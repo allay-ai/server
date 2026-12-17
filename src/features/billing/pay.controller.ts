@@ -10,12 +10,13 @@ import { licenseTenant } from "../auth/caller";
 import { settings } from "../settings/settings";
 import { trustOf } from "../settings/trust";
 import { botUrl, licenseName, sha256, statusOf } from "./billing";
-import { CheckoutRefused, createCheckout, productOf } from "./card/checkout";
+import { CheckoutRefused, createCheckout } from "./card/checkout";
 import { PolarFailure } from "./card/polar.client";
 import { TransferRefused, transferSubscription } from "./card/transfer";
 import { methodOf } from "./methods";
 import { renewing, subscriptionOf } from "./payments";
 import { type Plan, kindOf, plans, soloOn } from "./plans";
+import { sells } from "./providers";
 import { releaseAt, releaseSolo } from "./solo";
 import { trialWait } from "./trial/trial";
 
@@ -51,13 +52,15 @@ const offer = async (deps: AllayDeps, license: LicenseRecord) => {
   // A Solo license buys only while SOLO_PLANS is on, a blocked one nothing; one subscription at a time, as the bot.
   const sold: Plan[] = license.blocked_at || (kindOf(license) === "solo" && !soloOn()) ? [] : plans(kindOf(license));
   const busy = await renewing(billing, license);
-  const stars = !!billing.bot.username;
-  const card = !!billing.polar && !busy;
+  const stars = !!billing.bot.username && sells("stars");
+  const card = !!billing.polar && sells("polar") && !busy;
   return sold.map((plan) => ({
     id: plan.id,
     days: plan.days,
-    stars: stars && !(busy && plan.subscription) ? plan.stars : null,
-    eur: card && plan.eur !== null && productOf(plan.id) ? plan.eur : null,
+    stars: stars && plan.stars !== null && !(busy && plan.subscription) ? plan.stars : null,
+    eur: card && plan.eur !== null && plan.product ? plan.eur : null,
+    // Since 6.37, a plan of your own from allay.toml: its names by language and about how many questions it buys.
+    ...(plan.custom ? { name: plan.names ?? { en: plan.id }, questions: plan.questions ?? null } : {}),
     // Stars renew a month only; a card renews a month and a year (decision-7).
     stars_renews: plan.subscription,
     card_renews: true,

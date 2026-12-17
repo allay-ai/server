@@ -88,6 +88,7 @@ const SourceBadge = ({ field }: { field: SettingField }) => {
       </Badge>
     );
   if (field.source === "stored") return <Badge variant="outline">{t("settings.source.stored")}</Badge>;
+  if (field.source === "file") return <Badge variant="outline">{t("settings.source.file")}</Badge>;
   return <Badge variant="outline" className="text-muted-foreground">{t("settings.source.default")}</Badge>;
 };
 
@@ -291,6 +292,10 @@ const EnvironmentCard = ({ view }: { view: SettingsView }) => {
     ],
     [t("settings.environment.envAdmin"), env.env_admin ? t("common.yes") : t("common.no")],
     [t("settings.environment.port"), String(env.port)],
+    [
+      t("settings.environment.config"),
+      env.config?.origin ? (env.config.profile ? t("settings.environment.configProfile", { origin: env.config.origin, profile: env.config.profile }) : env.config.origin) : t("settings.environment.noConfig"),
+    ],
   ];
   return (
     <Card className="gap-3">

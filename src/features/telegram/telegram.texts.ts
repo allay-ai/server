@@ -1,4 +1,4 @@
-import type { PlanId } from "../billing/plans";
+import type { BuiltInPlan } from "../billing/plans";
 
 type Texts = {
   /** The bot's profile: what an empty chat shows (≤ 512), the short line in its profile and in shares (≤ 120). */
@@ -20,11 +20,15 @@ type Texts = {
   plans: string;
   /** Under the plans when SUPPORT_CONTACT is set. */
   more: string;
-  plan: Record<PlanId, string>;
+  plan: Record<BuiltInPlan, string>;
   plan_button: string;
   pay_button: string;
-  invoice_title: Record<PlanId, string>;
-  invoice_description: Record<PlanId, string>;
+  invoice_title: Record<BuiltInPlan, string>;
+  invoice_description: Record<BuiltInPlan, string>;
+  /** A plan of your own from allay.toml (since 6.37): its invoice says how long, for a server or one player, and whether it renews. */
+  custom_server: string;
+  custom_solo: string;
+  custom_renews: string;
   invoice_ready: string;
   paid: string;
   renewed: string;
@@ -94,6 +98,9 @@ const en: Texts = {
     solo_month: "Allay answers your own questions in your game. Renews every 30 days. You can stop it any time.",
     solo_year: "Allay answers your own questions in your game for 365 days. The whole year’s limit is there from day one, up to two months' worth in each 30 days.",
   },
+  custom_server: "Allay answers your players' questions on server {server} for {days} days.",
+  custom_solo: "Allay answers your own questions in your game for {days} days.",
+  custom_renews: "Renews every 30 days. You can stop it any time.",
   invoice_ready: "Here’s your invoice:",
   paid: "Thank you! Allay is active on server {server} until {date}.",
   renewed: "Your subscription renewed: Allay is active on server {server} until {date}.",
@@ -160,6 +167,9 @@ const ru: Texts = {
     solo_month: "Allay отвечает на ваши вопросы в вашей игре. Продлевается каждые 30 дней, отключить можно в любой момент.",
     solo_year: "Allay отвечает на ваши вопросы в вашей игре 365 дней. Весь годовой лимит доступен сразу, до двух месячных за каждые 30 дней.",
   },
+  custom_server: "Allay отвечает на вопросы игроков на сервере {server}. Срок — {days} дн.",
+  custom_solo: "Allay отвечает на ваши вопросы в вашей игре. Срок — {days} дн.",
+  custom_renews: "Продлевается каждые 30 дней, отключить можно в любой момент.",
   invoice_ready: "Ваш счёт:",
   paid: "Спасибо! Allay работает на сервере {server} до {date}.",
   renewed: "Подписка продлена: Allay работает на сервере {server} до {date}.",
@@ -226,6 +236,9 @@ const es: Texts = {
     solo_month: "Allay responde a tus preguntas en tu juego. Se renueva cada 30 días. Puedes detenerlo cuando quieras.",
     solo_year: "Allay responde a tus preguntas en tu juego durante 365 días. Todo el límite del año está ahí desde el primer día, hasta dos meses en cada 30 días.",
   },
+  custom_server: "Allay responde a las preguntas de tus jugadores en el servidor {server} durante {days} días.",
+  custom_solo: "Allay responde a tus preguntas en tu juego durante {days} días.",
+  custom_renews: "Se renueva cada 30 días. Puedes detenerlo cuando quieras.",
   invoice_ready: "Aquí tienes tu factura:",
   paid: "¡Gracias! Allay está activo en el servidor {server} hasta el {date}.",
   renewed: "Tu suscripción se renovó: Allay está activo en el servidor {server} hasta el {date}.",
@@ -292,6 +305,9 @@ const pt: Texts = {
     solo_month: "O Allay responde às suas perguntas no seu jogo. Renova a cada 30 dias. Você pode parar quando quiser.",
     solo_year: "O Allay responde às suas perguntas no seu jogo por 365 dias. Todo o limite do ano está lá desde o primeiro dia, até dois meses a cada 30 dias.",
   },
+  custom_server: "O Allay responde às perguntas dos seus jogadores no servidor {server} por {days} dias.",
+  custom_solo: "O Allay responde às suas perguntas no seu jogo por {days} dias.",
+  custom_renews: "Renova a cada 30 dias. Você pode parar quando quiser.",
   invoice_ready: "Aqui está a sua fatura:",
   paid: "Obrigado! O Allay está ativo no servidor {server} até {date}.",
   renewed: "Sua assinatura foi renovada: o Allay está ativo no servidor {server} até {date}.",
@@ -358,6 +374,9 @@ const de: Texts = {
     solo_month: "Allay beantwortet deine Fragen in deinem Spiel. Verlängert sich alle 30 Tage, du kannst es jederzeit stoppen.",
     solo_year: "Allay beantwortet 365 Tage lang deine Fragen in deinem Spiel. Das ganze Jahreslimit steht ab dem ersten Tag bereit, bis zu zwei Monate je 30 Tage.",
   },
+  custom_server: "Allay beantwortet {days} Tage lang die Fragen deiner Spieler auf Server {server}.",
+  custom_solo: "Allay beantwortet {days} Tage lang deine Fragen in deinem Spiel.",
+  custom_renews: "Verlängert sich alle 30 Tage, du kannst es jederzeit stoppen.",
   invoice_ready: "Hier ist deine Rechnung:",
   paid: "Danke! Allay läuft auf Server {server} bis zum {date}.",
   renewed: "Dein Abo wurde verlängert: Allay läuft auf Server {server} bis zum {date}.",
@@ -391,7 +410,7 @@ const LANGUAGES: Record<string, Texts> = { en, ru, es, pt, de };
 
 export const LANGUAGE_CODES = Object.keys(LANGUAGES);
 
-export const PLAN_NAMES: Record<string, Record<PlanId, string>> = {
+export const PLAN_NAMES: Record<string, Record<BuiltInPlan, string>> = {
   en: { week: "Week", month: "Month", year: "Year", solo_week: "Solo week", solo_month: "Solo month", solo_year: "Solo year" },
   ru: { week: "Неделя", month: "Месяц", year: "Год", solo_week: "Solo-неделя", solo_month: "Solo-месяц", solo_year: "Solo-год" },
   es: { week: "Semana", month: "Mes", year: "Año", solo_week: "Semana Solo", solo_month: "Mes Solo", solo_year: "Año Solo" },

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { settings } from "../settings/settings";
 import { z } from "zod";
 import { SECRETS_KEY_FILE, last4 } from "../../infrastructure/settings/secrets";
 import { ROLES } from "../../infrastructure/admin/accounts";
@@ -269,11 +270,13 @@ export const accountRoutes: Route[] = [
   },
 ];
 
+const admin_key = () => settings.startup("SECRETS_KEY");
+
 /** What stays in the environment, shown read-only so an operator knows where each thing comes from. */
 /** The key's last four characters, like a stored secret's, so two backends can be told apart; never more of it. */
 const keyHint = () => {
   try {
-    const key = process.env.SECRETS_KEY ?? readFileSync(process.env.SECRETS_KEY_FILE || SECRETS_KEY_FILE, "utf8").trim();
+    const key = admin_key() ?? readFileSync(settings.startup("SECRETS_KEY_FILE") || SECRETS_KEY_FILE, "utf8").trim();
     return last4(key) || null;
   } catch {
     return null;
@@ -282,9 +285,11 @@ const keyHint = () => {
 
 const environment = (admin: AdminDeps) => ({
   selfhosted: admin.selfHosted,
-  port: Number(process.env.PORT) || 3000,
-  mongodb_database: process.env.MONGODB_DATABASE ?? null,
-  secrets_key: process.env.SECRETS_KEY ? "env" : "file",
+  port: settings.startup("PORT"),
+  mongodb_database: settings.startup("MONGODB_DATABASE") ?? null,
+  secrets_key: admin_key() ? "env" : "file",
+  // Since 6.37: where allay.toml came from and its profile, or nulls without one.
+  config: settings.origin,
   secrets_key_last4: keyHint(),
   env_admin: !!admin.envAdmin,
   version: VERSION,

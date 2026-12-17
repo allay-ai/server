@@ -707,7 +707,7 @@
     "updated": "Last saved by {{who}}, {{when}}.",
     "environment": {
       "title": "From the environment",
-      "description": "These stay in the environment and can’t change here.",
+      "description": "These come from the environment or allay.toml and can’t change here.",
       "version": "Version",
       "mode": "Mode",
       "selfhosted": "Self-hosted, billing off",
@@ -715,7 +715,10 @@
       "database": "MongoDB database",
       "secretsKey": "Key for stored secrets",
       "envAdmin": "Admin in the environment",
-      "port": "Port"
+      "port": "Port",
+      "config": "Settings file",
+      "configProfile": "{{origin}}, profile {{profile}}",
+      "noConfig": "None"
     },
     "groups": {
       "model": {
@@ -762,6 +765,7 @@
     "source": {
       "env": "Set by the environment",
       "stored": "Saved here",
+      "file": "Set in allay.toml",
       "default": "Default"
     },
     "restart": "Applies after a restart",
@@ -876,6 +880,7 @@
       "HOSTED_CONCURRENT": "Questions at once per server",
       "HOSTED_CONCURRENT_LICENSE": "Questions at once per license",
       "PAY_URL": "Pay page address",
+      "PAYMENT_PROVIDERS": "Ways of paying",
       "PAY_ON_SITE": "/allay link opens the pay page",
       "TRIAL_BUDGET": "Trial: budget",
       "TRIAL_DAYS": "Trial: days",
@@ -905,7 +910,7 @@
       "STAR_USD": "A Star in dollars",
       "POLAR_ACCESS_TOKEN": "Polar access token",
       "POLAR_WEBHOOK_SECRET": "Polar webhook secret",
-      "POLAR_SANDBOX": "Polar sandbox",
+      "POLAR_MODE": "Polar mode",
       "POLAR_ORGANIZATION": "Polar organization slug",
       "POLAR_PRODUCT_MONTH": "Month: Polar product",
       "POLAR_PRODUCT_YEAR": "Year: Polar product",
