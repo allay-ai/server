@@ -41,7 +41,17 @@ support = "support@example.com"
 mode = "live"  # live | sandbox
 organization = "your-polar-slug"
 
-# Built-in plans (week, month, year, solo_week, solo_month, solo_year): only what differs from the code.
+# Tiers: which models a plan buys. Basic runs on [model] and [search], Advanced on its own model.
+[tiers.advanced]
+model = "~anthropic/claude-sonnet-latest"
+
+# A tier of your own: a question runs on the highest rank with money left (Basic 0, Advanced 10).
+[tiers.max]
+model = "~anthropic/claude-opus-latest"
+rank = 20
+name = { en = "Max", ru = "Max" }
+
+# Built-in plans (week, month, year, advanced_month, advanced_year, and the solo_ ones): only what differs from the code.
 [plans.month.polar]
 product = "00000000-0000-4000-8000-000000000001"
 
@@ -58,6 +68,7 @@ days = 30
 budget = 15.0     # dollars of model costs for the period
 renews = true
 questions = 3000  # what the pay page promises
+tier = "max"      # basic when left out
 name = { en = "Pro month", ru = "Pro на месяц", es = "Mes Pro" }
 
 [plans.pro_month.stars]
