@@ -37,7 +37,23 @@ import { trialWait } from "./trial/trial";
  *   POST /api/v2/pay/{claim}/redeem `{ promo }` redeems a gift code. Personal offers come among the plans.
  */
 
-const CLAIM = /^[A-Za-z0-9_-]{16}$/;
+/** A claim code: 12 random bytes, base64url. */
+export const CLAIM = /^[A-Za-z0-9_-]{16}$/;
+
+/**
+ * Where a visitor comes in (since 7.0, TASK-10.7): the pay page by the claim code in its path, or the server's cabinet by
+ * its session. Both reach the same license and the same actions; only the page a checkout comes back to differs, and
+ * only the pay page holds a code for the bot's link.
+ */
+export interface Door {
+  /** The page a checkout returns to. */
+  page: string;
+  /** The pay page's claim code; the cabinet has none and asks for a Stars link on its own (POST /api/panel/billing/stars). */
+  code?: string;
+}
+
+/** The pay page's door for [code]. */
+const payDoor = (code: string): Door => ({ page: `${settings.get("PAY_URL")}${code}/`, code });
 
 const failure = (code: string, message: string, statusCode: number, extra: Partial<ApiError> = {}): ApiError => ({ code, message, statusCode, ...extra });
 
@@ -59,7 +75,7 @@ const redeemSchema = z.object({ promo: z.string().trim().min(1).max(40) });
 const transferSchema = z.object({ email: z.string().trim().min(3).max(320).regex(/^[^\s@]+@[^\s@]+$/), order: z.string().trim().min(1).max(100) });
 
 /** A code someone tried on the page, a few an hour per license and per address: codes aren't guessed one by one. */
-const tryPromo = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>, plan?: Plan): Promise<Checked | Response> => {
+export const tryPromo = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>, plan?: Plan): Promise<Checked | Response> => {
   const { billing } = deps;
   const now = billing.now().getTime();
   for (const key of [`license:${license.id}`, `address:${rateKey(clientAddress(req, server, trustOf(settings)))}`]) {
@@ -71,7 +87,7 @@ const tryPromo = async (deps: AllayDeps, license: LicenseRecord, code: string, r
 };
 
 /** Everything the page shows, and only that. A [promo] the page asked about prices the plans and says what it does. */
-const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo?: Checked & { code: string }, country?: string) => {
+export const view = async (deps: AllayDeps, license: LicenseRecord, door: Door, promo?: Checked & { code: string }, country?: string) => {
   const { billing } = deps;
   const known = (await deps.servers?.list(licenseTenant(license.id))) ?? [];
   const kind = kindOf(license);
@@ -121,12 +137,12 @@ const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo
       last_seen: s.last_seen.toISOString(),
     })),
     // A discount code rides along to the bot, which prices its invoices with it (the start parameter: the claim, then the code).
-    stars_url: botUrl(billing, valid && valid.kind !== "gift" ? `${code}${valid.code}` : code),
+    stars_url: door.code ? botUrl(billing, valid && valid.kind !== "gift" ? `${door.code}${valid.code}` : door.code) : null,
     card: plans.some((p) => p.eur !== null),
     // Moving a card subscription from a lost license needs Polar to check the receipt.
     transfer: !!billing.polar && !license.blocked_at,
     ...(kind === "solo" ? { solo: { bound: license.player !== undefined, release_at: releaseAt(license)?.toISOString() ?? null } } : {}),
-    expires_at: license.claim_expires?.toISOString() ?? null,
+    expires_at: door.code ? (license.claim_expires?.toISOString() ?? null) : null,
   };
 };
 
@@ -135,11 +151,11 @@ const provider = (error: unknown) => {
   return jsonError(failure("PROVIDER_FAILED", "The card provider didn't answer; try again in a minute", 502));
 };
 
-const checkout = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>) => {
+export const checkout = async (deps: AllayDeps, license: LicenseRecord, door: Door, req: Request, server?: Server<undefined>) => {
   const { billing } = deps;
   const body = checkoutSchema.safeParse(await req.json().catch(() => undefined));
   if (!body.success || (body.data.plan === undefined) === (body.data.topup === undefined)) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
-  if (body.data.topup !== undefined) return topup(deps, license, code, body.data.topup, body.data.locale);
+  if (body.data.topup !== undefined) return topup(deps, license, door, body.data.topup, body.data.locale);
   if (!(await accountOf(billing, license)).plans.some((p) => p.id === body.data.plan && p.eur !== null)) {
     return jsonError(failure("PLAN_UNAVAILABLE", "This plan can't be paid by card for this server now", 409));
   }
@@ -154,7 +170,7 @@ const checkout = async (deps: AllayDeps, license: LicenseRecord, code: string, r
   const take = billing.limits.checkouts.take(license.id, billing.now().getTime());
   if (!take.ok) return jsonError({ ...apierror(API_ERRORS.RATE_LIMITED), message: "Too many checkouts for this server", retry_after: take.retryAfter });
   take.release();
-  const page = `${settings.get("PAY_URL")}${code}/`;
+  const { page } = door;
   try {
     // Polar puts the checkout's id where {CHECKOUT_ID} stands, so the page knows the payment came from it.
     const made = await createCheckout(billing, license, plan, { successUrl: `${page}?checkout={CHECKOUT_ID}`, returnUrl: page, locale: body.data.locale, promo });
@@ -174,12 +190,12 @@ const TOPUP_REFUSED: Record<string, string> = {
 };
 
 /** A card top-up (since 7.0, TASK-10.6): a checkout for [eur], back to the page when paid. */
-const topup = async (deps: AllayDeps, license: LicenseRecord, code: string, eur: number, locale?: string) => {
+const topup = async (deps: AllayDeps, license: LicenseRecord, door: Door, eur: number, locale?: string) => {
   const { billing } = deps;
   const take = billing.limits.checkouts.take(license.id, billing.now().getTime());
   if (!take.ok) return jsonError({ ...apierror(API_ERRORS.RATE_LIMITED), message: "Too many checkouts for this server", retry_after: take.retryAfter });
   take.release();
-  const page = `${settings.get("PAY_URL")}${code}/`;
+  const { page } = door;
   try {
     const made = await createTopupCheckout(billing, license, eur, { successUrl: `${page}?checkout={CHECKOUT_ID}`, returnUrl: page, locale });
     return Response.json({ url: made.url, expires_at: made.expires_at });
@@ -190,7 +206,7 @@ const topup = async (deps: AllayDeps, license: LicenseRecord, code: string, eur:
 };
 
 /** A gift code (since 7.0): its days and budget go to this license at once, without a payment. */
-const redeem = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>) => {
+export const redeem = async (deps: AllayDeps, license: LicenseRecord, door: Door, req: Request, server?: Server<undefined>) => {
   const body = redeemSchema.safeParse(await req.json().catch(() => undefined));
   if (!body.success) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
   if (license.blocked_at) return jsonError(failure("LICENSE_BLOCKED", "This server can't take a gift now", 409));
@@ -201,10 +217,10 @@ const redeem = async (deps: AllayDeps, license: LicenseRecord, code: string, req
   const done = await redeemGift(deps.billing, body.data.promo, license);
   if (!done.ok) return jsonError(failure("PROMO_INVALID", "This promo code doesn't work for this server", 409, { problem: done.problem }));
   const fresh = (await deps.billing.licenses.get(license.id)) ?? license;
-  return Response.json({ redeemed: true, ...(await view(deps, fresh, code)) });
+  return Response.json({ redeemed: true, ...(await view(deps, fresh, door)) });
 };
 
-const release = async (deps: AllayDeps, license: LicenseRecord) => {
+export const release = async (deps: AllayDeps, license: LicenseRecord) => {
   if (kindOf(license) !== "solo") return jsonError(failure("NOT_SOLO", "Only a Solo license has a player to hand on", 409));
   const done = await releaseSolo(deps.billing, license);
   if (done.kind === "wait") {
@@ -213,7 +229,7 @@ const release = async (deps: AllayDeps, license: LicenseRecord) => {
   return Response.json({ released: done.kind === "released" });
 };
 
-const transfer = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>) => {
+export const transfer = async (deps: AllayDeps, license: LicenseRecord, door: Door, req: Request, server?: Server<undefined>) => {
   const { billing } = deps;
   const body = transferSchema.safeParse(await req.json().catch(() => undefined));
   if (!body.success) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
@@ -236,7 +252,21 @@ const transfer = async (deps: AllayDeps, license: LicenseRecord, code: string, r
     return jsonError(failure(`TRANSFER_${error.code}`, "This subscription can't move to this server", 409));
   }
   const moved = await billing.licenses.get(license.id);
-  return Response.json({ transferred: true, ...(await view(deps, moved ?? license, code)) });
+  return Response.json({ transferred: true, ...(await view(deps, moved ?? license, door)) });
+};
+
+/**
+ * GET of the page: the view, priced with a promo code when the page asks (`?promo=`, a few tries an hour), the ways to
+ * pay by the visitor's country: the page's own `?country=`, else Cloudflare's, from a trusted proxy only (TASK-10.4).
+ */
+export const read = async (deps: AllayDeps, license: LicenseRecord, door: Door, req: Request, server?: Server<undefined>) => {
+  const url = new URL(req.url);
+  const asked = url.searchParams.get("promo")?.trim().slice(0, 40);
+  const country = countryOf(url.searchParams.get("country")) ?? countryOf(fromProxy(req, server, trustOf(settings), "cf-ipcountry"));
+  if (!asked) return Response.json(await view(deps, license, door, undefined, country));
+  const checked = await tryPromo(deps, license, asked, req, server);
+  if (checked instanceof Response) return checked;
+  return Response.json(await view(deps, license, door, { ...checked, code: asked.toUpperCase() }, country));
 };
 
 export const handlePay = (deps: AllayDeps) => async (req: Request & { params?: { claim?: string } }, server?: Server<undefined>): Promise<Response> => {
@@ -247,18 +277,10 @@ export const handlePay = (deps: AllayDeps) => async (req: Request & { params?: {
   if (!billing.enabled || !CLAIM.test(code)) return noStore(jsonError(NOT_FOUND));
   const license = await billing.licenses.byClaim(sha256(code), billing.now());
   if (!license || license.revoked_at) return noStore(jsonError(NOT_FOUND));
-  if (action === "checkout") return noStore(await checkout(deps, license, code, req, server));
-  if (action === "redeem") return noStore(await redeem(deps, license, code, req, server));
+  const door = payDoor(code);
+  if (action === "checkout") return noStore(await checkout(deps, license, door, req, server));
+  if (action === "redeem") return noStore(await redeem(deps, license, door, req, server));
   if (action === "release") return noStore(await release(deps, license));
-  if (action === "transfer") return noStore(await transfer(deps, license, code, req, server));
-  // Since 7.0: ?promo=<code> prices the plans with it, a few tries an hour.
-  const asked = new URL(req.url).searchParams.get("promo")?.trim().slice(0, 40);
-  // The visitor's country picks the ways to pay (TASK-10.4): the page's own ?country=, else Cloudflare's, from a trusted proxy only.
-  const country = countryOf(new URL(req.url).searchParams.get("country")) ?? countryOf(fromProxy(req, server, trustOf(settings), "cf-ipcountry"));
-  if (asked) {
-    const checked = await tryPromo(deps, license, asked, req, server);
-    if (checked instanceof Response) return noStore(checked);
-    return noStore(Response.json(await view(deps, license, code, { ...checked, code: asked.toUpperCase() }, country)));
-  }
-  return noStore(Response.json(await view(deps, license, code, undefined, country)));
+  if (action === "transfer") return noStore(await transfer(deps, license, door, req, server));
+  return noStore(await read(deps, license, door, req, server));
 };

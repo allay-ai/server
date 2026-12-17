@@ -22,7 +22,7 @@ export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 /**
  * The name a server panel session and its audit entries carry: `panel:` and who opened the link (a player's pseudonym,
- * `console`, or `telegram`). An admin's name can't hold a colon, so the two never meet.
+ * `console`, `telegram`, or since TASK-10.7 `claim` for the code of /allay link). An admin's name can't hold a colon, so the two never meet.
  */
 export const actorOf = (issuer: string) => `panel:${issuer}`;
 export const issuerOf = (username: string) => username.slice("panel:".length);
@@ -46,3 +46,10 @@ export const issueLink = async (billing: Billing, link: Omit<PanelLink, "expires
 
 /** What each role may do; `payer` sees what it paid for, and only `full` changes the server's things. */
 export const mayChange = (role?: PanelRole) => role === "full";
+
+/**
+ * Who may pay, switch, top up, move a subscription, or hand a Solo license on in the cabinet (since 7.0, TASK-10.7):
+ * `full` and `payer`. A read-only session only reads, since a Stars link mints a claim code, and a claim code takes
+ * the server over in the bot.
+ */
+export const mayPay = (role?: PanelRole) => role === "full" || role === "payer";

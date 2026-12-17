@@ -10,7 +10,7 @@ import { jsonError } from "../../shared/lib/http";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, apierror } from "../../shared/types/errors";
 import { trustOf } from "../settings/trust";
-import { PANEL_COOKIE, PANEL_IDLE, mayChange, panelLicense } from "./panel";
+import { PANEL_COOKIE, PANEL_IDLE, mayChange, mayPay, panelLicense } from "./panel";
 
 /**
  * The server panel's session cookie: only for its API, never readable by a script, sent to no other site, over https
@@ -27,6 +27,8 @@ export interface PanelContext {
   deps: AllayDeps;
   admin: AdminDeps;
   ip: string;
+  /** Bun's server, for the client's address behind a trusted proxy (the pay page's limits per address). */
+  server?: Server<undefined>;
   /** The signed-in session with its cookie's id, and the license it shows, for routes that need them. */
   session?: AdminSession & { id: string; tenant: string };
   license?: LicenseRecord;
@@ -35,8 +37,8 @@ export interface PanelContext {
 export interface PanelRoute {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
-  /** public: anyone (the enter page); signed: any role; full: `allay.panel` only. */
-  access: "public" | "signed" | "full";
+  /** public: anyone (the enter page); signed: any role; full: `allay.panel` only; billing (since 7.0, TASK-10.7): full or payer. */
+  access: "public" | "signed" | "full" | "billing";
   handle: (ctx: PanelContext) => Promise<Response>;
 }
 
@@ -75,6 +77,7 @@ export const panelRouter = (routes: PanelRoute[]) => {
           deps,
           admin,
           ip: clientAddress(req, server, trustOf(admin.settings)),
+          server,
         };
         if (route.access !== "public") {
           const id = cookieOf(req, PANEL_COOKIE);
@@ -86,6 +89,7 @@ export const panelRouter = (routes: PanelRoute[]) => {
             return error(401, "SIGNED_OUT", "This server's panel is closed");
           }
           if (route.access === "full" && !mayChange(session.role)) return error(403, "FORBIDDEN", "Your role can't do this");
+          if (route.access === "billing" && !mayPay(session.role)) return error(403, "FORBIDDEN", "Your role can't do this");
           ctx.session = { ...session, id, tenant: session.tenant };
           ctx.license = license;
         }

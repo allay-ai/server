@@ -11,10 +11,11 @@ import { settings } from "../settings/settings";
 import { trustOf } from "../settings/trust";
 import { actorOf, issueLink } from "./panel";
 import { panelRouter } from "./panel.http";
+import { billingRoutes } from "./panel.billing";
 import { panelRoutes } from "./panel.routes";
 
 /** Every route of the server panel's API; `test/access.test.ts` checks that only enter is public. */
-export const PANEL_ROUTES = [...panelRoutes];
+export const PANEL_ROUTES = [...panelRoutes, ...billingRoutes];
 
 /** /api/panel/*: the server panel's API, the tenant from the session only. */
 export const handlePanel = panelRouter(PANEL_ROUTES);

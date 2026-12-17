@@ -3,17 +3,23 @@ import { record } from "../admin/admin";
 import { body, error } from "../admin/admin.http";
 import { licenseName, sha256 } from "../billing/billing";
 import { kindOf } from "../billing/plans";
+import { CLAIM } from "../billing/pay.controller";
+import type { PanelRole } from "../../infrastructure/admin/panel-links";
 import type { AdminSession } from "../../infrastructure/admin/sessions";
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import type { AllayDeps } from "../../agent/allay";
 import { PANEL_IDLE, PANEL_MAX, TOKEN, actorOf, issuerOf, panelLicense } from "./panel";
 import { type PanelContext, type PanelRoute, panelCookie } from "./panel.http";
 
-const enterSchema = z.object({ token: z.string().regex(TOKEN) });
+/**
+ * A one-time link's token, or since 7.0 (TASK-10.7) the claim code of /allay link: whoever holds it may pay for the
+ * server on the pay page already, so it opens the cabinet with the payer's role and is never used up, as on that page.
+ */
+const enterSchema = z.union([z.object({ token: z.string().regex(TOKEN) }).strict(), z.object({ claim: z.string().regex(CLAIM) }).strict()]);
 
 /** Who opened the link: the console, the bot, or a player named from the directory (a private player has no name). */
 const issuerView = async (deps: AllayDeps, tenant: string, issuer: string) => {
-  if (issuer === "console" || issuer === "telegram") return { kind: issuer, name: null };
+  if (issuer === "console" || issuer === "telegram" || issuer === "claim") return { kind: issuer, name: null };
   const known = await deps.players?.get(tenant, issuer).catch(() => null);
   return { kind: "player", name: known?.name ?? null };
 };
@@ -28,6 +34,14 @@ const meOf = async (deps: AllayDeps, session: AdminSession & { tenant: string },
     signed_in_at: session.created_at,
     expires_at: session.expires_at,
   };
+};
+
+/** What the body opens: a one-time link, taken, or the license a live claim code names, with the payer's role. */
+const linkOf = async (deps: AllayDeps, input: { token: string } | { claim: string }): Promise<{ tenant: string; role: PanelRole; issuer: string } | null> => {
+  const { billing } = deps;
+  if ("token" in input) return billing.panel.take(sha256(input.token), billing.now());
+  const license = await billing.licenses.byClaim(sha256(input.claim), billing.now());
+  return license ? { tenant: `license:${license.id}`, role: "payer", issuer: "claim" } : null;
 };
 
 const LINK_INVALID = () => error(400, "LINK_INVALID", "This link was used or has expired; ask for a new one with /allay panel");
@@ -47,7 +61,7 @@ export const panelRoutes: PanelRoute[] = [
         admin.limiter.fail(ctx.ip);
         return LINK_INVALID();
       }
-      const link = await deps.billing.panel.take(sha256(input.data.token), deps.billing.now());
+      const link = await linkOf(deps, input.data);
       if (!link) {
         admin.limiter.fail(ctx.ip);
         return LINK_INVALID();

@@ -58,7 +58,8 @@ const PUBLIC = new Set([
   ...["checkout", "release", "transfer", "redeem"].map((action) => `POST /api/v2/pay/${"x".repeat(16)}/${action}`),
   // The panel's sign-in, setup, and recovery: a password or a one-time code, behind the login limiter.
   ...ADMIN_ROUTES.filter((r) => r.access === "public").map((r) => `${r.method} /api/admin${r.path}`),
-  // The server panel's enter page: a one-time token of 32 random bytes for 10 minutes, behind the login limiter.
+  // The server panel's enter page: a one-time token of 32 random bytes for 10 minutes, or since 7.0 the claim code of
+  // /allay link (the pay page's key), behind the login limiter.
   ...PANEL_ROUTES.filter((r) => r.access === "public").map((r) => `${r.method} /api/panel${r.path}`),
 ]);
 
