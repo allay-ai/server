@@ -715,7 +715,7 @@ describe("the Telegram bot", () => {
     expect(await h.billing.licenses.grants(h.created.license_id)).toHaveLength(1);
   });
 
-  test("no second subscription while one renews: Telegram would charge both", async () => {
+  test("no second subscription to the plan that renews: Telegram would charge both; another plan is a switch", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     const press = (data: string) =>
@@ -725,7 +725,7 @@ describe("the Telegram bot", () => {
 
     await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
     await press(`plans:${id}`);
-    expect(offered()).toEqual([`buy:week:${id}`, `buy:year:${id}`, `buy:advanced_year:${id}`, `promo:${id}`]);
+    expect(offered()).toEqual([`buy:week:${id}`, `buy:year:${id}`, `buy:advanced_month:${id}`, `buy:advanced_year:${id}`, `promo:${id}`]);
     const invoices = h.telegram.calls.filter((c) => c.method === "createInvoiceLink").length;
     await press(`buy:month:${id}`);
     expect(h.telegram.calls.filter((c) => c.method === "createInvoiceLink")).toHaveLength(invoices);
@@ -735,6 +735,47 @@ describe("the Telegram bot", () => {
     await press(`stop:${id}`);
     await press(`plans:${id}`);
     expect(offered()).toEqual([`buy:week:${id}`, `buy:month:${id}`, `buy:year:${id}`, `buy:advanced_month:${id}`, `buy:advanced_year:${id}`, `promo:${id}`]);
+  });
+
+  test("a switch in Stars: the new plan starts today with the old one's worth as a bonus, and the old renewal stops (TASK-10.5)", async () => {
+    const h = await hosted();
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    const id = h.created.license_id;
+    const press = (data: string) =>
+      handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(), message: { chat: { id: 7 } }, data } } as any);
+    await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
+    h.tick(10 * DAY);
+    const [month] = await h.billing.licenses.grants(id);
+    await h.billing.licenses.charge(month!.id, 2);
+
+    await press(`buy:advanced_month:${id}`);
+    expect(h.telegram.last("createInvoiceLink")).toMatchObject({ payload: `advanced_month:${id}`, currency: "XTR", subscription_period: 2_592_000 });
+    await handleUpdate(h.billing, h.telegram.api, {
+      update_id: 4,
+      pre_checkout_query: { id: "pc", from: user(), currency: "XTR", total_amount: 1200, invoice_payload: `advanced_month:${id}` },
+    } as any);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+    await h.pay("advanced_month", "charge-2", { is_recurring: true, is_first_recurring: true });
+
+    expect(h.telegram.last("editUserStarSubscription")).toEqual({ user_id: 7, telegram_payment_charge_id: "charge-1", is_canceled: true });
+    expect(await h.billing.licenses.get(id)).toMatchObject({ plan: "advanced_month", renews: true, subscription_charge_id: "charge-2" });
+    const windows = await h.billing.licenses.grants(id);
+    const now = h.billing.now();
+    expect(windows.find((g) => g.payment === "charge-1")!.ends).toEqual(now);
+    const open = windows.filter((g) => g.ends > now);
+    // min(20/30, 1/3) of 500 Stars buys $1.11 of Advanced at 1200 Stars for $8, until the new month's end.
+    expect(open.map((g) => [g.budget, g.tier, g.ends.getTime() - now.getTime(), g.bonus_from ?? null])).toEqual([
+      [8, "advanced", 30 * DAY, null],
+      [expect.closeTo((500 / 3 / 1200) * 8, 6), "advanced", 30 * DAY, ["charge-1"]],
+    ]);
+    const answer = await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }));
+    expect(answer).toMatchObject({ plan: "advanced_month", tier: "advanced", bonus_percent: 14, renews: true, method: "stars" });
+    expect(answer.quota.used_percent).toBe(0);
+    // The plan that renews now isn't sold twice; Basic's month is a switch again.
+    await press(`plans:${id}`);
+    const offered = h.telegram.last("sendMessage").reply_markup?.inline_keyboard.map((row: any) => row[0].callback_data);
+    expect(offered).toContain(`buy:month:${id}`);
+    expect(offered).not.toContain(`buy:advanced_month:${id}`);
   });
 
   test("another account claims the server: the previous payer's renewal stops, and they hear it", async () => {
@@ -945,7 +986,8 @@ describe("restoring Stars on a new license (since 7.0)", () => {
 
   test("refunded payments stay behind, and a server whose Stars all went back is no source", async () => {
     const h = await lost();
-    await h.pay("week", "charge-w");
+    // The same plan once more, which adds to it; another plan would be a switch.
+    await h.pay("month", "charge-w");
     await handleUpdate(h.billing, h.telegram.api, { update_id: 9, message: { message_id: 9, from: user(), chat: dm(), refunded_payment: { telegram_payment_charge_id: "charge-w" } } } as any);
     await h.open();
     await h.callback(`restore:${h.old}`);
@@ -962,7 +1004,7 @@ describe("restoring Stars on a new license (since 7.0)", () => {
     const h = await lost();
     process.env.SUPPORT_CONTACT = "@allay_support";
     try {
-      const stranger = payment("week", h.old, "charge-x");
+      const stranger = payment("month", h.old, "charge-x");
       stranger.message.from = user(9);
       await handleUpdate(h.billing, h.telegram.api, stranger as any);
       await h.open();

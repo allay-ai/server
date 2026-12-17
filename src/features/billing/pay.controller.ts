@@ -96,6 +96,8 @@ const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo
       // Since 7.0: a license that would start a trial but finds none fits now, and when one will, as TRIAL_BUSY says.
       trial_busy: await trialWait(billing, license),
       tier: account.tier,
+      // Since 7.0 (TASK-10.5): a switch's bonus open now, “+N %” on top of the plan's limit.
+      bonus_percent: account.bonus_percent,
       trial_ends_at: account.trial_ends_at,
       last_payment_at: status.last_payment_at,
       ...(status.manage_url ? { manage_url: status.manage_url } : {}),

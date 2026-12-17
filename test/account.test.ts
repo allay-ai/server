@@ -99,9 +99,11 @@ describe("what a server may buy (GET /api/v2/license)", () => {
     expect(credits[0].currency).toBe("EUR");
     expect(credits[0].amount).toBeCloseTo(7 / 3, 6);
     expect(bonusFor(planOf("advanced_month")!, credits)).toBeCloseTo(((7 / 3) * 8) / 19, 6);
-    // A card subscription renews it now, so nothing more sells by card; the quote still shows.
-    const advanced = (await s.get()).plans.find((p: any) => p.id === "advanced_month");
-    expect(advanced.eur).toBeNull();
+    // A card subscription renews the month: the month isn't sold again, Advanced is a switch by card or Stars.
+    const answer = await s.get();
+    expect(answer.plans.find((p: any) => p.id === "month").eur).toBeNull();
+    const advanced = answer.plans.find((p: any) => p.id === "advanced_month");
+    expect(advanced.eur).toBe(19);
     expect(advanced.switch.bonus_percent).toBe(12);
   });
 

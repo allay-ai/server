@@ -1,4 +1,4 @@
-import type { GrantRecord, LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
+import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
 import { windowsOf } from "../../infrastructure/billing/licenses";
 import type { PromoRecord } from "../../infrastructure/billing/commerce";
 import { settings } from "../settings/settings";
@@ -9,7 +9,10 @@ import { renewing } from "./payments";
 import { type Plan, type Quota, kindOf, planOf, plans, quotaOf, soloOn } from "./plans";
 import { eurWith, starsWith } from "./promos";
 import { sells } from "./providers";
+import { bonusFor, creditsOf } from "./switch";
 import { runningTier } from "./tiers";
+
+export { type Credit, bonusFor, creditsOf } from "./switch";
 
 /**
  * What a server may buy now and where it stands (since 7.0, TASK-10.4): one answer for the plugin's
@@ -47,55 +50,6 @@ export const TOPUPS_SOLD = false;
 
 /** What a top-up of [stars] adds, in dollars. */
 export const starTopupUsd = (stars: number) => (stars * settings.get("STAR_USD")) / TOPUP_MARKUP;
-
-/**
- * What the paid windows open now are still worth if the server switched plans today (decision-10): what was paid for a
- * window × the smaller of the share of its time and the share of its budget left, so money spent already never counts
- * twice. A payment over several windows (a year before 7.0) splits its price evenly between them. Trials and windows an
- * admin gave carry no payment and give no credit. The credit stays in the currency it was paid in.
- */
-export interface Credit {
-  /** `XTR` for Stars, else the card's currency (EUR). */
-  currency: string;
-  amount: number;
-  /** The share of the window that's left, and the window's budget, for a plan the credit's currency doesn't price. */
-  share: number;
-  budget: number;
-}
-
-const DAY = 86_400_000;
-
-export const creditsOf = (windows: GrantRecord[], payments: Map<string, PaymentRecord>, now: Date): Credit[] => {
-  const paid = windows.filter((g) => !g.trial && g.payment && payments.has(g.payment));
-  const count = new Map<string, number>();
-  for (const g of paid) count.set(g.payment!, (count.get(g.payment!) ?? 0) + 1);
-  const credits: Credit[] = [];
-  for (const g of paid) {
-    if (g.ends <= now || g.budget <= 0) continue;
-    const payment = payments.get(g.payment!)!;
-    const card = methodOf(payment) === "card";
-    const price = card ? (payment.amount ?? 0) / 100 : payment.stars;
-    if (!(price > 0)) continue;
-    const length = g.ends.getTime() - g.starts.getTime();
-    const time = length > 0 ? Math.min(1, (g.ends.getTime() - Math.max(now.getTime(), g.starts.getTime())) / length) : 0;
-    const money = Math.max(0, g.budget - g.spent) / g.budget;
-    const share = Math.max(0, Math.min(time, money));
-    if (share <= 0) continue;
-    credits.push({ currency: card ? (payment.currency ?? "EUR").toUpperCase() : "XTR", amount: (price / count.get(g.payment!)!) * share, share, budget: g.budget });
-  }
-  return credits;
-};
-
-/**
- * The bonus a switch to [plan] brings, in dollars of its tier: each credit buys what it would of the new plan at the
- * new plan's price in the same currency, so the margin stays the new plan's. Where the new plan has no price in that
- * currency, the window's own unspent share counts as it is.
- */
-export const bonusFor = (plan: Pick<Plan, "stars" | "eur" | "budget">, credits: Credit[]) =>
-  credits.reduce((sum, c) => {
-    const price = c.currency === "XTR" ? plan.stars : c.currency === "EUR" ? plan.eur : null;
-    return sum + (price ? (c.amount / price) * plan.budget : c.share * c.budget);
-  }, 0);
 
 /** What a plan costs this license now: Stars in the bot, euros by card; null where that way doesn't sell it now. */
 export interface PlanOffer {
@@ -155,8 +109,11 @@ export const accountOf = async (billing: Billing, license: LicenseRecord, option
   const credits = current ? creditsOf(windows, payments, now) : [];
 
   const offers: PlanOffer[] = sold.map((plan) => {
-    const inStars = stars && plan.stars !== null && !(busy && plan.subscription) ? plan.stars : null;
-    const byCard = card && !busy && plan.eur !== null ? plan.eur : null;
+    // While a subscription renews, the same plan again would be a second one charged alongside; another plan is a
+    // switch (TASK-10.5), which ends the running one once it's paid.
+    const second = busy && (!current || plan.id === current.id);
+    const inStars = stars && plan.stars !== null && !(second && plan.subscription) ? plan.stars : null;
+    const byCard = card && !second && plan.eur !== null ? plan.eur : null;
     const bonus = credits.length && plan.id !== current?.id ? bonusFor(plan, credits) : 0;
     const limit = limitOf(plan);
     return {
@@ -197,10 +154,14 @@ export const accountOf = async (billing: Billing, license: LicenseRecord, option
       ]
     : [];
 
+  // A switch's bonus open now (TASK-10.5), on top of the plan's limit, so a cabinet shows the bigger limit after it.
+  const bonus = windows.filter((g) => g.bonus_from && g.starts <= now && now < g.ends).reduce((sum, g) => sum + g.budget, 0);
+
   return {
     quota,
     status,
     tier,
+    bonus_percent: bonus > 0 && current ? percent(bonus, limitOf(current)) : null,
     trial_ends_at: status.trial ? (windows.find((g) => g.id === license.trial_grant)?.ends.toISOString() ?? null) : null,
     method,
     plans: offers,
@@ -217,6 +178,7 @@ export type Account = Awaited<ReturnType<typeof accountOf>>;
 export const licenseView = (account: Account) => ({
   ...account.status,
   tier: account.tier,
+  bonus_percent: account.bonus_percent,
   trial_ends_at: account.trial_ends_at,
   method: account.method,
   plans: account.plans,

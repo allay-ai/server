@@ -166,13 +166,14 @@ describe("the pay page by claim code", () => {
     expect((await s.pay(code, "checkout", { plan: "week" })).body.error.code).toBe("PLAN_UNAVAILABLE");
     expect((await s.pay(code, "checkout", { plan: "solo_month" })).body.error.code).toBe("PLAN_UNAVAILABLE");
     expect((await s.pay(code, "checkout", {})).status).toBe(400);
-    // Once a card subscription renews the license, a second one isn't sold, by card or Stars.
+    // Once a card subscription renews the license, the same plan isn't sold again, by card or Stars; others are a switch.
     expect((await s.deliver(await fixture("order.paid.json", s.made.license_id))).status).toBe(202);
     const page = await s.pay(code);
     expect(page.body.status).toMatchObject({ active: true, plan: "month", renews: true, method: "card", manage_url: "https://sandbox.polar.sh/allay-sandbox/portal" });
-    expect(page.body.plans.map((p: any) => [p.id, p.stars, p.eur])).toEqual([["week", 150, null], ["month", null, null], ["year", 5000, null], ["advanced_month", null, null], ["advanced_year", 10000, null]]);
-    expect(page.body.card).toBe(false);
-    expect((await s.pay(code, "checkout", { plan: "year" })).status).toBe(409);
+    expect(page.body.plans.map((p: any) => [p.id, p.stars, p.eur])).toEqual([["week", 150, null], ["month", null, null], ["year", 5000, 70], ["advanced_month", 1200, 19], ["advanced_year", 10000, 190]]);
+    expect(page.body.card).toBe(true);
+    expect((await s.pay(code, "checkout", { plan: "month" })).body.error.code).toBe("PLAN_UNAVAILABLE");
+    expect((await s.pay(code, "checkout", { plan: "year" })).status).toBe(200);
   });
 
   test("without Polar the page offers Stars only, and without both nothing", async () => {

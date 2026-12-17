@@ -18,7 +18,7 @@
 - **One settings file.** `allay.toml` holds every setting, with a profile for each machine, `${VAR}` for secrets, and plans of your own ([Configuration file](https://github.com/allay-ai/server/wiki/Configuration-file)).
 - **OpenTelemetry.** Traces of every run, metrics per server, and events go to any OTLP collector, with ready Grafana dashboards. Numbers only: no question or answer leaves.
 - **Your key or a subscription.** Bring any OpenAI-compatible key, subscribe by card or in Telegram Stars, or self-host with no limits. A subscription outlives a lost `license.key`: a card moves on the pay page, Stars in the bot.
-- **Plans on two models.** Basic runs on Claude Haiku, Advanced on Claude Sonnet, and `allay.toml` adds tiers of your own. The admin panel makes promo codes and personal offers ([Who pays for the model](https://github.com/allay-ai/server/wiki/Who-pays-for-the-model)).
+- **Plans on two models.** Basic runs on Claude Haiku, Advanced on Claude Sonnet, and `allay.toml` adds tiers of your own. Switching plans carries what's left of the old one over as a bonus. The admin panel makes promo codes and personal offers ([Who pays for the model](https://github.com/allay-ai/server/wiki/Who-pays-for-the-model)).
 
 ## Get started
 

@@ -2,7 +2,7 @@ import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
 import type { PromoRecord } from "../../../infrastructure/billing/commerce";
 import { logger } from "../../../shared/logging/logger";
 import type { Billing } from "../billing";
-import { renewing } from "../payments";
+import { alongside } from "../payments";
 import { kindOf, planOf, planOfProduct, type Plan } from "../plans";
 import { planFor, resolvePlan } from "../offers";
 import { eurWith, polarDiscount } from "../promos";
@@ -44,8 +44,9 @@ export const createCheckout = async (
   const plan = typeof wanted === "string" ? await resolvePlan(billing, wanted) : wanted;
   if (!plan || plan.eur === null || !plan.sale || plan.kind !== kindOf(license) || !(await planFor(billing, license, plan))) throw new CheckoutRefused("PLAN_UNAVAILABLE");
   if (license.blocked_at || license.revoked_at) throw new CheckoutRefused("LICENSE_BLOCKED");
-  // One subscription at a time: a second one would be charged alongside the first.
-  if (await renewing(billing, license)) throw new CheckoutRefused("ALREADY_RENEWING");
+  // One subscription at a time: the same plan again would be charged alongside the first. Another plan is a switch
+  // (TASK-10.5): its first payment ends the running subscription.
+  if (await alongside(billing, license, plan)) throw new CheckoutRefused("ALREADY_RENEWING");
   if (options.promo && eurWith(plan, options.promo) === null) throw new CheckoutRefused("PROMO_INVALID");
   const product = await productFor(billing, plan);
   if (!product) throw new CheckoutRefused("PLAN_UNAVAILABLE");

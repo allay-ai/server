@@ -18,6 +18,11 @@ export interface GrantRecord {
   period_spent?: number;
   /** Since 7.0: the tier this window buys; absent is the default tier (`tiers.ts`). */
   tier?: string;
+  /**
+   * Since 7.0 (TASK-10.5): a switch's bonus, bought with what these payments' windows were still worth. Its `payment`
+   * is the switch's own; a refund of either closes it.
+   */
+  bonus_from?: string[];
 }
 
 export interface PaymentRecord {
@@ -37,6 +42,8 @@ export interface PaymentRecord {
   recurring: boolean;
   /** Since 7.0: a card subscription moved to another product; the difference it paid opened no window. */
   change?: boolean;
+  /** Since 7.0 (TASK-10.5): a switch of plans; the payments whose open windows it closed. */
+  switched_from?: string[];
   refunded_at?: Date;
 }
 
@@ -119,6 +126,7 @@ const grantRecord = (g: GrantRecord): GrantRecord => ({
   ends: g.ends,
   ...(g.trial ? { trial: true } : {}),
   ...(g.tier ? { tier: g.tier } : {}),
+  ...(g.bonus_from?.length ? { bonus_from: [...g.bonus_from] } : {}),
   ...(g.cap !== undefined && g.cap !== null ? { cap: g.cap, period: g.period ?? 0, period_spent: g.period_spent ?? 0 } : {}),
 });
 
@@ -204,7 +212,8 @@ export const mongoLicenses: LicenseStore = {
       { $set: { refunded_at: at } },
       { returnDocument: "after" },
     ).lean<PaymentRecord>();
-    if (payment) await GrantModel.deleteMany({ payment: chargeId });
+    // A switch's bonus that this payment's worth bought goes with it.
+    if (payment) await GrantModel.deleteMany({ $or: [{ payment: chargeId }, { bonus_from: chargeId }] });
     return payment;
   },
   async charge(grantId, usd, period) {
@@ -344,7 +353,7 @@ export const memoryLicenses = (): LicenseStore => {
       const payment = payments.get(chargeId);
       if (!payment || payment.refunded_at) return null;
       payment.refunded_at = at;
-      for (let i = grants.length - 1; i >= 0; i--) if (grants[i].payment === chargeId) grants.splice(i, 1);
+      for (let i = grants.length - 1; i >= 0; i--) if (grants[i].payment === chargeId || grants[i].bonus_from?.includes(chargeId)) grants.splice(i, 1);
       return { ...payment };
     },
     async charge(grantId, usd, period) {

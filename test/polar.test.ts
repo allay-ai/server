@@ -304,6 +304,34 @@ describe("money going back and subscriptions stopping", () => {
   });
 });
 
+describe("switching plans by card (TASK-10.5)", () => {
+  test("a new subscription's order.paid on another plan books the switch and revokes the old subscription in Polar", async () => {
+    const s = await setup();
+    expect((await s.deliver(await fixture("order.paid.json", s.license))).status).toBe(202);
+    s.tick(10 * DAY);
+    const checkout = await createCheckout(s.billing, (await s.billing.licenses.get(s.license))!, "year");
+    expect(checkout.url).toContain("chk_1");
+    const order = await fixture("order.paid.json", s.license, {
+      id: "9f1c5d9b-4a2f-4d66-8e8c-2b3c4d5e6f02",
+      subscription_id: "3c7d4a0b-1e5f-4a82-9b3d-0f6e8c2d5a31",
+      product_id: YEAR,
+      total_amount: 7000,
+      metadata: { license: s.license, plan: "year" },
+    });
+    expect((await s.deliver(order)).status).toBe(202);
+    expect(s.polar.calls.filter((c) => c.method === "DELETE")).toEqual([{ method: "DELETE", path: `/v1/subscriptions/${SUBSCRIPTION}` }]);
+    const license = (await s.billing.licenses.get(s.license))!;
+    expect(license).toMatchObject({ plan: "year", renews: true, subscription_charge_id: "9f1c5d9b-4a2f-4d66-8e8c-2b3c4d5e6f02" });
+    const grants = await s.billing.licenses.grants(s.license);
+    expect(grants.find((g) => g.payment === ORDER)!.ends).toEqual(new Date(T0.getTime() + 10 * DAY));
+    // Nothing spent, 20 of 30 days left: €7 × 2/3 buys of the year at €70 for $36.
+    expect(grants.find((g) => g.bonus_from)).toMatchObject({ budget: expect.closeTo(((7 * 2) / 3 / 70) * 36, 6), bonus_from: [ORDER] });
+    // Polar then says the old subscription was revoked: it renews nothing here any more, so nothing changes.
+    expect((await s.deliver({ type: "subscription.revoked", data: { id: SUBSCRIPTION, status: "canceled" } })).status).toBe(202);
+    expect((await s.billing.licenses.get(s.license))!.renews).toBe(true);
+  });
+});
+
 describe("checkouts", () => {
   test("a checkout carries the license and the plan in its metadata, with the plan's product", async () => {
     const s = await setup();
@@ -314,7 +342,7 @@ describe("checkouts", () => {
     ]);
   });
 
-  test("only card plans of the license's kind, set up in Polar, for a license that may pay and renews nothing", async () => {
+  test("only card plans of the license's kind, set up in Polar, for a license that may pay and doesn't renew that plan", async () => {
     const s = await setup();
     const license = async () => (await s.billing.licenses.get(s.license))!;
     const refused = async (plan: string) => createCheckout(s.billing, await license(), plan).then(() => "made", (e: CheckoutRefused) => e.code);
@@ -324,7 +352,9 @@ describe("checkouts", () => {
     expect(await refused("year")).toBe("PLAN_UNAVAILABLE");
     process.env.POLAR_PRODUCT_YEAR = YEAR;
     await s.deliver(await fixture("order.paid.json", s.license));
-    expect(await refused("year")).toBe("ALREADY_RENEWING");
+    expect(await refused("month")).toBe("ALREADY_RENEWING");
+    // Another plan is a switch (TASK-10.5): its payment ends the month.
+    expect(await refused("year")).toBe("made");
     await s.billing.licenses.update(s.license, { renews: false, blocked_at: T0 });
     expect(await refused("year")).toBe("LICENSE_BLOCKED");
     s.billing.polar = undefined;

@@ -110,7 +110,7 @@ const en: Texts = {
   chatter: "I handle payments and servers here. To ask Allay something, write /ask in the game.",
   claimed: "Server {server} is linked to your Telegram account. Here you pay with Stars. For a card, go back to the page the link opened.",
   claim_failed: "This link has expired. Run /allay link on the server again.",
-  plans: "Pick a plan. A payment while a plan runs adds to it: the limit grows at once, and the end date moves.",
+  plans: "Pick a plan. The same plan while it runs adds to it: the limit grows at once, and the end date moves. Another plan starts today, and what’s left of the current one comes along as a bonus.",
   more: "Need more than a year gives? Contact us: {contact}",
   plan: {
     week: "Week: 7 days, for a try or a small server",
@@ -210,7 +210,7 @@ const ru: Texts = {
   chatter: "Здесь я занимаюсь оплатой и серверами. Чтобы спросить Allay, напишите /ask в игре.",
   claimed: "Сервер {server} привязан к вашему аккаунту Telegram. Здесь оплачивают звёздами, а картой — на странице, которую открыла ссылка.",
   claim_failed: "Ссылка устарела. Выполните /allay link на сервере ещё раз.",
-  plans: "Выберите тариф. Оплата во время действующего тарифа добавляется к нему: лимит растёт сразу, а срок сдвигается.",
+  plans: "Выберите тариф. Тот же тариф во время действующего добавляется к нему: лимит растёт сразу, а срок сдвигается. Другой тариф начинается сегодня, а остаток текущего переходит в него бонусом.",
   more: "Нужно больше, чем даёт год? Напишите нам: {contact}",
   plan: {
     week: "Неделя — 7 дней, чтобы попробовать или для небольшого сервера",
@@ -310,7 +310,7 @@ const es: Texts = {
   chatter: "Aquí me ocupo de los pagos y los servidores. Para preguntarle algo a Allay, escribe /ask en el juego.",
   claimed: "El servidor {server} está vinculado a tu cuenta de Telegram. Aquí se paga con Stars. Con tarjeta, en la página que abrió el enlace.",
   claim_failed: "Este enlace caducó. Vuelve a ejecutar /allay link en el servidor.",
-  plans: "Elige un plan. Si pagas mientras un plan sigue activo, se suma: el límite crece al momento y la fecha final se aplaza.",
+  plans: "Elige un plan. El mismo plan mientras sigue activo se suma: el límite crece al momento y la fecha final se aplaza. Otro plan empieza hoy, y lo que queda del actual pasa a él como bonificación.",
   more: "¿Necesitas más de lo que da un año? Escríbenos: {contact}",
   plan: {
     week: "Semana: 7 días, para probar o para un servidor pequeño",
@@ -410,7 +410,7 @@ const pt: Texts = {
   chatter: "Aqui eu cuido dos pagamentos e dos servidores. Para perguntar algo ao Allay, escreva /ask no jogo.",
   claimed: "O servidor {server} está vinculado à sua conta do Telegram. Aqui você paga com Stars. Com cartão, na página que o link abriu.",
   claim_failed: "Este link expirou. Execute /allay link no servidor de novo.",
-  plans: "Escolha um plano. Um pagamento com um plano ainda ativo se soma a ele: o limite cresce na hora e a data final avança.",
+  plans: "Escolha um plano. O mesmo plano ainda ativo se soma a ele: o limite cresce na hora e a data final avança. Outro plano começa hoje, e o que sobra do atual vem junto como bônus.",
   more: "Precisa de mais do que um ano oferece? Fale conosco: {contact}",
   plan: {
     week: "Semana: 7 dias, para testar ou para um servidor pequeno",
@@ -510,7 +510,7 @@ const de: Texts = {
   chatter: "Hier kümmere ich mich um Zahlungen und Server. Um Allay etwas zu fragen, schreib im Spiel /ask.",
   claimed: "Server {server} ist mit deinem Telegram-Konto verknüpft. Hier zahlst du mit Stars, mit Karte auf der Seite, die der Link geöffnet hat.",
   claim_failed: "Dieser Link ist abgelaufen. Führ /allay link auf dem Server noch einmal aus.",
-  plans: "Wähl einen Tarif. Zahlst du, während ein Tarif läuft, kommt er obendrauf: Das Limit wächst sofort, und das Enddatum rückt nach hinten.",
+  plans: "Wähl einen Tarif. Derselbe Tarif kommt obendrauf, solange er läuft: Das Limit wächst sofort, und das Enddatum rückt nach hinten. Ein anderer Tarif beginnt heute, und was vom jetzigen übrig ist, kommt als Bonus mit.",
   more: "Brauchst du mehr, als ein Jahr bietet? Schreib uns: {contact}",
   plan: {
     week: "Woche: 7 Tage, zum Ausprobieren oder für einen kleinen Server",

@@ -10,7 +10,7 @@ import type { PromoRecord } from "../../infrastructure/billing/commerce";
 import { sells } from "../billing/providers";
 import { methodOf } from "../billing/methods";
 import { releaseSolo } from "../billing/solo";
-import { book, refundPayment, renewing, stopRenewal, unbook } from "../billing/payments";
+import { alongside, book, refundPayment, stopRenewal, unbook } from "../billing/payments";
 import { MoveRefused, moveLicense } from "../billing/transfer";
 import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
 import { settings } from "../settings/settings";
@@ -59,14 +59,16 @@ const nameOf = (language: string, plan: Plan, form: "button" | "list" = "button"
   plan.custom ? customName(plan, languageOf(language)) : form === "list" ? textsOf(language).plan[plan.id as BuiltInPlan] : PLAN_NAMES[languageOf(language)][plan.id as BuiltInPlan];
 
 /**
- * What the bot offers [license] now: no second subscription while one renews, since Telegram would charge both and
- * the bot could stop only the newer one. Pre-checkout doesn't ask this, so the running subscription's renewals pass.
+ * What the bot offers [license] now: no second subscription to the plan that renews, since Telegram would charge both.
+ * Another plan is a switch (TASK-10.5), whose payment ends the running subscription. Pre-checkout doesn't ask this, so
+ * the running subscription's renewals pass.
  */
 const offered = async (billing: Billing, license: LicenseRecord): Promise<Plan[]> => {
-  const busy = await renewing(billing, license);
   // The license's personal offers first (since 7.0), then the plans, each tier after the one below it.
   const offers = forSale(license).length ? (await offersFor(billing, license)).filter((plan) => plan.stars !== null) : [];
-  return [...offers, ...forSale(license)].filter((plan) => !(busy && plan.subscription));
+  const all = [...offers, ...forSale(license)];
+  const second = await Promise.all(all.map((plan) => (plan.subscription ? alongside(billing, license, plan) : false)));
+  return all.filter((_, i) => !second[i]);
 };
 
 /**

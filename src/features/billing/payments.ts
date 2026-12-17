@@ -1,11 +1,12 @@
-import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
+import type { GrantRecord, LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
 import { paymentMade } from "../../infrastructure/telemetry/signals";
 import { logger } from "../../shared/logging/logger";
 import { starsMethod } from "../telegram/telegram.method";
 import { type Billing, quotaFor } from "./billing";
 import { type PaymentMethod, type PaymentMethodId, methodOf } from "./methods";
-import { type Plan, windowsFor } from "./plans";
+import { DEFAULT_TIER, type Plan, windowsFor } from "./plans";
 import { resolvePlan } from "./offers";
+import { closeSwitched, switchOf } from "./switch";
 
 /**
  * The rules about money that hold however a server pays (the billing audit of 6.18.4, lifted above Stars in 7.0):
@@ -48,6 +49,28 @@ export const stopRenewal = async (billing: Billing, license: LicenseRecord) => {
   if (payment && license.renews) await methodFor(billing, methodOf(payment))?.stopRenewal(payment).catch(() => undefined);
   if (license.renews) await billing.licenses.update(license.id, { renews: false, stopped_at: billing.now() });
 };
+
+/**
+ * Ends a license's subscription because a switch of plans replaced what it paid for (decision-10): a card subscription
+ * ends now (Polar's revoke), since its windows closed and its portal shouldn't show it running; Stars stop renewing,
+ * which is all Telegram allows. Nothing is refunded: what it paid became the switch's bonus.
+ */
+export const endSubscription = async (billing: Billing, license: LicenseRecord) => {
+  const payment = await subscriptionOf(billing, license);
+  if (payment) {
+    const method = methodFor(billing, methodOf(payment));
+    const done = method?.end ? method.end(payment) : license.renews ? method?.stopRenewal(payment) : undefined;
+    await done?.catch((error: Error) => logger.warn(`Couldn't end the subscription of payment ${payment.charge_id}: ${error.message}`));
+  }
+  if (license.renews) await billing.licenses.update(license.id, { renews: false, stopped_at: billing.now() });
+};
+
+/**
+ * Whether selling [plan] to [license] now would start a second subscription next to the one that renews it: the same
+ * plan again. Another plan is a switch (TASK-10.5), which ends the running one when it's paid.
+ */
+export const alongside = async (billing: Billing, license: LicenseRecord, plan: Plan) =>
+  (await renewing(billing, license)) && !(await switchOf(billing, license, plan, billing.now()));
 
 /** A payment as its provider delivered it, before the books know it. */
 export interface Booking {
@@ -134,12 +157,35 @@ export const book = async (billing: Billing, delivered: Booking): Promise<Booked
   if (license.id !== delivered.license) logger.info(`Payment ${delivered.charge_id} for moved license ${delivered.license} goes to license ${license.id}`);
   const booking = { ...delivered, license: license.id };
   const now = billing.now();
+  const renewal = booking.recurring && !booking.first;
+  // Another plan than the one paid for now (decision-10): it starts today, and what the old one is still worth comes
+  // along as a bonus on the new tier until the new plan's end. A renewal never switches.
+  const moving = renewal ? null : await switchOf(billing, license, plan, now, booking.charge_id);
   const before = await quotaFor(billing, license);
-  const fresh = await billing.licenses.pay(recordOf(booking, now), windowsFor(plan, now, before.active ? before.paidUntil : null));
-  if (!fresh) return { kind: "again" };
+  const windows: Array<Pick<GrantRecord, "budget" | "starts" | "ends" | "cap" | "tier" | "bonus_from">> = windowsFor(plan, now, moving || !before.active ? null : before.paidUntil);
+  if (moving && moving.bonus > 0) {
+    const tier = plan.tier && plan.tier !== DEFAULT_TIER ? { tier: plan.tier } : {};
+    windows.push({ budget: moving.bonus, starts: now, ends: windows[windows.length - 1]!.ends, ...tier, bonus_from: moving.charges });
+  }
+  const fresh = await billing.licenses.pay({ ...recordOf(booking, now), ...(moving ? { switched_from: moving.charges } : {}) }, windows);
+  if (!fresh) {
+    // Delivered again after a failure halfway through a switch: finish closing what it replaced.
+    const known = await billing.licenses.payment(booking.charge_id);
+    if (known?.switched_from?.length && !known.refunded_at) {
+      await closeSwitched(billing, license.id, known.switched_from, known.at);
+      if (license.subscription_charge_id && known.switched_from.includes(license.subscription_charge_id)) await endSubscription(billing, license);
+    }
+    return { kind: "again" };
+  }
+  if (moving) {
+    await closeSwitched(billing, license.id, moving.charges, now);
+    // The old subscription ends however it was paid, unless this payment is that subscription's own.
+    if (license.subscription_charge_id && license.subscription_charge_id !== booking.charge_id) await endSubscription(billing, license);
+    logger.info(`License ${license.id} switched from ${license.plan} to ${plan.id}${moving.bonus > 0 ? " with a bonus" : ""}`);
+  }
   const starts = booking.first && booking.owner;
   // One subscription at a time: a new one stops whatever renewed before, however it was paid.
-  if (starts && license.renews && license.subscription_charge_id && license.subscription_charge_id !== booking.charge_id) await stopRenewal(billing, license);
+  if (!moving && starts && license.renews && license.subscription_charge_id && license.subscription_charge_id !== booking.charge_id) await stopRenewal(billing, license);
   await billing.licenses.update(license.id, {
     plan: plan.id,
     last_payment_at: now,
@@ -148,7 +194,6 @@ export const book = async (billing: Billing, delivered: Booking): Promise<Booked
     // Only the owner's own subscription goes here, since only it is the license's to stop and resume.
     ...(starts ? { subscription_charge_id: booking.charge_id, stopped_at: undefined } : {}),
   });
-  const renewal = booking.recurring && !booking.first;
   logger.info(`License ${license.id} paid ${booking.method === "card" ? "by card" : `${booking.stars} Stars`} for ${plan.id}${booking.recurring ? " (subscription)" : ""}`);
   paymentMade(`license:${license.id}`, plan.id, booking.stars, renewal ? "renewal" : "payment");
   const after = await quotaFor(billing, license);
@@ -167,12 +212,25 @@ export const record = async (billing: Billing, booking: Booking) => {
   return fresh;
 };
 
+/**
+ * Whether [payment] belongs to the subscription that renews [license] now, rather than to one a switch of plans ended
+ * (TASK-10.5): a refund of the old one's payment must leave the new subscription alone. A card payment names its
+ * subscription; a Stars renewal doesn't, so a Stars payment since the current subscription began counts as its own.
+ */
+const ofCurrentSubscription = async (billing: Billing, license: LicenseRecord | null, payment: PaymentRecord) => {
+  if (!payment.recurring || !license?.subscription_charge_id) return false;
+  if (payment.charge_id === license.subscription_charge_id) return true;
+  const current = await billing.licenses.payment(license.subscription_charge_id);
+  if (!current || methodOf(current) !== methodOf(payment)) return false;
+  return methodOf(payment) === "card" ? !!payment.subscription && payment.subscription === current.subscription : payment.at >= current.at;
+};
+
 /** Takes a payment back from the books: a refund we made, or one the provider reports. */
 export const unbook = async (billing: Billing, chargeId: string) => {
   const payment = await billing.licenses.refund(chargeId, billing.now());
   if (!payment) return null;
   const license = await billing.licenses.get(payment.license);
-  if (license?.subscription_charge_id && payment.recurring) await billing.licenses.update(license.id, { renews: false });
+  if (license && (await ofCurrentSubscription(billing, license, payment))) await billing.licenses.update(license.id, { renews: false });
   logger.info(`Payment ${chargeId} of license ${payment.license} refunded`);
   paymentMade(`license:${payment.license}`, payment.plan, payment.stars, "refund");
   return { payment, license };
@@ -186,8 +244,8 @@ export const refundPayment = async (billing: Billing, chargeId: string) => {
   const payment = await billing.licenses.payment(chargeId);
   if (!payment || payment.refunded_at) return null;
   await methodOrFail(billing, methodOf(payment)).refund(payment);
-  if (payment.recurring) {
-    const license = await billing.licenses.get(payment.license);
+  const license = await billing.licenses.get(payment.license);
+  if (await ofCurrentSubscription(billing, license, payment)) {
     const subscription = license ? await subscriptionOf(billing, license) : null;
     if (subscription) await methodFor(billing, methodOf(subscription))?.stopRenewal(subscription).catch(() => undefined);
   }

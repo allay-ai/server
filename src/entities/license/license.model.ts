@@ -97,6 +97,8 @@ export interface GrantDocument {
   period_spent?: number;
   /** Since 7.0: the tier it buys (`tiers.ts`); absent is the default tier, Basic. */
   tier?: string;
+  /** Since 7.0: a switch's bonus, bought with what these payments' windows were still worth (TASK-10.5). */
+  bonus_from?: string[];
 }
 
 const grantSchema = new Schema<GrantDocument>({
@@ -112,6 +114,7 @@ const grantSchema = new Schema<GrantDocument>({
   period: Number,
   period_spent: Number,
   tier: String,
+  bonus_from: { type: [String], default: undefined, index: { sparse: true } },
 });
 
 // The trials' windows read every trial of the last 30 days.
@@ -139,6 +142,8 @@ export interface PaymentDocument {
   recurring: boolean;
   /** Since 7.0: a card subscription moved to another product; the difference it paid opened no window. */
   change?: boolean;
+  /** Since 7.0: a switch of plans, and the payments whose open windows it closed. */
+  switched_from?: string[];
   refunded_at?: Date;
   /** Set once by the delivery that opens the payment's budget windows, so a second delivery at the same moment can't. */
   granted?: boolean;
@@ -158,6 +163,7 @@ const paymentSchema = new Schema<PaymentDocument>({
   at: { type: Date, default: Date.now },
   recurring: { type: Boolean, default: false },
   change: Boolean,
+  switched_from: { type: [String], default: undefined },
   refunded_at: Date,
   granted: Boolean,
 });
