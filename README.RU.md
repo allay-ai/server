@@ -15,6 +15,7 @@
 - **Память для каждого игрока.** Сессия для уточняющих вопросов и до 200 долгих фактов и мест с тегами и закреплением, которыми игрок управляет сам. Allay правит факт, когда тот меняется, и знает сохранённые места рядом с игроком.
 - **Приватность.** Каждый запрос называет свой сервер, и сервер видит только своих игроков. Инструменты игры видят только спросившего, панель администратора называет игроков по нику, но никогда не показывает вопросы, а каждый игрок может получить копию своих данных или стереть их.
 - **Панель администратора.** Все настройки, учётные записи с ролями и статистика по вопросам, расходам, моделям и инструментам.
+- **Один файл настроек.** В `allay.toml` помещаются все настройки, профиль для каждой машины, `${VAR}` для секретов и собственные тарифы ([Configuration file](https://github.com/allay-ai/server/wiki/Configuration-file)).
 - **OpenTelemetry.** Трейсы каждого запуска, метрики по серверам и события уходят в любой OTLP-коллектор, к ним есть готовые дашборды Grafana. Только числа: ни вопрос, ни ответ не уходят.
 - **Свой ключ или подписка.** Подойдёт любой ключ OpenAI-совместимого API, можно подписаться за Telegram Stars или развернуть свой бэкенд без лимитов.
 
@@ -54,7 +55,7 @@
 
 Полное руководство — в [вики](https://github.com/allay-ai/server/wiki), на английском.
 
-**Владельцам серверов:** [Self-hosting with Docker](https://github.com/allay-ai/server/wiki/Self-hosting-with-Docker) · [Environment variables](https://github.com/allay-ai/server/wiki/Environment-variables) · [Admin panel and settings](https://github.com/allay-ai/server/wiki/Admin-panel-and-settings) · [Who pays for the model](https://github.com/allay-ai/server/wiki/Who-pays-for-the-model) · [What Allay can do](https://github.com/allay-ai/server/wiki/What-Allay-can-do) · [Memory and traces](https://github.com/allay-ai/server/wiki/Memory-and-traces) · [Telemetry](https://github.com/allay-ai/server/wiki/Telemetry) · [Troubleshooting](https://github.com/allay-ai/server/wiki/Troubleshooting)
+**Владельцам серверов:** [Self-hosting with Docker](https://github.com/allay-ai/server/wiki/Self-hosting-with-Docker) · [Configuration file](https://github.com/allay-ai/server/wiki/Configuration-file) · [Environment variables](https://github.com/allay-ai/server/wiki/Environment-variables) · [Admin panel and settings](https://github.com/allay-ai/server/wiki/Admin-panel-and-settings) · [Who pays for the model](https://github.com/allay-ai/server/wiki/Who-pays-for-the-model) · [What Allay can do](https://github.com/allay-ai/server/wiki/What-Allay-can-do) · [Memory and traces](https://github.com/allay-ai/server/wiki/Memory-and-traces) · [Telemetry](https://github.com/allay-ai/server/wiki/Telemetry) · [Troubleshooting](https://github.com/allay-ai/server/wiki/Troubleshooting)
 
 **Разработчикам:** [HTTP API](https://github.com/allay-ai/server/wiki/HTTP-API) · [Architecture](https://github.com/allay-ai/server/wiki/Architecture) · [Building from source](https://github.com/allay-ai/server/wiki/Building-from-source) · [Releasing](https://github.com/allay-ai/server/wiki/Releasing) · [Development](https://github.com/allay-ai/server/wiki/Development) · [Plugin protocol](https://github.com/allay-ai/server/wiki/Plugin-protocol)
 
