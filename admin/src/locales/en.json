@@ -687,7 +687,7 @@
   },
   "payments": {
     "title": "Payments",
-    "description": "Every Stars payment and refund, newest first.",
+    "description": "Every payment and refund, in Stars and by card, newest first.",
     "none": "No payments yet.",
     "recurring": "subscription",
     "change": "plan change, no new period",
