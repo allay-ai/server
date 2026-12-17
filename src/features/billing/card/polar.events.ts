@@ -53,7 +53,7 @@ const licenseOfSubscription = async (billing: Billing, subscription: string): Pr
 /**
  * `order.paid`: the first payment of a subscription, a renewal, or a one-time purchase. The checkout's metadata names
  * the license and the plan of a first payment; a renewal finds the license by its subscription in the books, which
- * beats the metadata, since a subscription moved to a new license (`transfer.ts`) keeps the old one's id in Polar.
+ * beats the metadata, since a subscription moved to a new license (`billing/transfer.ts`) keeps the old one's id in Polar.
  * The product, when it's one of ours, says the plan rather than the metadata.
  */
 const paid = async (billing: Billing, order: PolarOrder) => {

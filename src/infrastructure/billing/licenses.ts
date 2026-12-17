@@ -53,10 +53,12 @@ export interface LicenseStore {
   /** Licenses whose card payer has this email (since 7.0), case aside: the first step of moving a subscription. */
   byPayerEmail(email: string): Promise<LicenseRecord[]>;
   /**
-   * Moves what license [from] paid for to license [to] (since 7.0): its payments and every budget window but trials,
-   * so its card subscription renews [to] from now on. The licenses themselves are the caller's to update.
+   * Moves what license [from] paid for to license [to] (since 7.0): its payments but refunded ones, and every budget
+   * window but trials, so its subscription renews [to] from now on. The licenses themselves are the caller's to update.
    */
   transfer(from: string, to: string): Promise<void>;
+  /** How many licenses a Telegram account moved in the bot since [from] (since 7.0). */
+  movedBy(userId: number, from: Date): Promise<number>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
   /** The plans the subscriptions that renew now were bought for (since 7.0): a plan among them must stay known. */
   renewingPlans(): Promise<string[]>;
@@ -140,8 +142,11 @@ export const mongoLicenses: LicenseStore = {
     return LicenseModel.find({ payer_email: { $regex: `^${exact}$`, $options: "i" } }, { _id: 0, __v: 0 }).limit(20).lean<LicenseRecord[]>();
   },
   async transfer(from, to) {
-    await PaymentModel.updateMany({ license: from }, { $set: { license: to } });
+    await PaymentModel.updateMany({ license: from, refunded_at: { $exists: false } }, { $set: { license: to } });
     await GrantModel.updateMany({ license: from, trial: { $ne: true } }, { $set: { license: to } });
+  },
+  async movedBy(userId, from) {
+    return LicenseModel.countDocuments({ moved_by: userId, moved_at: { $gte: from } });
   },
   async renewingPlans() {
     const charges = await LicenseModel.distinct("subscription_charge_id", { renews: true, subscription_charge_id: { $exists: true } });
@@ -288,8 +293,11 @@ export const memoryLicenses = (): LicenseStore => {
       return [...licenses.values()].filter((l) => l.payer_email?.toLowerCase() === wanted).map((l) => ({ ...l }));
     },
     async transfer(from, to) {
-      for (const payment of payments.values()) if (payment.license === from) payment.license = to;
+      for (const payment of payments.values()) if (payment.license === from && !payment.refunded_at) payment.license = to;
       for (const grant of grants) if (grant.license === from && !grant.trial) grant.license = to;
+    },
+    async movedBy(userId, from) {
+      return [...licenses.values()].filter((l) => l.moved_by === userId && l.moved_at && l.moved_at >= from).length;
     },
     async renewingPlans() {
       const charges = new Set([...licenses.values()].filter((l) => l.renews && l.subscription_charge_id).map((l) => l.subscription_charge_id));

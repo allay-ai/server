@@ -106,15 +106,33 @@ const giveBack = async (billing: Billing, booking: Booking) => {
   await method.refund(payment);
 };
 
-/** Books a payment once per charge id, and opens the windows it bought; providers may deliver a payment twice. */
-export const book = async (billing: Billing, booking: Booking): Promise<Booked> => {
+/** How many moves a step may follow from a revoked license to the one it moved to; a longer chain is broken. */
+const MAX_HOPS = 8;
+
+/**
+ * The license a payment for [id] serves now: that one, or, when it was revoked by a move, the license its subscription
+ * moved to, however many moves ago. Null when there's none.
+ */
+export const servingLicense = async (billing: Billing, id: string): Promise<LicenseRecord | null> => {
+  let license = id ? await billing.licenses.get(id) : null;
+  for (let hops = 0; license?.revoked_at && license.moved_to && hops < MAX_HOPS; hops++) license = await billing.licenses.get(license.moved_to);
+  return license;
+};
+
+/**
+ * Books a payment once per charge id, and opens the windows it bought; providers may deliver a payment twice. A payment
+ * for a license whose subscription moved (since 7.0) is booked on the license it moved to.
+ */
+export const book = async (billing: Billing, delivered: Booking): Promise<Booked> => {
   // A personal offer is a plan too (since 7.0), kept in MongoDB rather than the settings.
-  const plan = booking.plan ? await resolvePlan(billing, booking.plan) : undefined;
-  const license = await billing.licenses.get(booking.license);
+  const plan = delivered.plan ? await resolvePlan(billing, delivered.plan) : undefined;
+  const license = await servingLicense(billing, delivered.license);
   if (!plan || !license || license.revoked_at) {
-    await giveBack(billing, booking);
+    await giveBack(billing, delivered);
     return { kind: "returned" };
   }
+  if (license.id !== delivered.license) logger.info(`Payment ${delivered.charge_id} for moved license ${delivered.license} goes to license ${license.id}`);
+  const booking = { ...delivered, license: license.id };
   const now = billing.now();
   const before = await quotaFor(billing, license);
   const fresh = await billing.licenses.pay(recordOf(booking, now), windowsFor(plan, now, before.active ? before.paidUntil : null));

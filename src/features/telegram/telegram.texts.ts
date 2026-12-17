@@ -77,6 +77,20 @@ type Texts = {
   promo_applied: string;
   promo_gift: string;
   price_promo: string;
+  /**
+   * Since 7.0: moving what this account paid in Stars from a server whose license.key was lost to the one just linked.
+   * A source paid partly by card or by another account is `restore_mixed`, which only support moves.
+   */
+  restore_offer: string;
+  restore_line: string;
+  restore_mixed: string;
+  restore_support: string;
+  restore_button: string;
+  restore_plans_button: string;
+  restore_done: string;
+  restore_expired: string;
+  restore_limit: string;
+  restore_busy: string;
 };
 
 const en: Texts = {
@@ -167,6 +181,16 @@ const en: Texts = {
   promo_applied: "Code {code} is applied: the prices below include it, and it stays on every renewal in Stars.",
   promo_gift: "Code {code} added {days} days of Allay {tier} to {server}.",
   price_promo: "{stars} ⭐ instead of {old} ⭐",
+  restore_offer: "Lost license.key on a server you paid for in Stars? Move what’s left of it to {server}. The old server’s key stops working then. If the old server still runs, copy its plugins/Allay/license.key to the new one instead: one license may serve several servers.",
+  restore_line: "• {server}: paid until {date}",
+  restore_mixed: "• {server}: paid until {date}, partly by card or from another account, so only support can move it",
+  restore_support: "Support: {contact}",
+  restore_button: "Move from {server}",
+  restore_plans_button: "Pick a plan instead",
+  restore_done: "Done: what you paid for {from} now runs on {server} until {date}, and Stars renewals come here. The old server’s key no longer works.",
+  restore_expired: "This offer has expired. Run /allay link on the new server and open the link again.",
+  restore_limit: "You’ve moved 3 servers in the last 30 days. To move another one, contact support.",
+  restore_busy: "{server} renews by a subscription of its own, so nothing can move to it. Stop that renewal first.",
 };
 
 const ru: Texts = {
@@ -257,6 +281,16 @@ const ru: Texts = {
   promo_applied: "Код {code} применён: цены ниже уже со скидкой, и в звёздах она сохраняется при каждом продлении.",
   promo_gift: "Код {code} добавил серверу {server} {days} дн. Allay {tier}.",
   price_promo: "{stars} ⭐ вместо {old} ⭐",
+  restore_offer: "Потеряли license.key на сервере, который оплачивали звёздами? Перенесите оплаченное на {server}. Ключ старого сервера после этого перестанет работать. Если старый сервер ещё работает, лучше скопируйте его plugins/Allay/license.key на новый: одна лицензия может обслуживать несколько серверов.",
+  restore_line: "• {server}: оплачено до {date}",
+  restore_mixed: "• {server}: оплачено до {date}, но частью картой или с другого аккаунта, поэтому перенести его может только поддержка",
+  restore_support: "Поддержка: {contact}",
+  restore_button: "Перенести с {server}",
+  restore_plans_button: "Выбрать тариф",
+  restore_done: "Готово: оплаченное за {from} теперь работает на {server} до {date}, продления звёздами приходят сюда же. Ключ старого сервера больше не действует.",
+  restore_expired: "Предложение устарело. Выполните /allay link на новом сервере и откройте ссылку ещё раз.",
+  restore_limit: "За последние 30 дней вы уже перенесли 3 сервера. Чтобы перенести ещё один, напишите в поддержку.",
+  restore_busy: "Сервер {server} продлевает своя подписка, поэтому перенести на него ничего нельзя. Сначала остановите её продление.",
 };
 
 const es: Texts = {
@@ -347,6 +381,16 @@ const es: Texts = {
   promo_applied: "El código {code} está aplicado: los precios de abajo ya lo incluyen, y en Stars se mantiene en cada renovación.",
   promo_gift: "El código {code} añadió {days} días de Allay {tier} a {server}.",
   price_promo: "{stars} ⭐ en vez de {old} ⭐",
+  restore_offer: "¿Perdiste license.key en un servidor que pagaste con Stars? Pasa lo pagado a {server}. Después, la clave del servidor antiguo deja de funcionar. Si el servidor antiguo sigue en marcha, mejor copia su plugins/Allay/license.key al nuevo: una licencia puede servir a varios servidores.",
+  restore_line: "• {server}: pagado hasta el {date}",
+  restore_mixed: "• {server}: pagado hasta el {date}, en parte con tarjeta o desde otra cuenta, así que solo soporte puede pasarlo",
+  restore_support: "Soporte: {contact}",
+  restore_button: "Pasar desde {server}",
+  restore_plans_button: "Elegir un plan",
+  restore_done: "Listo: lo pagado por {from} ahora funciona en {server} hasta el {date}, y las renovaciones con Stars llegan aquí. La clave del servidor antiguo ya no funciona.",
+  restore_expired: "Esta oferta caducó. Ejecuta /allay link en el servidor nuevo y abre el enlace otra vez.",
+  restore_limit: "Ya pasaste 3 servidores en los últimos 30 días. Para pasar otro, escribe a soporte.",
+  restore_busy: "{server} se renueva con su propia suscripción, así que no se le puede pasar nada. Primero detén esa renovación.",
 };
 
 const pt: Texts = {
@@ -437,6 +481,16 @@ const pt: Texts = {
   promo_applied: "O cupom {code} foi aplicado: os preços abaixo já o incluem, e em Stars ele continua em cada renovação.",
   promo_gift: "O cupom {code} adicionou {days} dias de Allay {tier} a {server}.",
   price_promo: "{stars} ⭐ em vez de {old} ⭐",
+  restore_offer: "Perdeu o license.key de um servidor que você pagou com Stars? Passe o que foi pago para {server}. Depois disso, a chave do servidor antigo para de funcionar. Se o servidor antigo ainda roda, copie o plugins/Allay/license.key dele para o novo: uma licença pode atender vários servidores.",
+  restore_line: "• {server}: pago até {date}",
+  restore_mixed: "• {server}: pago até {date}, em parte com cartão ou por outra conta, então só o suporte pode passá-lo",
+  restore_support: "Suporte: {contact}",
+  restore_button: "Passar de {server}",
+  restore_plans_button: "Escolher um plano",
+  restore_done: "Pronto: o que você pagou por {from} agora vale em {server} até {date}, e as renovações em Stars chegam aqui. A chave do servidor antigo não funciona mais.",
+  restore_expired: "Esta oferta expirou. Execute /allay link no servidor novo e abra o link de novo.",
+  restore_limit: "Você já passou 3 servidores nos últimos 30 dias. Para passar outro, fale com o suporte.",
+  restore_busy: "{server} é renovado por uma assinatura própria, então nada pode passar para ele. Primeiro pare essa renovação.",
 };
 
 const de: Texts = {
@@ -527,6 +581,16 @@ const de: Texts = {
   promo_applied: "Code {code} ist eingelöst: Die Preise unten enthalten ihn schon, und in Stars bleibt er bei jeder Verlängerung.",
   promo_gift: "Code {code} hat {server} {days} Tage Allay {tier} gutgeschrieben.",
   price_promo: "{stars} ⭐ statt {old} ⭐",
+  restore_offer: "Hast du license.key auf einem Server verloren, den du mit Stars bezahlt hast? Übertrage das Bezahlte auf {server}. Der Schlüssel des alten Servers funktioniert danach nicht mehr. Läuft der alte Server noch, kopiere lieber seine plugins/Allay/license.key auf den neuen: Eine Lizenz kann mehrere Server bedienen.",
+  restore_line: "• {server}: bezahlt bis {date}",
+  restore_mixed: "• {server}: bezahlt bis {date}, aber teils per Karte oder von einem anderen Konto, deshalb überträgt ihn nur der Support",
+  restore_support: "Support: {contact}",
+  restore_button: "Von {server} übertragen",
+  restore_plans_button: "Tarif wählen",
+  restore_done: "Fertig: Was du für {from} bezahlt hast, läuft jetzt auf {server} bis {date}, und Verlängerungen mit Stars kommen hierher. Der Schlüssel des alten Servers gilt nicht mehr.",
+  restore_expired: "Dieses Angebot ist abgelaufen. Führe /allay link auf dem neuen Server aus und öffne den Link noch einmal.",
+  restore_limit: "Du hast in den letzten 30 Tagen schon 3 Server übertragen. Für einen weiteren schreib dem Support.",
+  restore_busy: "{server} verlängert sich mit einem eigenen Abo, deshalb lässt sich nichts darauf übertragen. Stopp zuerst diese Verlängerung.",
 };
 
 const LANGUAGES: Record<string, Texts> = { en, ru, es, pt, de };

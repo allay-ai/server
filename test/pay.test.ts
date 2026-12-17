@@ -254,6 +254,7 @@ describe("moving a card subscription to a new license", () => {
     const old = (await s.billing.licenses.get(s.old.license_id))!;
     expect(old.revoked_at).toEqual(s.now());
     expect(old.payer_email).toBeUndefined();
+    expect(old.moved_to).toBe(s.fresh.license_id);
     expect(await verifyLicense(s.billing, `Bearer ${s.old.license}`)).toBeInstanceOf(ApiFailure);
     expect((await s.pay(s.old.claim_code)).status).toBe(404);
     // Polar confirmed the order: the backend read it, and only it.
@@ -388,11 +389,23 @@ const storeKeeps = async (store: LicenseStore) => {
     { budget: 3, starts: T0, ends: new Date(T0.getTime() + 30 * DAY) },
   ]);
   await store.grant("old", { budget: 0.1, starts: T0, ends: new Date(T0.getTime() + 7 * DAY), trial: true });
+  // A refunded payment stays behind with the old license (since 7.0).
+  await store.pay({ charge_id: "o0", license: "old", plan: "week", stars: 150, at: T0, recurring: false, telegram_user_id: 7 }, [
+    { budget: 1, starts: T0, ends: new Date(T0.getTime() + 7 * DAY) },
+  ]);
+  await store.refund("o0", T0);
   await store.transfer("old", "new");
   expect((await store.grants("new")).map((g) => g.budget)).toEqual([3]);
   expect((await store.grants("old")).map((g) => g.budget)).toEqual([0.1]);
   expect((await store.bySubscription("s1"))?.license).toBe("new");
   expect((await store.payments({ license: "new", limit: 10 })).map((p) => p.charge_id)).toEqual(["o1"]);
+  expect((await store.payments({ license: "old", limit: 10 })).map((p) => p.charge_id)).toEqual(["o0"]);
+  // The bot counts an account's moves in 30 days.
+  await store.update("old", { revoked_at: T0, moved_to: "new", moved_at: T0, moved_by: 7 });
+  expect(await store.movedBy(7, new Date(T0.getTime() - DAY))).toBe(1);
+  expect(await store.movedBy(7, new Date(T0.getTime() + 1))).toBe(0);
+  expect(await store.movedBy(8, new Date(T0.getTime() - DAY))).toBe(0);
+  expect((await store.get("old"))?.moved_to).toBe("new");
 };
 
 test("the store reads claim codes, finds payers, and moves what a license paid for", () => storeKeeps(memoryLicenses()));

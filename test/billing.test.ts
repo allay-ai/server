@@ -5,7 +5,7 @@ import { APICallError } from "ai";
 import { routes } from "../src/application/routes";
 import { handleAsk } from "../src/features/ask/ask.controller";
 import { handleAskX } from "../src/features/askx/askx.controller";
-import { type Billing, createLicense } from "../src/features/billing/billing";
+import { type Billing, createLicense, refreshClaim } from "../src/features/billing/billing";
 import { isPrivateAddress, resetChecks } from "../src/features/billing/byok";
 import { handleLicense } from "../src/features/billing/license.controller";
 import { Limiter } from "../src/features/billing/limits";
@@ -848,6 +848,191 @@ describe("payments from another account", () => {
     stranger.message.from = user(8);
     await handleUpdate(h.billing, h.telegram.api, stranger as any);
     expect((await h.billing.licenses.get(id))!.subscription_charge_id).toBeUndefined();
+  });
+});
+
+describe("restoring Stars on a new license (since 7.0)", () => {
+  /** A server paid a month in Stars by subscription, then lost license.key; the operator made a new license. */
+  const lost = async () => {
+    const h = await hosted();
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
+    h.tick(3 * DAY);
+    const fresh = await createLicense(h.billing, "Moonlands Two");
+    const callback = (data: string, from = user()) =>
+      handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from, message: { chat: { id: from.id } }, data } } as any);
+    const open = (code = fresh.claim_code, from = user()) => handleUpdate(h.billing, h.telegram.api, message(`/start ${code}`, from) as any);
+    return { ...h, old: h.created.license_id, fresh, callback, open };
+  };
+  const buttons = (params: any) => (params.reply_markup?.inline_keyboard ?? []).map((row: any) => row[0].callback_data);
+
+  test("offers the servers this account paid for, moves one, and the old key stops working", async () => {
+    const h = await lost();
+    await h.open();
+    const offer = h.telegram.last("sendMessage");
+    expect(offer.text).toContain("Lost license.key");
+    expect(offer.text).toContain("Moonlands SMP: paid until");
+    expect(buttons(offer)).toEqual([`restore:${h.old}`, `plans:${h.fresh.license_id}`]);
+
+    await h.callback(`restore:${h.old}`);
+    expect(h.telegram.last("sendMessage").text).toStartWith("Done: what you paid for Moonlands SMP now runs on Moonlands Two");
+    const fresh = (await h.billing.licenses.get(h.fresh.license_id))!;
+    expect(fresh).toMatchObject({ plan: "month", renews: true, subscription_charge_id: "charge-1", telegram_user_id: 7 });
+    expect(await h.billing.licenses.grants(h.fresh.license_id)).toHaveLength(1);
+    expect(await h.billing.licenses.grants(h.old)).toHaveLength(0);
+    const old = (await h.billing.licenses.get(h.old))!;
+    expect(old).toMatchObject({ moved_to: h.fresh.license_id, moved_by: 7, renews: false });
+    expect(old.revoked_at).toEqual(h.billing.now());
+    expect((await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }))).error.code).toBe("LICENSE_INVALID");
+    expect((await body(fetch(`${h.base}/api/v2/license`, { headers: { Authorization: `Bearer ${h.fresh.license}` } }))).active).toBe(true);
+    // The old server's card is gone from the list; the button on it does nothing now.
+    await h.callback(`restore:${h.old}`);
+    expect(h.telegram.last("answerCallbackQuery")).toMatchObject({ show_alert: true });
+    // Pressing the move again finds nothing left.
+    await h.open();
+    expect(buttons(h.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+  });
+
+  test("a renewal with the old payload books on the new license through moved_to, and a refund still finds it", async () => {
+    const h = await lost();
+    await h.open();
+    await h.callback(`restore:${h.old}`);
+    h.tick(26 * DAY);
+    // Telegram never changes the payload: the renewal still names the old license.
+    await h.pay("month", "charge-2", { is_recurring: true });
+    expect(h.telegram.last("refundStarPayment")).toBeUndefined();
+    expect(h.telegram.last("editUserStarSubscription")).toBeUndefined();
+    expect(h.telegram.last("sendMessage").text).toContain("renewed: Allay is active on server Moonlands Two");
+    expect((await h.billing.licenses.payment("charge-2"))!.license).toBe(h.fresh.license_id);
+    expect(await h.billing.licenses.grants(h.fresh.license_id)).toHaveLength(2);
+    expect((await h.billing.licenses.get(h.fresh.license_id))!.renews).toBe(true);
+    // Stopping it on the new server's card stops the same Telegram subscription.
+    await h.callback(`stop:${h.fresh.license_id}`);
+    expect(h.telegram.last("editUserStarSubscription")).toEqual({ user_id: 7, telegram_payment_charge_id: "charge-1", is_canceled: true });
+    // A refund Telegram reports after the move closes what it paid for on the new license.
+    await handleUpdate(h.billing, h.telegram.api, { update_id: 9, message: { message_id: 9, from: user(), chat: dm(), refunded_payment: { telegram_payment_charge_id: "charge-2" } } } as any);
+    expect(await h.billing.licenses.grants(h.fresh.license_id)).toHaveLength(1);
+  });
+
+  test("a renewal for a license revoked without a move still goes back", async () => {
+    const h = await lost();
+    await refundLicense(h.billing, (await h.billing.licenses.get(h.old))!);
+    await h.pay("month", "charge-2", { is_recurring: true });
+    expect(h.telegram.last("refundStarPayment")).toMatchObject({ telegram_payment_charge_id: "charge-2" });
+    expect(await h.billing.licenses.grants(h.fresh.license_id)).toHaveLength(0);
+  });
+
+  test("a stolen code of the new license moves nothing: the source is whoever paid, and only theirs", async () => {
+    const h = await lost();
+    // Another account opens the new server's code: it has paid for nothing, so it only sees the plans.
+    await h.open(h.fresh.claim_code, user(8));
+    expect(buttons(h.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+    await h.callback(`restore:${h.old}`, user(8));
+    expect(h.telegram.last("answerCallbackQuery")).toMatchObject({ show_alert: true });
+    // The payer's button without a fresh claim of the new license by the payer moves nothing either.
+    await h.callback(`restore:${h.old}`);
+    expect(h.telegram.last("sendMessage").text).toContain("expired");
+    expect((await h.billing.licenses.get(h.old))!.revoked_at).toBeUndefined();
+  });
+
+  test("refunded payments stay behind, and a server whose Stars all went back is no source", async () => {
+    const h = await lost();
+    await h.pay("week", "charge-w");
+    await handleUpdate(h.billing, h.telegram.api, { update_id: 9, message: { message_id: 9, from: user(), chat: dm(), refunded_payment: { telegram_payment_charge_id: "charge-w" } } } as any);
+    await h.open();
+    await h.callback(`restore:${h.old}`);
+    expect((await h.billing.licenses.payment("charge-1"))!.license).toBe(h.fresh.license_id);
+    expect((await h.billing.licenses.payment("charge-w"))!.license).toBe(h.old);
+
+    const other = await lost();
+    await handleUpdate(other.billing, other.telegram.api, { update_id: 9, message: { message_id: 9, from: user(), chat: dm(), refunded_payment: { telegram_payment_charge_id: "charge-1" } } } as any);
+    await other.open();
+    expect(buttons(other.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+  });
+
+  test("a server paid partly by another account or by card goes to support", async () => {
+    const h = await lost();
+    process.env.SUPPORT_CONTACT = "@allay_support";
+    try {
+      const stranger = payment("week", h.old, "charge-x");
+      stranger.message.from = user(9);
+      await handleUpdate(h.billing, h.telegram.api, stranger as any);
+      await h.open();
+      const offer = h.telegram.last("sendMessage");
+      expect(offer.text).toContain("partly by card or from another account");
+      expect(offer.text).toContain("Support: @allay_support");
+      expect(buttons(offer)).toEqual([`plans:${h.fresh.license_id}`]);
+      await h.callback(`restore:${h.old}`);
+      expect(h.telegram.last("sendMessage").text).toContain("only support can move it");
+      expect((await h.billing.licenses.get(h.old))!.revoked_at).toBeUndefined();
+    } finally {
+      delete process.env.SUPPORT_CONTACT;
+    }
+  });
+
+  test("won't move onto a license that renews by its own subscription, nor after the offer's 15 minutes", async () => {
+    const h = await lost();
+    await h.open();
+    h.tick(16 * 60_000);
+    await h.callback(`restore:${h.old}`);
+    expect(h.telegram.last("sendMessage").text).toContain("expired");
+    await handleUpdate(h.billing, h.telegram.api, payment("month", h.fresh.license_id, "charge-n", { is_recurring: true, is_first_recurring: true }) as any);
+    await h.open();
+    await h.callback(`restore:${h.old}`);
+    expect(h.telegram.last("sendMessage").text).toContain("renews by a subscription of its own");
+    expect((await h.billing.licenses.get(h.old))!.revoked_at).toBeUndefined();
+  });
+
+  test("three moves in 30 days per account, then support", async () => {
+    const h = await lost();
+    let from = h.old;
+    for (let i = 0; i < 3; i++) {
+      const next = await createLicense(h.billing, `Next ${i}`);
+      await h.open(next.claim_code);
+      await h.callback(`restore:${from}`);
+      expect((await h.billing.licenses.get(from))!.moved_to).toBe(next.license_id);
+      from = next.license_id;
+    }
+    const last = await createLicense(h.billing, "Last");
+    await h.open(last.claim_code);
+    await h.callback(`restore:${from}`);
+    expect(h.telegram.last("sendMessage").text).toContain("3 servers in the last 30 days");
+    expect((await h.billing.licenses.get(from))!.revoked_at).toBeUndefined();
+    h.tick(31 * DAY);
+    await h.pay("month", "charge-r", { is_recurring: true });
+    // The renewal followed three moves to the license that serves now.
+    expect((await h.billing.licenses.payment("charge-r"))!.license).toBe(from);
+  });
+
+  test("a Solo license moves like a hand-over: once in SOLO_RELEASE_DAYS", async () => {
+    process.env.SOLO_PLANS = "1";
+    try {
+      const h = await hosted();
+      const solo = await createLicense(h.billing, "Me", "solo");
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${solo.claim_code}`) as any);
+      await handleUpdate(h.billing, h.telegram.api, payment("solo_year", solo.license_id, "charge-s") as any);
+      await h.billing.licenses.update(solo.license_id, { player: "p1", released_at: h.billing.now() });
+      const fresh = await createLicense(h.billing, "Me again", "solo");
+      // A server's license is no source for a Solo one.
+      const server = await createLicense(h.billing, "A server");
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${server.claim_code}`) as any);
+      expect(buttons(h.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${fresh.claim_code}`) as any);
+      const callback = () => handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(), message: { chat: { id: 7 } }, data: `restore:${solo.license_id}` } } as any);
+      await callback();
+      expect(h.telegram.last("sendMessage").text).toContain("hand it to another player again");
+      expect((await h.billing.licenses.get(solo.license_id))!.revoked_at).toBeUndefined();
+      h.tick(settings.get("SOLO_RELEASE_DAYS") * DAY + 60_000);
+      // Past the code's 24 hours: the operator runs /allay link again.
+      const again = await refreshClaim(h.billing, (await h.billing.licenses.get(fresh.license_id))!);
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${again.claim_code}`) as any);
+      await callback();
+      expect((await h.billing.licenses.get(solo.license_id))!.moved_to).toBe(fresh.license_id);
+      // The move starts the clock again.
+      expect((await h.billing.licenses.get(fresh.license_id))!.released_at).toEqual(h.billing.now());
+    } finally {
+      delete process.env.SOLO_PLANS;
+    }
   });
 });
 

@@ -233,6 +233,9 @@ const transfer = async (deps: AllayDeps, license: LicenseRecord, code: string, r
     if (!(error instanceof TransferRefused)) return provider(error);
     if (error.code === "NOT_FOUND") return jsonError(failure("TRANSFER_NOT_FOUND", "No card subscription matches this email and order number", 404));
     if (error.code === "CARD_OFF") return jsonError(failure("CARD_OFF", "Card payments aren't set up on this backend", 503));
+    if (error.code === "RELEASE_WAIT" && error.until) {
+      return jsonError(failure("TRANSFER_RELEASE_WAIT", "This Solo license went to a new player recently", 409, { retry_at: error.until.toISOString() }));
+    }
     return jsonError(failure(`TRANSFER_${error.code}`, "This subscription can't move to this server", 409));
   }
   const moved = await billing.licenses.get(license.id);

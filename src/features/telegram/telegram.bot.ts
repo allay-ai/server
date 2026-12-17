@@ -10,6 +10,7 @@ import { sells } from "../billing/providers";
 import { methodOf } from "../billing/methods";
 import { releaseSolo } from "../billing/solo";
 import { book, refundPayment, renewing, stopRenewal, unbook } from "../billing/payments";
+import { MoveRefused, moveLicense } from "../billing/transfer";
 import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
 import { settings } from "../settings/settings";
 import { PLAN_NAMES, dateIn, fill, languageOf, textsOf } from "./telegram.texts";
@@ -81,7 +82,7 @@ const picking = new Map<number, { code: string; at: number }>();
 
 const fresh = <T extends { at: number }>(entry: T | undefined, now: number) => (entry && now - entry.at < PROMO_TTL ? entry : undefined);
 const prune = (now: number) => {
-  for (const map of [entered, awaiting, picking] as Array<Map<unknown, { at: number }>>) {
+  for (const map of [entered, awaiting, picking, restoring] as Array<Map<unknown, { at: number }>>) {
     if (map.size > 10_000) for (const [key, value] of map) if (now - value.at >= PROMO_TTL) map.delete(key);
   }
 };
@@ -192,7 +193,103 @@ const claim = async (billing: Billing, api: TelegramApi, chat: number, from: Tel
   await say(api, chat, `${fill(t.claimed, { server: serverName(license) })}`);
   const claimed = { ...license, telegram_user_id: from.id };
   if (promo) return applyPromo(billing, api, chat, from, claimed, promo);
+  const sources = await sourcesFor(billing, from.id, claimed);
+  if (sources.length) return offerRestore(billing, api, chat, from, claimed, sources);
   return showPlans(billing, api, chat, language, claimed, from.id);
+};
+
+/**
+ * Stars restore (since 7.0): an operator who lost license.key links the new server here, and this account moves what
+ * it paid for another of its servers onto it (`moveLicense`, the same move as a card receipt on the pay page). The
+ * new license is the one this account claimed last, kept here for 15 minutes, never what a button says: a button names
+ * only the source, which has to be this account's own. A stolen code of the new license moves nothing but the thief's
+ * own Stars.
+ */
+const RESTORE_TTL = 900_000;
+const MOVES_PER_30_DAYS = 3;
+const restoring = new Map<number, { license: string; at: number }>();
+
+type Source = { license: LicenseRecord; paidUntil: Date; mixed: boolean };
+
+/**
+ * The licenses [user] may move to [to]: linked to this account now, of the same kind, neither blocked nor revoked, with
+ * a window this account paid in Stars still open. Where a card or another account paid for something that runs now,
+ * the source is `mixed`, and only support moves it: nobody takes someone else's money along.
+ */
+const sourcesFor = async (billing: Billing, user: number, to: LicenseRecord): Promise<Source[]> => {
+  const now = billing.now();
+  const sources: Source[] = [];
+  for (const license of await billing.licenses.ofTelegram(user)) {
+    if (license.id === to.id || license.revoked_at || license.blocked_at || kindOf(license) !== kindOf(to)) continue;
+    const open = (await billing.licenses.grants(license.id)).filter((g) => !g.trial && g.payment && g.ends > now);
+    const live = new Set(open.map((g) => g.payment));
+    if (license.renews && license.subscription_charge_id) live.add(license.subscription_charge_id);
+    const active = (await billing.licenses.payments({ license: license.id, limit: 1000 })).filter((p) => !p.refunded_at && live.has(p.charge_id));
+    const mine = active.filter((p) => methodOf(p) === "stars" && p.telegram_user_id === user);
+    if (!mine.length) continue;
+    const quota = await quotaFor(billing, license);
+    if (!quota.active || !quota.paidUntil) continue;
+    sources.push({ license, paidUntil: quota.paidUntil, mixed: mine.length < active.length });
+  }
+  return sources;
+};
+
+const supportLine = (language: string) => {
+  const contact = settings.get("SUPPORT_CONTACT")?.trim();
+  return contact ? fill(textsOf(language).restore_support, { contact }) : undefined;
+};
+
+/** After a claim: the servers this account paid for that could move here, and the way to the plans instead. */
+const offerRestore = (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, to: LicenseRecord, sources: Source[]) => {
+  const language = languageOf(from.language_code);
+  const t = textsOf(language);
+  restoring.set(from.id, { license: to.id, at: billing.now().getTime() });
+  const support = sources.some((s) => s.mixed) ? supportLine(language) : undefined;
+  const lines = [
+    fill(t.restore_offer, { server: serverName(to) }),
+    "",
+    ...sources.map((s) => fill(s.mixed ? t.restore_mixed : t.restore_line, { server: serverName(s.license), date: dateIn(language, s.paidUntil) })),
+    ...(support ? ["", support] : []),
+  ];
+  const buttons: Button[][] = sources
+    .filter((s) => !s.mixed)
+    .map((s) => [{ text: fill(t.restore_button, { server: serverName(s.license) }).slice(0, 64), callback_data: `restore:${s.license.id}` }]);
+  buttons.push([{ text: t.restore_plans_button, callback_data: `plans:${to.id}` }]);
+  return say(api, chat, lines.join("\n"), buttons);
+};
+
+/** The `restore:<source>` button: everything is checked again, since the offer may be minutes old. */
+const restore = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, source: LicenseRecord) => {
+  const language = languageOf(from.language_code);
+  const t = textsOf(language);
+  const now = billing.now();
+  const wanted = restoring.get(from.id);
+  const to = wanted && now.getTime() - wanted.at < RESTORE_TTL ? await billing.licenses.get(wanted.license) : null;
+  // The new license is still this account's, and its code from /allay link still works.
+  if (!to || to.revoked_at || to.telegram_user_id !== from.id || !to.claim_hash || !to.claim_expires || to.claim_expires <= now) {
+    return say(api, chat, `⌛ ${t.restore_expired}`);
+  }
+  const found = (await sourcesFor(billing, from.id, to)).find((s) => s.license.id === source.id);
+  if (!found) return say(api, chat, `⚠️ ${t.unavailable}`);
+  if (found.mixed) {
+    const support = supportLine(language);
+    return say(api, chat, [fill(t.restore_mixed, { server: serverName(found.license), date: dateIn(language, found.paidUntil) }), ...(support ? [support] : [])].join("\n"));
+  }
+  if ((await billing.licenses.movedBy(from.id, new Date(now.getTime() - 30 * 86_400_000))) >= MOVES_PER_30_DAYS) return say(api, chat, `⚠️ ${t.restore_limit}`);
+  try {
+    await moveLicense(billing, found.license, to, { telegram: from.id });
+  } catch (error) {
+    if (!(error instanceof MoveRefused)) throw error;
+    if (error.code === "RELEASE_WAIT" && error.until) return say(api, chat, `⏳ ${fill(t.release_wait, { date: dateIn(language, error.until) })}`);
+    if (error.code === "ALREADY_RENEWING") return say(api, chat, `⚠️ ${fill(t.restore_busy, { server: serverName(to) })}`);
+    return say(api, chat, `⚠️ ${t.unavailable}`);
+  }
+  restoring.delete(from.id);
+  const moved = (await billing.licenses.get(to.id)) ?? to;
+  const quota = await quotaFor(billing, moved);
+  return say(api, chat, fill(t.restore_done, { from: serverName(found.license), server: serverName(moved), date: dateIn(language, quota.paidUntil ?? found.paidUntil) }), [
+    [{ text: t.servers_button, callback_data: "list" }],
+  ]);
 };
 
 /** A server goes to another Telegram account: the previous one's renewal stops, and it hears why. */
@@ -337,6 +434,7 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
     return applyPromo(billing, api, chat, query.from, license, wanted.code);
   }
   if (action === "release") return release(billing, api, chat, language, license);
+  if (action === "restore") return restore(billing, api, chat, query.from, license);
   if (action === "stop" || action === "resume") {
     const payment = license.subscription_charge_id ? await billing.licenses.payment(license.subscription_charge_id) : null;
     // A card subscription stops in the card provider's portal, never here.

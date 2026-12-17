@@ -41,6 +41,14 @@ export interface LicenseDocument {
    * license, and for notices the terms or a breach require. Never for marketing, never logged; it goes with the license.
    */
   payer_email?: string;
+  /**
+   * Since 7.0: the license this one's subscription moved to when license.key was lost (`billing/transfer.ts`). A Stars
+   * renewal still names this license in its payload, which Telegram never changes, so `book()` follows this link.
+   */
+  moved_to?: string;
+  moved_at?: Date;
+  /** Since 7.0: the Telegram account that moved it in the bot, for its limit of moves in 30 days. */
+  moved_by?: number;
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -67,6 +75,9 @@ const licenseSchema = new Schema<LicenseDocument>({
   trial_grant: String,
   max_players: Number,
   payer_email: { type: String, maxlength: 320, index: { sparse: true } },
+  moved_to: String,
+  moved_at: Date,
+  moved_by: { type: Number, index: { sparse: true } },
 });
 
 /** One budget window a payment opened: dollars the server may spend between `starts` and `ends`. */
