@@ -316,6 +316,73 @@ export interface License {
   revoked_at: string | null;
 }
 
+/** A tier a budget runs on (Allay Server 6.37): Basic, Advanced, or one from allay.toml. */
+export interface TierOption {
+  id: string;
+  name: string;
+}
+
+/** A promo code (Allay Server 6.37). */
+export interface Promo {
+  code: string;
+  batch: string | null;
+  kind: "percent" | "amount" | "gift";
+  percent: number | null;
+  eur: number | null;
+  stars: number | null;
+  gift: { days: number; budget: number; tier: string } | null;
+  plans: string[];
+  renewals: boolean;
+  max_uses: number | null;
+  per_license: number;
+  uses: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  disabled_at: string | null;
+  state: "active" | "scheduled" | "expired" | "used_up" | "disabled";
+  polar: { live: boolean; sandbox: boolean };
+  note: string | null;
+  created_at: string;
+  created_by: string;
+}
+
+export interface PromoList {
+  promos: Promo[];
+  total: number;
+  page: number;
+  limit: number;
+  tiers: TierOption[];
+  plans: Array<{ id: string; kind: "server" | "solo"; tier: string }>;
+}
+
+export interface PromoUse {
+  license: string;
+  at: string;
+  method: "stars" | "card" | "gift";
+  plan: string | null;
+}
+
+/** A license's personal offer (Allay Server 6.37). */
+export interface Offer {
+  id: string;
+  plan: string;
+  kind: "server" | "solo";
+  tier: string;
+  days: number;
+  budget: number;
+  cap: number | null;
+  renews: boolean;
+  stars: number | null;
+  eur: number | null;
+  names: Record<string, string> | null;
+  note: string | null;
+  open: boolean;
+  created_at: string;
+  created_by: string;
+  expires_at: string | null;
+  withdrawn_at: string | null;
+}
+
 /** The trials' shared windows (Allay Server 6.37). */
 export interface TrialPressure {
   on: boolean;

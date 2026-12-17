@@ -20,6 +20,7 @@ import {
   Settings,
   Sparkles,
   Sun,
+  TicketPercent,
   UserCog,
   Users,
   Waypoints,
@@ -60,6 +61,7 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
       { to: "/billing", label: "nav.revenue", icon: CreditCard, hosted: true },
       { to: "/licenses", label: "nav.licenses", icon: KeyRound, hosted: true },
       { to: "/payments", label: "nav.payments", icon: Receipt, hosted: true },
+      { to: "/promos", label: "nav.promos", icon: TicketPercent, hosted: true },
     ],
   },
   {

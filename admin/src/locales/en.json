@@ -16,7 +16,8 @@
     "manage": "Manage",
     "settings": "Settings",
     "accounts": "Accounts",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "promos": "Promo codes"
   },
   "layout": {
     "version": "Allay Server {{version}}",
@@ -59,7 +60,11 @@
     "solo_month": "Solo month",
     "solo_year": "Solo year",
     "infinity": "Infinity",
-    "trial": "Trial"
+    "trial": "Trial",
+    "advanced_month": "Advanced month",
+    "advanced_year": "Advanced year",
+    "solo_advanced_month": "Solo Advanced month",
+    "solo_advanced_year": "Solo Advanced year"
   },
   "licenseKinds": {
     "server": "Server",
@@ -677,7 +682,8 @@
       "fitsNow": "A new trial fits now.",
       "fitsAt": "The next trial fits {{when}}.",
       "never": "A window is smaller than one trial, so no new trial starts."
-    }
+    },
+    "tierHint": "Questions run on the best tier that still has money; the trial always runs on Basic."
   },
   "payments": {
     "title": "Payments",
@@ -994,7 +1000,11 @@
       "player.erase": "erased",
       "player.reset": "cleared the session of",
       "player.block": "blocked",
-      "player.unblock": "unblocked"
+      "player.unblock": "unblocked",
+      "offer.create": "made a personal offer for",
+      "offer.withdraw": "withdrew a personal offer of",
+      "promo.create": "made promo codes",
+      "promo.edit": "changed the promo code"
     },
     "area": "Area",
     "actor": "Who",
@@ -1007,7 +1017,9 @@
       "player": "Players",
       "license": "Licenses",
       "payment": "Payments",
-      "run": "Opened runs"
+      "run": "Opened runs",
+      "offer": "Offers",
+      "promo": "Promo codes"
     }
   },
   "profile": {
@@ -1024,5 +1036,130 @@
       "current": "Enter your current password.",
       "wrong": "The current password is wrong."
     }
+  },
+  "promos": {
+    "title": "Promo codes",
+    "description": "Codes that lower a plan's price or give days and a budget outright. Payers enter them on the pay page or in the bot.",
+    "search": "Search by code or batch",
+    "none": "No promo codes yet.",
+    "create": "Make codes",
+    "createTitle": "New promo code",
+    "createText": "One code you name, or a batch of random ones to hand out one by one.",
+    "batch": "A batch of random codes",
+    "batchHint": "Eight letters and digits after the prefix, without 0, O, 1, or I.",
+    "prefix": "Prefix",
+    "prefixHint": "Up to 12 letters and digits, optional.",
+    "count": "How many",
+    "code": "Code",
+    "codeHint": "3–32 letters and digits. Case, spaces, and dashes don't matter.",
+    "kind": "What it does",
+    "kinds": {
+      "percent": "A percentage off",
+      "amount": "An amount off",
+      "gift": "A gift without payment"
+    },
+    "percent": "Percent off",
+    "eur": "Euros off a card price",
+    "starsOff": "Stars off a Stars price",
+    "tier": "Tier",
+    "plans": "Plans",
+    "plansHint": "None picked: every plan on sale. Personal offers are never discounted.",
+    "allPlans": "Every plan on sale",
+    "renewals": "Card renewals keep the discount",
+    "renewalsHint": "Off: only the first card payment is cheaper. A Stars subscription keeps its price on every renewal either way.",
+    "maxUses": "Uses in total",
+    "maxUsesHint": "Empty: no limit.",
+    "perLicense": "Uses per license",
+    "startsAt": "Starts",
+    "endsAt": "Ends",
+    "now": "At once",
+    "never": "Never",
+    "note": "Note",
+    "noteHint": "For admins only: who it's for and why.",
+    "made_one": "Made a code",
+    "made_other": "Made {{count}} codes",
+    "madeTitle_one": "{{count}} code made",
+    "madeTitle_other": "{{count}} codes made",
+    "madeText": "Copy them now and hand them out. The list stays in the panel, the audit log names only the batch.",
+    "codes": "Codes",
+    "copy": "Copy",
+    "copied": "Copied",
+    "valuePercent": "{{percent}}% off",
+    "valueAmount": "{{amount}} off",
+    "valueGift": "{{days}} days, {{usd}} on {{tier}}",
+    "stars": "{{stars}} Stars",
+    "or": " or ",
+    "usesOf": "{{uses}} of {{max}}",
+    "state": {
+      "active": "Active",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "used_up": "Used up",
+      "disabled": "Disabled"
+    },
+    "columns": {
+      "code": "Code",
+      "value": "Value",
+      "state": "State",
+      "uses": "Uses",
+      "ends": "Ends",
+      "at": "When",
+      "license": "License",
+      "method": "How"
+    },
+    "methods": {
+      "stars": "Stars",
+      "card": "Card",
+      "gift": "Gift"
+    },
+    "polar": "Polar's discount",
+    "polarNone": "Not made yet",
+    "createdBy": "Made by",
+    "batchId": "Batch",
+    "usesTitle": "Uses",
+    "noUses": "Nobody used it yet.",
+    "disable": "Disable",
+    "disableTitle": "Disable this code?",
+    "disableText": "Nobody can use it from now on. Card renewals Polar already discounts keep their price.",
+    "disabled": "The code is disabled",
+    "enable": "Enable",
+    "enableTitle": "Enable this code again?",
+    "enableText": "It works again within its dates and limits.",
+    "enabled": "The code works again"
+  },
+  "offers": {
+    "title": "Personal offers",
+    "description": "A plan of this license's own: shown on its pay page and in the bot, paid by card and in Stars.",
+    "none": "No offers for this license.",
+    "create": "Make an offer",
+    "createTitle": "New personal offer",
+    "createText": "Pick the tier, the period, the budget, and a price in Stars, euros, or both.",
+    "daysHint": "30 renews in Stars and by card, 365 by card only.",
+    "budget": "Budget, $",
+    "cap": "At most per 30 days, $",
+    "capHint": "Optional, for a long period.",
+    "stars": "Price in Stars",
+    "eur": "Price in euros",
+    "renews": "Renews by itself",
+    "renewsHint": "Off: paid once.",
+    "name": "Name for the payer",
+    "nameHint": "Empty: “Personal offer” in their language.",
+    "expiresAt": "On sale until",
+    "made": "The offer is on sale",
+    "stockName": "Personal offer",
+    "summary": "{{tier}}, {{days}} days, {{usd}}",
+    "renewsShort": "renews",
+    "columns": {
+      "offer": "Offer",
+      "price": "Price",
+      "state": "State"
+    },
+    "open": "On sale",
+    "expired": "Expired",
+    "withdrawnOn": "Withdrawn {{date}}",
+    "withdraw": "Withdraw",
+    "withdrawTitle": "Withdraw this offer?",
+    "withdrawText": "It sells no more. What it sold renews and reads as before.",
+    "withdrawn": "The offer is withdrawn"
   }
 }

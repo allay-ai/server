@@ -21,7 +21,9 @@ import { api, post } from "@/lib/api";
 import { date, dateTime, list, moneyList, number, relative, usd } from "@/lib/format";
 import { showErrors } from "@/lib/forms";
 import { useCan } from "@/lib/session";
-import type { CardOwed, License, Payment, ServerSummary, TrialPressure } from "@/lib/types";
+import type { CardOwed, License, Payment, ServerSummary, TierOption, TrialPressure } from "@/lib/types";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OffersCard } from "./commerce";
 import { cn } from "@/lib/utils";
 import { PaymentsTable } from "./payments";
 import { SearchBox } from "./players";
@@ -252,14 +254,15 @@ const editSchema = z.object({
   language: z.string().trim().regex(/^([a-z]{2,3}(-[a-z0-9]{2,8})?)?$/i, "licenses.errors.language"),
 });
 
-const GrantDialog = ({ id, onDone }: { id: string; onDone: () => Promise<void> }) => {
+const GrantDialog = ({ id, tiers, onDone }: { id: string; tiers: TierOption[]; onDone: () => Promise<void> }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [tier, setTier] = useState("basic");
   const form = useForm<{ usd: string; days: string }, unknown, { usd: number; days: number }>({ resolver: zodResolver(grantSchema), defaultValues: { usd: "1", days: "30" } });
   const { errors, isSubmitting } = form.formState;
   const submit = form.handleSubmit(async (values) => {
     try {
-      await post(`/licenses/${encodeURIComponent(id)}/grant`, values);
+      await post(`/licenses/${encodeURIComponent(id)}/grant`, { ...values, tier });
       toast.success(t("licenses.granted", { usd: usd(values.usd) }));
       setOpen(false);
       await onDone();
@@ -287,6 +290,22 @@ const GrantDialog = ({ id, onDone }: { id: string; onDone: () => Promise<void> }
           <FormField id="days" label={t("licenses.days")} error={errors.days && t(errors.days.message!)}>
             <Input id="days" inputMode="numeric" {...form.register("days")} />
           </FormField>
+          {tiers.length > 1 && (
+            <FormField id="grant-tier" label={t("promos.tier")} hint={t("licenses.tierHint")}>
+              <Select value={tier} onValueChange={setTier}>
+                <SelectTrigger id="grant-tier" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {tiers.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
               {t("licenses.grant")}
@@ -550,11 +569,15 @@ interface LicenseDetail {
     /** A year's pool (6.37): at most this per 30 days, and what the current 30 days spent. */
     cap: number | null;
     cap_spent: number | null;
+    /** The tier its money runs questions on (6.37). */
+    tier?: string;
   }>;
   /** Admins only: what trials keep about the license's servers. */
   prints: Array<{ at: string; name: string | null; motd: string | null; max_players: number | null; address: boolean }>;
   payments: Payment[];
   servers: ServerSummary[];
+  /** The tiers a hand-given budget or an offer may run on (6.37). */
+  tiers?: TierOption[];
 }
 
 /** One kind of action on a license: a title, a line on what it does, and its buttons. */
@@ -753,7 +776,7 @@ export const LicensePage = () => {
               <div className="grid gap-3 md:grid-cols-2">
                 {!license.revoked_at && (
                   <ActionGroup icon={Wallet} title={t("licenses.budgetGroup")} text={t("licenses.budgetGroupText")}>
-                    <GrantDialog id={id} onDone={refresh} />
+                    <GrantDialog id={id} tiers={data.tiers ?? []} onDone={refresh} />
                     <ExtendDialog id={id} onDone={refresh} />
                     <Confirm
                       label={
@@ -834,6 +857,7 @@ export const LicensePage = () => {
               </div>
             </section>
           )}
+          <OffersCard license={id} tiers={data.tiers ?? []} revoked={!!license.revoked_at} />
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">{t("licenses.servers")}</h2>
             {data.servers.length === 0 ? (
@@ -874,6 +898,11 @@ export const LicensePage = () => {
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           {g.payment ? t("licenses.fromPayment") : g.trial ? t(g.shared ? "licenses.fromSharedTrial" : "licenses.fromTrial") : t("licenses.byHand")}
+                          {g.tier && g.tier !== "basic" && (
+                            <Badge variant="outline" className="ml-2">
+                              {data.tiers?.find((x) => x.id === g.tier)?.name ?? g.tier}
+                            </Badge>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

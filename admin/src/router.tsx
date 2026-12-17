@@ -11,6 +11,7 @@ import { DashboardPage } from "@/pages/dashboard";
 import { LicensePage, LicensesPage } from "@/pages/licenses";
 import { LoginPage } from "@/pages/login";
 import { PaymentsPage } from "@/pages/payments";
+import { PromosPage } from "@/pages/commerce";
 import { PlayerPage, PlayersPage } from "@/pages/players";
 import { ProfilePage } from "@/pages/profile";
 import { RecoverPage } from "@/pages/recover";
@@ -118,6 +119,12 @@ const licenses = createRoute({
 });
 const license = page("/licenses/$id", LicensePage);
 const payments = page("/payments", PaymentsPage);
+const promos = createRoute({
+  getParentRoute: () => app,
+  path: "/promos",
+  validateSearch: z.object({ search: z.string().optional(), page: z.number().int().min(0).catch(0).optional() }),
+  component: PromosPage,
+});
 const settings = page("/settings", SettingsPage);
 const accounts = page("/accounts", AccountsPage);
 const audit = page("/audit", AuditPage);
@@ -127,7 +134,7 @@ const tree = root.addChildren([
   setup,
   recover,
   login,
-  app.addChildren([dashboard, players, player, runs, run, servers, server, traces, trace, revenue, licenses, license, payments, settings, accounts, audit, profile]),
+  app.addChildren([dashboard, players, player, runs, run, servers, server, traces, trace, revenue, licenses, license, payments, promos, settings, accounts, audit, profile]),
 ]);
 
 export const router = createRouter({
