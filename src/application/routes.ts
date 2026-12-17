@@ -106,6 +106,8 @@ export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
           "/api/v2/pay/:claim/checkout": h.handlePay(deps),
           "/api/v2/pay/:claim/release": h.handlePay(deps),
           "/api/v2/pay/:claim/transfer": h.handlePay(deps),
+          // Since 6.37: a gift promo code.
+          "/api/v2/pay/:claim/redeem": h.handlePay(deps),
         }
       : {}),
     ...(h.handleAdminInit ? { "/api/v2/admin/init": h.handleAdminInit(deps) } : {}),

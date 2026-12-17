@@ -53,7 +53,7 @@ const PUBLIC = new Set([
   `GET /api/v2/exports/${"x".repeat(43)}`,
   // The site's pay page: a claim code of 12 random bytes in the path is the key, for 24 hours; anything else is 404.
   `GET /api/v2/pay/${"x".repeat(16)}`,
-  ...["checkout", "release", "transfer"].map((action) => `POST /api/v2/pay/${"x".repeat(16)}/${action}`),
+  ...["checkout", "release", "transfer", "redeem"].map((action) => `POST /api/v2/pay/${"x".repeat(16)}/${action}`),
   // The panel's sign-in, setup, and recovery: a password or a one-time code, behind the login limiter.
   ...ADMIN_ROUTES.filter((r) => r.access === "public").map((r) => `${r.method} /api/admin${r.path}`),
 ]);
