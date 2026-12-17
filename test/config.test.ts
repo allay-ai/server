@@ -133,6 +133,11 @@ describe("one schema", () => {
     expect(s.get("PAYMENT_PROVIDERS")).toBe("none");
     expect(s.get("TELEGRAM_ADMIN_IDS")).toBe("1, 2");
     expect(s.get("TRUSTED_PROXIES")).toBe("10.0.0.0/8, ::1");
+    // Top-up presets (since 7.0): numbers, and an empty list offers none.
+    const t = settingsWith("[topups]\ncard_presets = [7.5, 14]\nstars_presets = []\nmarkup = 1.2");
+    expect(t.get("TOPUP_CARD_PRESETS")).toBe("7.5, 14");
+    expect(t.get("TOPUP_STARS_PRESETS")).toBe("none");
+    expect(t.get("TOPUP_MARKUP")).toBe(1.2);
   });
 
   test("ALLAY__ variables set any path, plans included, and a wrong path stops the start", () => {
@@ -276,7 +281,8 @@ describe("plans in allay.toml", () => {
     expect(() => toml("[plans.pro]\ndays = 30\nbudget = 5\nprice = 3")).toThrow("plans.pro.price: unknown key");
     expect(() => toml("[plans.pro]\ndays = 30\nbudget = 5\npolar = { price = 3, product = \"nope\" }")).toThrow("plans.pro.polar.product: must be a UUID");
     expect(() => toml("[plans.Pro]\ndays = 30\nbudget = 5")).toThrow("a plan's id");
-    expect(() => toml("[plans.infinity]\ndays = 30\nbudget = 5")).toThrow("not infinity");
+    expect(() => toml("[plans.infinity]\ndays = 30\nbudget = 5")).toThrow("neither infinity nor topup");
+    expect(() => toml("[plans.topup]\ndays = 30\nbudget = 5")).toThrow("neither infinity nor topup");
     expect(() => toml("[plans.month]\ndays = 31")).toThrow("plans.month.days: a built-in plan's days is fixed");
     expect(() => toml("[plans.pro]\ndays = 30.5\nbudget = 5")).toThrow("whole number");
     expect(() => toml("[plans.pro]\ndays = 30\nbudget = 5\nname = { english = \"x\" }")).toThrow("a table of languages");

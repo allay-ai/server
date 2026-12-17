@@ -24,7 +24,8 @@ export interface Credit {
 }
 
 export const creditsOf = (windows: GrantRecord[], payments: Map<string, PaymentRecord>, now: Date): Credit[] => {
-  const paid = windows.filter((g) => !g.trial && g.payment && payments.has(g.payment));
+  // A top-up isn't part of a plan: it stays through a switch, on its own tier, for its year (TASK-10.6).
+  const paid = windows.filter((g) => !g.trial && !g.topup && g.payment && payments.has(g.payment));
   // A payment's price splits over the windows it bought, never over the bonus a switch put next to them.
   const count = new Map<string, number>();
   for (const g of paid) if (!g.bonus_from) count.set(g.payment!, (count.get(g.payment!) ?? 0) + 1);
@@ -75,7 +76,7 @@ export interface Switch {
  */
 export const switchOf = async (billing: Billing, license: LicenseRecord, plan: Pick<Plan, "id" | "stars" | "eur" | "budget">, now: Date, except?: string): Promise<Switch | null> => {
   if (!license.plan || license.plan === plan.id) return null;
-  const windows = (await billing.licenses.grants(license.id)).filter((g) => !g.trial && g.payment && g.payment !== except && g.ends > now);
+  const windows = (await billing.licenses.grants(license.id)).filter((g) => !g.trial && !g.topup && g.payment && g.payment !== except && g.ends > now);
   const payments = new Map<string, PaymentRecord>();
   for (const id of new Set(windows.map((g) => g.payment!))) {
     const p = await billing.licenses.payment(id);

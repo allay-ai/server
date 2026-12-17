@@ -1,6 +1,6 @@
 import type { GrantRecord } from "../../infrastructure/billing/licenses";
 import { settings } from "../settings/settings";
-import { DEFAULT_TIER, leftIn } from "./plans";
+import { DEFAULT_TIER, leftIn, usable } from "./plans";
 
 /**
  * Tiers (since 7.0, decision-9): which models a plan buys. Basic runs on the backend's own models (OPENROUTER_API_MODEL,
@@ -92,7 +92,7 @@ export const tierOfGrant = (grant: Pick<GrantRecord, "tier">) => grant.tier ?? D
 export const runningTier = (grants: GrantRecord[], now: Date): Tier => {
   const all = tiers();
   const rank = (id: string) => all.find((tier) => tier.id === id)?.rank ?? 0;
-  const funded = grants.filter((g) => g.starts <= now && now < g.ends && leftIn(g, now) > 0).map(tierOfGrant);
+  const funded = usable(grants, now).filter((g) => leftIn(g, now) > 0).map(tierOfGrant);
   const best = funded.sort((a, b) => rank(b) - rank(a))[0];
   return tierOf(best);
 };

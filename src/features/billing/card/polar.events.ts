@@ -1,7 +1,7 @@
 import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
 import { logger } from "../../../shared/logging/logger";
 import type { Billing } from "../billing";
-import { type Booking, book, record, subscriptionOf, unbook } from "../payments";
+import { type Booking, book, bookTopup, record, subscriptionOf, unbook } from "../payments";
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";
 import { countUse } from "../promos";
@@ -56,7 +56,40 @@ const licenseOfSubscription = async (billing: Billing, subscription: string): Pr
  * beats the metadata, since a subscription moved to a new license (`billing/transfer.ts`) keeps the old one's id in Polar.
  * The product, when it's one of ours, says the plan rather than the metadata.
  */
+/**
+ * A top-up's `order.paid` (since 7.0, TASK-10.6): the checkout's metadata names the license, the cents it asked, and the
+ * dollars they buy. An order for less than it asked (it can't be: no discounts) buys its share of them.
+ */
+const paidTopup = async (billing: Billing, order: PolarOrder, metadata: Record<string, unknown>) => {
+  const license = text(metadata.license);
+  const asked = Number(metadata.topup_cents);
+  const usd = Number(metadata.topup_usd);
+  if (!license || !(asked > 0) || !(usd > 0)) return void logger.warn(`Polar order ${order.id} is a top-up without its numbers; left alone`);
+  // Polar charges the euros the checkout priced; an amount in another currency can't be compared with them.
+  const total = typeof order.total_amount === "number" && (order.currency ?? "eur").toLowerCase() === "eur" ? order.total_amount : asked;
+  const share = Math.min(1, total / asked);
+  if (share < 1) logger.warn(`Polar order ${order.id} paid less than its top-up asked; it buys its share`);
+  const booked = await bookTopup(billing, {
+    method: "card",
+    charge_id: order.id,
+    license,
+    plan: "topup",
+    stars: 0,
+    ...(typeof order.total_amount === "number" ? { amount: order.total_amount } : {}),
+    ...(order.currency ? { currency: order.currency.toUpperCase() } : {}),
+    ...(text(order.customer_id) ? { customer: text(order.customer_id) } : {}),
+    topup: Math.floor(usd * share * 100) / 100,
+    recurring: false,
+    first: false,
+    owner: true,
+  });
+  // The card payer's email, as for a plan (decision-7), where the license has none yet.
+  const email = emailOf(order.customer?.email);
+  if (booked.kind === "booked" && email && !booked.license.payer_email) await billing.licenses.update(booked.license.id, { payer_email: email });
+};
+
 const paid = async (billing: Billing, order: PolarOrder) => {
+  if (order.metadata?.kind === "topup" && !order.subscription_id) return paidTopup(billing, order, order.metadata);
   const subscription = text(order.subscription_id);
   const known = subscription ? await billing.licenses.bySubscription(subscription) : null;
   const metadata = order.metadata ?? {};

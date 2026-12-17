@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AllayDeps } from "../src/agent/allay";
-import { CARD_TOPUPS, accountOf, bonusFor, creditsOf, licenseView, starTopupUsd } from "../src/features/billing/account";
+import { accountOf, bonusFor, cardTopupUsd, creditsOf, licenseView, starTopupUsd } from "../src/features/billing/account";
 import { type Billing, charge, createLicense, statusOf } from "../src/features/billing/billing";
 import type { PolarApi } from "../src/features/billing/card/polar.client";
 import { handleLicense } from "../src/features/billing/license.controller";
@@ -118,17 +118,18 @@ describe("what a server may buy (GET /api/v2/license)", () => {
     expect(plans.find((p: any) => p.id === "advanced_year").switch).toEqual({ bonus_percent: 240, limit_percent: 907 });
   });
 
-  test("top-ups show as a share of the plan's limit, card and Stars, and don't sell before TASK-10.6", async () => {
+  test("top-ups show as a share of the plan's limit, card and Stars, and sell (TASK-10.6)", async () => {
     const s = await setup();
     await s.pay("month", { stars: 500 });
     const { topups } = await s.get();
-    expect(topups.available).toBe(false);
+    expect(topups.available).toBe(true);
     expect(topups.tier).toBe("basic");
     expect(topups.presets).toEqual([
-      ...CARD_TOPUPS.map((p) => ({ method: "card", eur: p.eur, percent: Math.round((p.usd / 3) * 100) })),
+      ...[7.5, 14, 27, 66.5].map((eur) => ({ method: "card", eur, percent: Math.round((cardTopupUsd(eur) / 3) * 100) })),
       ...[250, 500, 1000, 2500].map((n) => ({ method: "stars", stars: n, percent: Math.round((starTopupUsd(n) / 3) * 100) })),
     ]);
-    expect(topups.presets[0].percent).toBe(167);
+    // €7.50 leaves $6.07 after VAT and Polar, which buy $5.27 at ×1.15: 176 % of a month's $3.
+    expect(topups.presets[0].percent).toBe(176);
     expect(topups.presets[4].percent).toBe(94);
   });
 

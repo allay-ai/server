@@ -303,6 +303,7 @@ export const billingRoutes: Route[] = [
             starts: iso(g.starts),
             ends: iso(g.ends),
             trial: !!g.trial,
+            topup: !!g.topup,
             shared: g.license !== license.id,
             tier: g.tier ?? DEFAULT_TIER,
             // A year's pool (7.0): at most `cap` per 30 days from its start, `cap_spent` in the current 30 days.
@@ -452,7 +453,8 @@ export const billingRoutes: Route[] = [
       if (!input.success) return error(400, "BAD_REQUEST", "Give days (1–366)");
       const now = ctx.deps.billing.now();
       const grants = await ctx.deps.billing.licenses.grants(license.id);
-      const last = grants.filter((g) => g.ends > now).sort((a, b) => b.ends.getTime() - a.ends.getTime())[0];
+      // A top-up's year isn't the plan's end (TASK-10.6).
+      const last = grants.filter((g) => g.ends > now && !g.topup).sort((a, b) => b.ends.getTime() - a.ends.getTime())[0];
       if (!last) return error(409, "NOT_ACTIVE", "Nothing is paid now; grant a budget instead");
       const ends = new Date(last.ends.getTime() + input.data.days * DAY);
       await ctx.deps.billing.licenses.moveEnd(last.id, ends);

@@ -142,7 +142,8 @@ const checkTier = (id: string, tier: unknown, where: string) => {
 const RANGES: Record<string, [number, number, boolean]> = { days: [1, 3_650, true], budget: [0.01, 100_000, false], cap: [0.01, 100_000, false], questions: [0, 10_000_000, true] };
 
 const checkPlan = (id: string, plan: unknown, where: string, tiers: string[]) => {
-  if (!PLAN_ID.test(id) || id === "infinity") throw new ConfigError(`${where}: a plan's id is 2–32 lower-case letters, digits, and _, starting with a letter, and not infinity`);
+  // infinity is granted by hand, and topup names a top-up's payments (since 7.0).
+  if (!PLAN_ID.test(id) || id === "infinity" || id === "topup") throw new ConfigError(`${where}: a plan's id is 2–32 lower-case letters, digits, and _, starting with a letter, and neither infinity nor topup`);
   if (!isTable(plan)) throw typeError(where, "a table");
   const builtIn = BUILT_IN_PLANS.includes(id);
   if (!builtIn) for (const key of ["days", "budget"]) if (plan[key] === undefined) throw new ConfigError(`${where}.${key}: a plan of your own needs it`);

@@ -4,7 +4,8 @@ import { logger } from "../../shared/logging/logger";
 import { starsMethod } from "../telegram/telegram.method";
 import { type Billing, quotaFor } from "./billing";
 import { type PaymentMethod, type PaymentMethodId, methodOf } from "./methods";
-import { DEFAULT_TIER, type Plan, windowsFor } from "./plans";
+import { DEFAULT_TIER, type Plan, planOf, windowsFor } from "./plans";
+import { TOPUP_DAYS, TOPUP_PLAN, topupBase } from "./topups";
 import { resolvePlan } from "./offers";
 import { closeSwitched, switchOf } from "./switch";
 
@@ -84,6 +85,8 @@ export interface Booking {
   subscription?: string;
   customer?: string;
   telegram_user_id?: number;
+  /** A top-up (since 7.0, TASK-10.6): the dollars of budget it buys; `bookTopup` books it. */
+  topup?: number;
   /** Part of a subscription, the first payment or a renewal. */
   recurring: boolean;
   /** The first payment of a subscription. */
@@ -113,6 +116,7 @@ const recordOf = (booking: Booking, at: Date): PaymentRecord => ({
   ...(booking.subscription ? { subscription: booking.subscription } : {}),
   ...(booking.customer ? { customer: booking.customer } : {}),
   ...(booking.telegram_user_id !== undefined ? { telegram_user_id: booking.telegram_user_id } : {}),
+  ...(booking.topup !== undefined ? { topup: booking.topup } : {}),
   at,
   recurring: booking.recurring,
 });
@@ -198,6 +202,38 @@ export const book = async (billing: Billing, delivered: Booking): Promise<Booked
   paymentMade(`license:${license.id}`, plan.id, booking.stars, renewal ? "renewal" : "payment");
   const after = await quotaFor(billing, license);
   return { kind: "booked", license: (await billing.licenses.get(license.id)) ?? license, plan, renewal, paidUntil: after.paidUntil ?? now };
+};
+
+export type ToppedUp =
+  | { kind: "booked"; license: LicenseRecord; usd: number; tier: string; ends: Date }
+  | { kind: "again" }
+  | { kind: "returned" };
+
+/**
+ * Books a top-up once per charge id (since 7.0, TASK-10.6): a window of its dollars on the tier of the plan paid for
+ * now, for TOPUP_DAYS, marked `topup`. It changes neither the license's plan nor its end, renewal, or subscription. A
+ * payment for a license that's gone goes back, as a plan's does; one that comes after the plan ended still opens its
+ * window, which waits for the next plan.
+ */
+export const bookTopup = async (billing: Billing, delivered: Booking & { topup: number }): Promise<ToppedUp> => {
+  const license = await servingLicense(billing, delivered.license);
+  if (!license || license.revoked_at || !(delivered.topup > 0)) {
+    await giveBack(billing, { ...delivered, plan: TOPUP_PLAN, recurring: false });
+    return { kind: "returned" };
+  }
+  const now = billing.now();
+  const base = (await topupBase(billing, license)) ?? (license.plan ? planOf(license.plan) : undefined);
+  const tier = base?.tier ?? DEFAULT_TIER;
+  const ends = new Date(now.getTime() + TOPUP_DAYS * 86_400_000);
+  const booking = { ...delivered, license: license.id, plan: TOPUP_PLAN, recurring: false, first: false };
+  const fresh = await billing.licenses.pay(recordOf(booking, now), [
+    { budget: delivered.topup, starts: now, ends, topup: true, ...(tier !== DEFAULT_TIER ? { tier } : {}) },
+  ]);
+  if (!fresh) return { kind: "again" };
+  await billing.licenses.update(license.id, { last_payment_at: now });
+  logger.info(`License ${license.id} topped up ${booking.method === "card" ? "by card" : `with ${booking.stars} Stars`}`);
+  paymentMade(`license:${license.id}`, TOPUP_PLAN, booking.stars, "payment");
+  return { kind: "booked", license: (await billing.licenses.get(license.id)) ?? license, usd: delivered.topup, tier, ends };
 };
 
 /**

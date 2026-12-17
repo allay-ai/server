@@ -11,6 +11,7 @@ import { eurWith, starsWith } from "./promos";
 import { sells } from "./providers";
 import { bonusFor, creditsOf } from "./switch";
 import { runningTier } from "./tiers";
+import { cardPresets, cardTopupUsd, starPresets, starTopupUsd, topupRoom } from "./topups";
 
 export { type Credit, bonusFor, creditsOf } from "./switch";
 
@@ -32,24 +33,7 @@ export const limitOf = (plan: Pick<Plan, "budget" | "cap">) => plan.cap ?? plan.
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 
-/**
- * Top-ups (decision-10): bought only on top of a paid plan, for its tier, priced so that the money that stays is the
- * budget × 1.15. By card the presets are rounded up from that: €7.50 → $5, €14 → $10, €27 → $20, €66.50 → $50. In Stars
- * the budget is what the Stars bring (STAR_USD) ÷ 1.15. TASK-10.6 sells them; until then they show, but don't sell.
- */
-export const TOPUP_MARKUP = 1.15;
-export const CARD_TOPUPS = [
-  { eur: 7.5, usd: 5 },
-  { eur: 14, usd: 10 },
-  { eur: 27, usd: 20 },
-  { eur: 66.5, usd: 50 },
-] as const;
-export const STAR_TOPUPS = [250, 500, 1000, 2500] as const;
-/** Whether the backend sells top-ups yet; TASK-10.6 opens them. */
-export const TOPUPS_SOLD = false;
-
-/** What a top-up of [stars] adds, in dollars. */
-export const starTopupUsd = (stars: number) => (stars * settings.get("STAR_USD")) / TOPUP_MARKUP;
+export { cardTopupUsd, starTopupUsd } from "./topups";
 
 /** What a plan costs this license now: Stars in the bot, euros by card; null where that way doesn't sell it now. */
 export interface PlanOffer {
@@ -98,13 +82,13 @@ export const accountOf = async (billing: Billing, license: LicenseRecord, option
   const card = !!billing.polar && sells("polar") && !starsOnly;
 
   // The paid windows open now, which a switch and a top-up stand on.
-  const ids = [...new Set(windows.filter((g) => !g.trial && g.payment && g.ends > now).map((g) => g.payment!))];
+  const ids = [...new Set(windows.filter((g) => !g.trial && !g.topup && g.payment && g.ends > now).map((g) => g.payment!))];
   const payments = new Map<string, PaymentRecord>();
   for (const id of ids) {
     const p = await billing.licenses.payment(id);
     if (p && !p.refunded_at) payments.set(id, p);
   }
-  const paidOpen = windows.some((g) => !g.trial && g.payment && payments.has(g.payment) && g.starts <= now && now < g.ends);
+  const paidOpen = windows.some((g) => !g.trial && !g.topup && g.payment && payments.has(g.payment) && g.starts <= now && now < g.ends);
   const current = paidOpen && license.plan ? (sold.find((p) => p.id === license.plan) ?? planOf(license.plan)) : undefined;
   const credits = current ? creditsOf(windows, payments, now) : [];
 
@@ -146,13 +130,18 @@ export const accountOf = async (billing: Billing, license: LicenseRecord, option
   if (usual && methods.includes(usual)) methods.sort((a, b) => (a === usual ? -1 : b === usual ? 1 : 0));
 
   const tier = status.active ? runningTier(windows, now).id : null;
+  // Top-ups (TASK-10.6): only on top of a paid plan, for its tier, as far as TOPUP_LIMIT_30_DAYS leaves room.
   const topupLimit = current ? limitOf(current) : 0;
-  const presets = current && !license.blocked_at
+  const room = current && !license.blocked_at ? await topupRoom(billing, license) : 0;
+  const fits = (usd: number) => usd > 0 && usd <= room + 1e-9;
+  const presets = room > 0
     ? [
-        ...(card ? CARD_TOPUPS.map((p) => ({ method: "card" as const, eur: p.eur, percent: percent(p.usd, topupLimit) ?? 0 })) : []),
-        ...(stars ? STAR_TOPUPS.map((n) => ({ method: "stars" as const, stars: n, percent: percent(starTopupUsd(n), topupLimit) ?? 0 })) : []),
+        ...(card ? cardPresets().filter((eur) => fits(cardTopupUsd(eur))).map((eur) => ({ method: "card" as const, eur, percent: percent(cardTopupUsd(eur), topupLimit) ?? 0 })) : []),
+        ...(stars ? starPresets().filter((n) => fits(starTopupUsd(n))).map((n) => ({ method: "stars" as const, stars: n, percent: percent(starTopupUsd(n), topupLimit) ?? 0 })) : []),
       ]
     : [];
+  // What's left of the top-ups open now, as a share of the plan's limit.
+  const topupLeft = windows.filter((g) => g.topup && g.starts <= now && now < g.ends).reduce((sum, g) => sum + Math.max(0, g.budget - g.spent), 0);
 
   // A switch's bonus open now (TASK-10.5), on top of the plan's limit, so a cabinet shows the bigger limit after it.
   const bonus = windows.filter((g) => g.bonus_from && g.starts <= now && now < g.ends).reduce((sum, g) => sum + g.budget, 0);
@@ -162,11 +151,13 @@ export const accountOf = async (billing: Billing, license: LicenseRecord, option
     status,
     tier,
     bonus_percent: bonus > 0 && current ? percent(bonus, limitOf(current)) : null,
+    // Since 7.0 (TASK-10.6): the top-ups' money left, “+N %” on top of the plan's limit; null without one.
+    topup_percent: topupLeft > 0 && current ? percent(topupLeft, limitOf(current)) : null,
     trial_ends_at: status.trial ? (windows.find((g) => g.id === license.trial_grant)?.ends.toISOString() ?? null) : null,
     method,
     plans: offers,
     // Top-ups for the tier running now, each as “+N % to the limit” (decision-10).
-    topups: { available: TOPUPS_SOLD && presets.length > 0, tier: current ? current.tier : null, presets },
+    topups: { available: presets.length > 0, tier: current ? current.tier : null, presets },
     methods,
     method_default: methods[0] ?? null,
   };
@@ -179,6 +170,7 @@ export const licenseView = (account: Account) => ({
   ...account.status,
   tier: account.tier,
   bonus_percent: account.bonus_percent,
+  topup_percent: account.topup_percent,
   trial_ends_at: account.trial_ends_at,
   method: account.method,
   plans: account.plans,

@@ -64,7 +64,8 @@
     "advanced_month": "Advanced month",
     "advanced_year": "Advanced year",
     "solo_advanced_month": "Solo Advanced month",
-    "solo_advanced_year": "Solo Advanced year"
+    "solo_advanced_year": "Solo Advanced year",
+    "topup": "Top-up"
   },
   "licenseKinds": {
     "server": "Server",
@@ -594,6 +595,7 @@
     "termsCard": "Polar’s terms for card payments",
     "windows": "Budget windows",
     "fromPayment": "Payment",
+    "fromTopup": "Top-up",
     "byHand": "Granted by hand",
     "capNote": "Up to {{cap}} in each 30 days, {{spent}} spent in these",
     "servers": "Servers behind it",

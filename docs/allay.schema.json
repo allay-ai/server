@@ -391,7 +391,7 @@
               "minimum": 0,
               "maximum": 1,
               "default": 0.013,
-              "description": "What a Star brings in US dollars, for the revenue estimates. Environment: STAR_USD"
+              "description": "What a Star brings in US dollars, for the revenue estimates and what a top-up in Stars buys. Environment: STAR_USD"
             },
             "bot_token": {
               "type": "string",
@@ -467,6 +467,92 @@
               "description": "The Polar organization's slug, for the customer portal at polar.sh/<slug>/portal where a payer cancels. Environment: POLAR_ORGANIZATION"
             }
           }
+        }
+      }
+    },
+    "topups": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "markup": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 1.15,
+          "description": "What stays with us of a top-up, as a multiple of the budget it buys: 1.15 keeps 15 % over its cost (since 7.0). Environment: TOPUP_MARKUP"
+        },
+        "card_presets": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\s*(none|\\d+(\\.\\d{1,2})?\\s*(,\\s*\\d+(\\.\\d{1,2})?\\s*)*)?$",
+              "default": "7.5, 14, 27, 66.5"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          ],
+          "description": "Top-ups offered by card, in euros with VAT, comma-separated; none offers none, and amounts outside TOPUP_MIN_EUR–TOPUP_MAX_EUR are left out (since 7.0). Environment: TOPUP_CARD_PRESETS"
+        },
+        "stars_presets": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\s*(none|\\d+\\s*(,\\s*\\d+\\s*)*)?$",
+              "default": "250, 500, 1000, 2500"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          ],
+          "description": "Top-ups offered in Stars, comma-separated; none offers none, and amounts outside TOPUP_MIN_STARS–TOPUP_MAX_STARS are left out (since 7.0). Environment: TOPUP_STARS_PRESETS"
+        },
+        "min_eur": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 5,
+          "description": "The smallest top-up by card, in euros with VAT (since 7.0). Environment: TOPUP_MIN_EUR"
+        },
+        "max_eur": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 100,
+          "description": "The largest top-up by card, in euros with VAT (since 7.0). Environment: TOPUP_MAX_EUR"
+        },
+        "min_stars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 250,
+          "description": "The smallest top-up in Stars (since 7.0). Environment: TOPUP_MIN_STARS"
+        },
+        "max_stars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 10000,
+          "description": "The largest top-up in Stars; 10 000 is Telegram's cap for one invoice (since 7.0). Environment: TOPUP_MAX_STARS"
+        },
+        "limit_30_days": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 200,
+          "description": "The most budget top-ups may add to one license in 30 days, in US dollars, by card and Stars together; 0 sells none (since 7.0). Environment: TOPUP_LIMIT_30_DAYS"
         }
       }
     },
@@ -2083,7 +2169,7 @@
                     "minimum": 0,
                     "maximum": 1,
                     "default": 0.013,
-                    "description": "What a Star brings in US dollars, for the revenue estimates. Environment: STAR_USD"
+                    "description": "What a Star brings in US dollars, for the revenue estimates and what a top-up in Stars buys. Environment: STAR_USD"
                   },
                   "bot_token": {
                     "type": "string",
@@ -2159,6 +2245,92 @@
                     "description": "The Polar organization's slug, for the customer portal at polar.sh/<slug>/portal where a payer cancels. Environment: POLAR_ORGANIZATION"
                   }
                 }
+              }
+            }
+          },
+          "topups": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "markup": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5,
+                "default": 1.15,
+                "description": "What stays with us of a top-up, as a multiple of the budget it buys: 1.15 keeps 15 % over its cost (since 7.0). Environment: TOPUP_MARKUP"
+              },
+              "card_presets": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*(none|\\d+(\\.\\d{1,2})?\\s*(,\\s*\\d+(\\.\\d{1,2})?\\s*)*)?$",
+                    "default": "7.5, 14, 27, 66.5"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ]
+                    }
+                  }
+                ],
+                "description": "Top-ups offered by card, in euros with VAT, comma-separated; none offers none, and amounts outside TOPUP_MIN_EUR–TOPUP_MAX_EUR are left out (since 7.0). Environment: TOPUP_CARD_PRESETS"
+              },
+              "stars_presets": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*(none|\\d+\\s*(,\\s*\\d+\\s*)*)?$",
+                    "default": "250, 500, 1000, 2500"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ]
+                    }
+                  }
+                ],
+                "description": "Top-ups offered in Stars, comma-separated; none offers none, and amounts outside TOPUP_MIN_STARS–TOPUP_MAX_STARS are left out (since 7.0). Environment: TOPUP_STARS_PRESETS"
+              },
+              "min_eur": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 5,
+                "description": "The smallest top-up by card, in euros with VAT (since 7.0). Environment: TOPUP_MIN_EUR"
+              },
+              "max_eur": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 100,
+                "description": "The largest top-up by card, in euros with VAT (since 7.0). Environment: TOPUP_MAX_EUR"
+              },
+              "min_stars": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 250,
+                "description": "The smallest top-up in Stars (since 7.0). Environment: TOPUP_MIN_STARS"
+              },
+              "max_stars": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 10000,
+                "description": "The largest top-up in Stars; 10 000 is Telegram's cap for one invoice (since 7.0). Environment: TOPUP_MAX_STARS"
+              },
+              "limit_30_days": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000,
+                "default": 200,
+                "description": "The most budget top-ups may add to one license in 30 days, in US dollars, by card and Stars together; 0 sells none (since 7.0). Environment: TOPUP_LIMIT_30_DAYS"
               }
             }
           },

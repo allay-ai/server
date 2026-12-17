@@ -11,7 +11,7 @@ import { settings } from "../settings/settings";
 import { trustOf } from "../settings/trust";
 import { botUrl, licenseName, sha256 } from "./billing";
 import { accountOf, countryOf } from "./account";
-import { CheckoutRefused, createCheckout } from "./card/checkout";
+import { CheckoutRefused, createCheckout, createTopupCheckout } from "./card/checkout";
 import { PolarFailure } from "./card/polar.client";
 import { TransferRefused, transferSubscription } from "./card/transfer";
 import { type Plan, kindOf } from "./plans";
@@ -29,7 +29,8 @@ import { trialWait } from "./trial/trial";
  * a Telegram id, or a server's address, and nothing cancels a subscription: that happens in Polar's customer portal.
  *
  * - GET /api/v2/pay/{claim}: the server, its status, the plans with their prices, the license's servers, the bot's link
- * - POST /api/v2/pay/{claim}/checkout `{ plan, locale? }`: a Polar checkout, back to the page when paid
+ * - POST /api/v2/pay/{claim}/checkout `{ plan, locale? }`: a Polar checkout, back to the page when paid; since 7.0
+ *   `{ topup: <euros>, locale? }` a top-up's (TASK-10.6)
  * - POST /api/v2/pay/{claim}/release: a Solo license goes to the next player who asks
  * - POST /api/v2/pay/{claim}/transfer `{ email, order }`: a lost license's card subscription moves to this one
  * - Since 7.0: `GET …?promo=<code>` prices the plans with a promo code, `checkout` takes `promo`, and
@@ -48,7 +49,9 @@ const noStore = (response: Response) => {
 };
 
 const checkoutSchema = z.object({
-  plan: z.string().max(40),
+  plan: z.string().max(40).optional(),
+  /** Since 7.0 (TASK-10.6): a top-up of this many euros instead of a plan. */
+  topup: z.number().positive().max(100_000).optional(),
   locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).optional().catch(undefined),
   promo: z.string().trim().min(1).max(40).optional(),
 });
@@ -98,6 +101,8 @@ const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo
       tier: account.tier,
       // Since 7.0 (TASK-10.5): a switch's bonus open now, “+N %” on top of the plan's limit.
       bonus_percent: account.bonus_percent,
+      // Since 7.0 (TASK-10.6): the top-ups' money left, “+N %” on top of the plan's limit.
+      topup_percent: account.topup_percent,
       trial_ends_at: account.trial_ends_at,
       last_payment_at: status.last_payment_at,
       ...(status.manage_url ? { manage_url: status.manage_url } : {}),
@@ -133,11 +138,12 @@ const provider = (error: unknown) => {
 const checkout = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>) => {
   const { billing } = deps;
   const body = checkoutSchema.safeParse(await req.json().catch(() => undefined));
-  if (!body.success) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
+  if (!body.success || (body.data.plan === undefined) === (body.data.topup === undefined)) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
+  if (body.data.topup !== undefined) return topup(deps, license, code, body.data.topup, body.data.locale);
   if (!(await accountOf(billing, license)).plans.some((p) => p.id === body.data.plan && p.eur !== null)) {
     return jsonError(failure("PLAN_UNAVAILABLE", "This plan can't be paid by card for this server now", 409));
   }
-  const plan = await resolvePlan(billing, body.data.plan);
+  const plan = await resolvePlan(billing, body.data.plan!);
   let promo: PromoRecord | undefined;
   if (body.data.promo) {
     const checked = await tryPromo(deps, license, body.data.promo, req, server, plan);
@@ -155,6 +161,30 @@ const checkout = async (deps: AllayDeps, license: LicenseRecord, code: string, r
     return Response.json({ url: made.url, expires_at: made.expires_at });
   } catch (error) {
     if (error instanceof CheckoutRefused) return jsonError(failure(error.code, "This plan can't be paid by card for this server now", error.code === "CARD_OFF" ? 503 : 409));
+    return provider(error);
+  }
+};
+
+const TOPUP_REFUSED: Record<string, string> = {
+  CARD_OFF: "Card payments aren't set up on this backend",
+  LICENSE_BLOCKED: "This server can't buy a top-up now",
+  TOPUP_NO_PLAN: "A top-up goes on top of a paid plan; this server has none running",
+  TOPUP_AMOUNT: "This amount isn't a top-up this backend sells",
+  TOPUP_LIMIT: "This server topped up as much as 30 days allow",
+};
+
+/** A card top-up (since 7.0, TASK-10.6): a checkout for [eur], back to the page when paid. */
+const topup = async (deps: AllayDeps, license: LicenseRecord, code: string, eur: number, locale?: string) => {
+  const { billing } = deps;
+  const take = billing.limits.checkouts.take(license.id, billing.now().getTime());
+  if (!take.ok) return jsonError({ ...apierror(API_ERRORS.RATE_LIMITED), message: "Too many checkouts for this server", retry_after: take.retryAfter });
+  take.release();
+  const page = `${settings.get("PAY_URL")}${code}/`;
+  try {
+    const made = await createTopupCheckout(billing, license, eur, { successUrl: `${page}?checkout={CHECKOUT_ID}`, returnUrl: page, locale });
+    return Response.json({ url: made.url, expires_at: made.expires_at });
+  } catch (error) {
+    if (error instanceof CheckoutRefused) return jsonError(failure(error.code, TOPUP_REFUSED[error.code] ?? "This top-up can't be paid now", error.code === "CARD_OFF" ? 503 : 409));
     return provider(error);
   }
 };

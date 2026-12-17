@@ -565,6 +565,7 @@ interface LicenseDetail {
     starts: string;
     ends: string;
     trial: boolean;
+    topup?: boolean;
     shared: boolean;
     /** A year's pool (7.0): at most this per 30 days, and what the current 30 days spent. */
     cap: number | null;
@@ -916,7 +917,7 @@ export const LicensePage = () => {
                           )}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
-                          {g.payment ? t("licenses.fromPayment") : g.trial ? t(g.shared ? "licenses.fromSharedTrial" : "licenses.fromTrial") : t("licenses.byHand")}
+                          {g.topup ? t("licenses.fromTopup") : g.payment ? t("licenses.fromPayment") : g.trial ? t(g.shared ? "licenses.fromSharedTrial" : "licenses.fromTrial") : t("licenses.byHand")}
                           {g.tier && g.tier !== "basic" && (
                             <Badge variant="outline" className="ml-2">
                               {data.tiers?.find((x) => x.id === g.tier)?.name ?? g.tier}

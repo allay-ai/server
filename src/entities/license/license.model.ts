@@ -99,6 +99,8 @@ export interface GrantDocument {
   tier?: string;
   /** Since 7.0: a switch's bonus, bought with what these payments' windows were still worth (TASK-10.5). */
   bonus_from?: string[];
+  /** Since 7.0: a top-up (TASK-10.6), spent after the plan's windows and only while a plan runs; it never extends the plan. */
+  topup?: boolean;
 }
 
 const grantSchema = new Schema<GrantDocument>({
@@ -115,6 +117,7 @@ const grantSchema = new Schema<GrantDocument>({
   period_spent: Number,
   tier: String,
   bonus_from: { type: [String], default: undefined, index: { sparse: true } },
+  topup: Boolean,
 });
 
 // The trials' windows read every trial of the last 30 days.
@@ -144,6 +147,8 @@ export interface PaymentDocument {
   change?: boolean;
   /** Since 7.0: a switch of plans, and the payments whose open windows it closed. */
   switched_from?: string[];
+  /** Since 7.0: a top-up (plan `topup`, TASK-10.6), and the dollars of budget it bought. */
+  topup?: number;
   refunded_at?: Date;
   /** Set once by the delivery that opens the payment's budget windows, so a second delivery at the same moment can't. */
   granted?: boolean;
@@ -164,6 +169,7 @@ const paymentSchema = new Schema<PaymentDocument>({
   recurring: { type: Boolean, default: false },
   change: Boolean,
   switched_from: { type: [String], default: undefined },
+  topup: Number,
   refunded_at: Date,
   granted: Boolean,
 });

@@ -4,6 +4,8 @@ import { OFFER_PREFIX, cardInterval, isOfferPlan } from "../offers";
 import { type BuiltInPlan, type Plan, customName } from "../plans";
 import { PLAN_NAMES } from "../../telegram/telegram.texts";
 import { sandbox } from "./polar.client";
+import { settings } from "../../settings/settings";
+import { TOPUP_PLAN } from "../topups";
 
 /**
  * Polar's product for a plan (since 7.0, decision-9): the one its settings name, or one the backend made itself through
@@ -29,5 +31,24 @@ export const productFor = async (billing: Billing, plan: Plan): Promise<string |
   });
   await billing.commerce.saveProduct(key, made.id, plan.id, billing.now());
   logger.info(`Made Polar's product for ${plan.id} (${interval ?? "once"})`);
+  return (await billing.commerce.product(key)) ?? made.id;
+};
+
+/**
+ * Polar's product for top-ups (since 7.0, TASK-10.6): one product bought once, made by the backend and kept like a
+ * plan's. Its catalog price never sells: each checkout carries its own price for the amount picked.
+ */
+export const topupProduct = async (billing: Billing): Promise<string | undefined> => {
+  if (!billing.polar) return undefined;
+  const key = `${sandbox() ? "sandbox" : "live"}:${TOPUP_PLAN}:once`;
+  const kept = await billing.commerce.product(key);
+  if (kept) return kept;
+  const made = await billing.polar.call<{ id: string }>("POST", "/v1/products/", {
+    name: "Allay · Top-up",
+    prices: [{ amount_type: "fixed", price_currency: "eur", price_amount: Math.round(settings.get("TOPUP_MIN_EUR") * 100), tax_behavior: "inclusive" }],
+    metadata: { plan: TOPUP_PLAN },
+  });
+  await billing.commerce.saveProduct(key, made.id, TOPUP_PLAN, billing.now());
+  logger.info("Made Polar's product for top-ups");
   return (await billing.commerce.product(key)) ?? made.id;
 };

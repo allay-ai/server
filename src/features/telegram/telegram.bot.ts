@@ -2,7 +2,7 @@ import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
 import { type Billing, quotaFor, serverName, sha256 } from "../billing/billing";
 import { accountOf } from "../billing/account";
-import { type BuiltInPlan, type Plan, customName, kindOf, soloOn, starPlans } from "../billing/plans";
+import { type BuiltInPlan, type Plan, customName, kindOf, planOf, soloOn, starPlans } from "../billing/plans";
 import { isOfferPlan, offersFor, planFor, resolvePlan } from "../billing/offers";
 import { checkPromo, countUse, redeemGift, starsWith } from "../billing/promos";
 import { tierName, tierOf, tiers } from "../billing/tiers";
@@ -10,7 +10,9 @@ import type { PromoRecord } from "../../infrastructure/billing/commerce";
 import { sells } from "../billing/providers";
 import { methodOf } from "../billing/methods";
 import { releaseSolo } from "../billing/solo";
-import { alongside, book, refundPayment, stopRenewal, unbook } from "../billing/payments";
+import { alongside, book, bookTopup, refundPayment, stopRenewal, unbook } from "../billing/payments";
+import { TOPUP_PLAN, checkTopup, starAmountOk, starTopupUsd } from "../billing/topups";
+import { limitOf } from "../billing/account";
 import { MoveRefused, moveLicense } from "../billing/transfer";
 import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
 import { settings } from "../settings/settings";
@@ -394,6 +396,25 @@ const invoice = async (api: TelegramApi, language: string, license: LicenseRecor
   });
 };
 
+/**
+ * A top-up's invoice (since 7.0, TASK-10.6): [stars] once, payload `topup:<license>:<stars>`, which pre-checkout checks
+ * again. The bot's screen for it comes with the server's card in TASK-10.9; the `topup:<license>:<stars>` button makes it.
+ */
+const topupInvoice = (api: TelegramApi, language: string, license: LicenseRecord, stars: number) => {
+  const t = textsOf(language);
+  return api.call<string>("createInvoiceLink", {
+    title: t.topup_title,
+    description: fill(t.topup_description, { server: serverName(license) }).slice(0, 255),
+    payload: `${TOPUP_PLAN}:${license.id}:${stars}`,
+    currency: "XTR",
+    prices: [{ label: t.topup_title, amount: stars }],
+  });
+};
+
+/** Whether [stars] may top [license] up now: in the bounds, on a paid plan, within 30 days' room, in Stars at all. */
+const topupAllowed = async (billing: Billing, license: LicenseRecord, stars: number) =>
+  sells("stars") && (await checkTopup(billing, license, starTopupUsd(stars), starAmountOk(stars))).ok;
+
 const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["callback_query"]>) => {
   const language = languageOf(query.from.language_code);
   const t = textsOf(language);
@@ -437,6 +458,12 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
     if (!wanted) return say(api, chat, t.promo_ask);
     return applyPromo(billing, api, chat, query.from, license, wanted.code);
   }
+  if (action === "topup") {
+    const stars = Number(b);
+    if (!(await topupAllowed(billing, license, stars))) return say(api, chat, `⚠️ ${t.unavailable}`);
+    const link = await topupInvoice(api, language, license, stars);
+    return say(api, chat, `${t.invoice_ready}`, [[{ text: fill(t.pay_button, { stars }), url: link }]]);
+  }
   if (action === "release") return release(billing, api, chat, language, license);
   if (action === "restore") return restore(billing, api, chat, query.from, license);
   if (action === "stop" || action === "resume") {
@@ -471,6 +498,7 @@ const parsePayload = async (billing: Billing, payload: string) => {
 
 /** Telegram waits up to 10 seconds for this answer before it charges the Stars. */
 const preCheckout = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["pre_checkout_query"]>) => {
+  if (query.invoice_payload.startsWith(`${TOPUP_PLAN}:`)) return topupPreCheckout(billing, api, query);
   const { plan, license, promo } = await parsePayload(billing, query.invoice_payload);
   const known = license ? await billing.licenses.get(license) : null;
   // A promo code in the payload (since 7.0) must still lower this plan for this license, and the price must be its.
@@ -488,8 +516,47 @@ const preCheckout = async (billing: Billing, api: TelegramApi, query: NonNullabl
   });
 };
 
+/** A top-up's pre-checkout: the license's own account, the Stars the payload names, and everything `checkTopup` asks. */
+const topupPreCheckout = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["pre_checkout_query"]>) => {
+  const [, licenseId, raw] = query.invoice_payload.split(":");
+  const stars = Number(raw);
+  const known = licenseId ? await billing.licenses.get(licenseId) : null;
+  const ok =
+    !!known && known.telegram_user_id === query.from.id && query.currency === "XTR" && query.total_amount === stars && (await topupAllowed(billing, known, stars));
+  await api.call("answerPreCheckoutQuery", {
+    pre_checkout_query_id: query.id,
+    ok,
+    ...(ok ? {} : { error_message: textsOf(languageOf(query.from.language_code)).unavailable }),
+  });
+};
+
+/** A top-up paid in Stars: what the Stars paid buy, once per charge id. */
+const paidTopup = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, payment: SuccessfulPayment) => {
+  const [, licenseId] = payment.invoice_payload.split(":");
+  const booked = await bookTopup(billing, {
+    method: "stars",
+    charge_id: payment.telegram_payment_charge_id,
+    license: licenseId ?? "",
+    plan: TOPUP_PLAN,
+    stars: payment.total_amount,
+    telegram_user_id: from.id,
+    topup: starTopupUsd(payment.total_amount),
+    recurring: false,
+    first: false,
+    owner: true,
+  });
+  const language = languageOf(from.language_code);
+  if (booked.kind === "returned") return void (await say(api, chat, `${fill(textsOf(language).returned, { stars: payment.total_amount })}`).catch(() => undefined));
+  if (booked.kind === "again") return;
+  const plan = booked.license.plan ? planOf(booked.license.plan) : undefined;
+  const percent = plan && limitOf(plan) > 0 ? Math.round((booked.usd / limitOf(plan)) * 100) : 0;
+  const t = textsOf(booked.license.language ?? language);
+  await say(api, chat, fill(t.topup_paid, { server: serverName(booked.license), percent }), [[{ text: t.servers_button, callback_data: "list" }]]);
+};
+
 /** Books a Stars payment once per charge id; Telegram may deliver the same payment twice. */
 const paid = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, payment: SuccessfulPayment) => {
+  if (payment.invoice_payload.startsWith(`${TOPUP_PLAN}:`)) return paidTopup(billing, api, chat, from, payment);
   const [plan, licenseId, promo] = payment.invoice_payload.split(":");
   const license = licenseId ? await billing.licenses.get(licenseId) : null;
   const booked = await book(billing, {

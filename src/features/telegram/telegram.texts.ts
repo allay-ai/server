@@ -68,6 +68,10 @@ type Texts = {
   offer_line: string;
   offer_button: string;
   offer_title: string;
+  /** A top-up's invoice and its thanks (since 7.0, TASK-10.6). */
+  topup_title: string;
+  topup_description: string;
+  topup_paid: string;
   offer_description: string;
   /** Since 7.0: promo codes, entered with the button or /promo <code>. */
   promo_button: string;
@@ -173,6 +177,9 @@ const en: Texts = {
   offer_line: "🎁 Personal offer: {tier}, {days} days — {stars} ⭐",
   offer_button: "🎁 Personal offer · {stars} ⭐",
   offer_title: "Allay: a personal offer",
+  topup_title: "Allay: a top-up",
+  topup_description: "More of the limit for {server}: spent after the plan’s own, for 365 days while a plan runs. It doesn’t extend the plan.",
+  topup_paid: "Thank you! {server}’s limit grew by {percent} %. The top-up is spent after the plan’s limit, for 365 days while a plan runs.",
   offer_description: "A personal offer: Allay answers on server {server} for {days} days on {tier}.",
   promo_button: "🏷 Enter a promo code",
   promo_ask: "Send the promo code as a message.",
@@ -273,6 +280,9 @@ const ru: Texts = {
   offer_line: "🎁 Персональное предложение: {tier}, {days} дн. — {stars} ⭐",
   offer_button: "🎁 Персональное предложение · {stars} ⭐",
   offer_title: "Allay: персональное предложение",
+  topup_title: "Allay: пополнение",
+  topup_description: "Больше лимита для {server}: тратится после лимита тарифа, 365 дней, пока тариф действует. Срок тарифа не продлевает.",
+  topup_paid: "Спасибо! Лимит {server} вырос на {percent} %. Пополнение тратится после лимита тарифа, 365 дней, пока тариф действует.",
   offer_description: "Персональное предложение: Allay отвечает на сервере {server} {days} дн. на тарифе {tier}.",
   promo_button: "🏷 Ввести промокод",
   promo_ask: "Отправьте промокод сообщением.",
@@ -373,6 +383,9 @@ const es: Texts = {
   offer_line: "🎁 Oferta personal: {tier}, {days} días: {stars} ⭐",
   offer_button: "🎁 Oferta personal · {stars} ⭐",
   offer_title: "Allay: una oferta personal",
+  topup_title: "Allay: una recarga",
+  topup_description: "Más límite para {server}: se gasta después del límite del plan, durante 365 días mientras haya un plan. No alarga el plan.",
+  topup_paid: "¡Gracias! El límite de {server} creció un {percent} %. La recarga se gasta después del límite del plan, durante 365 días mientras haya un plan.",
   offer_description: "Una oferta personal: Allay responde en el servidor {server} durante {days} días con {tier}.",
   promo_button: "🏷 Introducir un código",
   promo_ask: "Envía el código promocional en un mensaje.",
@@ -473,6 +486,9 @@ const pt: Texts = {
   offer_line: "🎁 Oferta pessoal: {tier}, {days} dias: {stars} ⭐",
   offer_button: "🎁 Oferta pessoal · {stars} ⭐",
   offer_title: "Allay: uma oferta pessoal",
+  topup_title: "Allay: uma recarga",
+  topup_description: "Mais limite para {server}: é gasto depois do limite do plano, por 365 dias enquanto houver um plano. Não estende o plano.",
+  topup_paid: "Obrigado! O limite de {server} cresceu {percent} %. A recarga é gasta depois do limite do plano, por 365 dias enquanto houver um plano.",
   offer_description: "Uma oferta pessoal: o Allay responde no servidor {server} por {days} dias com {tier}.",
   promo_button: "🏷 Inserir um cupom",
   promo_ask: "Envie o cupom em uma mensagem.",
@@ -573,6 +589,9 @@ const de: Texts = {
   offer_line: "🎁 Persönliches Angebot: {tier}, {days} Tage: {stars} ⭐",
   offer_button: "🎁 Persönliches Angebot · {stars} ⭐",
   offer_title: "Allay: persönliches Angebot",
+  topup_title: "Allay: Aufladung",
+  topup_description: "Mehr Limit für {server}: wird nach dem Limit des Tarifs verbraucht, 365 Tage lang, solange ein Tarif läuft. Verlängert den Tarif nicht.",
+  topup_paid: "Danke! Das Limit von {server} ist um {percent} % gewachsen. Die Aufladung wird nach dem Limit des Tarifs verbraucht, 365 Tage lang, solange ein Tarif läuft.",
   offer_description: "Ein persönliches Angebot: Allay antwortet {days} Tage lang auf Server {server} mit {tier}.",
   promo_button: "🏷 Gutscheincode eingeben",
   promo_ask: "Schick mir den Gutscheincode als Nachricht.",

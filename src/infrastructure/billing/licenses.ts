@@ -23,6 +23,11 @@ export interface GrantRecord {
    * is the switch's own; a refund of either closes it.
    */
   bonus_from?: string[];
+  /**
+   * Since 7.0 (TASK-10.6): a top-up, on the tier of the plan it was bought on, for 365 days. It's spent after the
+   * plan's windows, only while a plan runs, and never extends the plan or counts toward a switch.
+   */
+  topup?: boolean;
 }
 
 export interface PaymentRecord {
@@ -44,6 +49,8 @@ export interface PaymentRecord {
   change?: boolean;
   /** Since 7.0 (TASK-10.5): a switch of plans; the payments whose open windows it closed. */
   switched_from?: string[];
+  /** Since 7.0 (TASK-10.6): a top-up, whose plan is `topup`; the dollars of budget it bought. */
+  topup?: number;
   refunded_at?: Date;
 }
 
@@ -93,7 +100,7 @@ export interface LicenseStore {
   /** Newest first. */
   payments(options: { license?: string; from?: Date; before?: Date; limit: number }): Promise<PaymentRecord[]>;
   /** A budget window an admin gave by hand, or a trial, without a payment. */
-  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends" | "trial" | "cap" | "tier">): Promise<GrantRecord>;
+  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends" | "trial" | "cap" | "tier" | "topup">): Promise<GrantRecord>;
   moveEnd(grantId: string, ends: Date): Promise<void>;
   /** How many licenses stopped renewal since a time. */
   stoppedSince(from: Date): Promise<number>;
@@ -127,6 +134,7 @@ const grantRecord = (g: GrantRecord): GrantRecord => ({
   ...(g.trial ? { trial: true } : {}),
   ...(g.tier ? { tier: g.tier } : {}),
   ...(g.bonus_from?.length ? { bonus_from: [...g.bonus_from] } : {}),
+  ...(g.topup ? { topup: true } : {}),
   ...(g.cap !== undefined && g.cap !== null ? { cap: g.cap, period: g.period ?? 0, period_spent: g.period_spent ?? 0 } : {}),
 });
 

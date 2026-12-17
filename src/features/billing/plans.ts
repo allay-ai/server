@@ -198,6 +198,16 @@ export interface Quota {
 
 const open = (grant: GrantRecord, now: Date) => grant.starts <= now && now < grant.ends;
 
+/**
+ * The windows open now that may be spent: every one, except that a top-up (TASK-10.6) counts only while a plan runs,
+ * a window that's neither a trial nor a top-up. A pause between plans keeps what's left of it for the next.
+ */
+export const usable = (grants: GrantRecord[], now: Date) => {
+  const current = grants.filter((g) => open(g, now));
+  const plan = current.some((g) => !g.topup && !g.trial);
+  return plan ? current : current.filter((g) => !g.topup);
+};
+
 /** A capped window's 30 days, counted from its start. */
 export const CAP_DAYS = 30;
 
@@ -218,18 +228,30 @@ const periodEnds = (grant: GrantRecord, now: Date) =>
   new Date(Math.min(grant.ends.getTime(), grant.starts.getTime() + (periodOf(grant, now) + 1) * CAP_DAYS * DAY));
 
 export const quotaOf = (grants: GrantRecord[], now: Date): Quota => {
-  const paidUntil = grants.length ? new Date(Math.max(...grants.map((g) => g.ends.getTime()))) : null;
-  const current = grants.filter((g) => open(g, now));
-  const budget = current.reduce((sum, g) => sum + g.budget, 0);
-  const spent = current.reduce((sum, g) => sum + g.spent, 0);
+  // A top-up never makes a license paid, nor moves its end (TASK-10.6).
+  const plans = grants.filter((g) => !g.topup);
+  const paidUntil = plans.length ? new Date(Math.max(...plans.map((g) => g.ends.getTime()))) : null;
+  const current = usable(grants, now);
+  const own = current.filter((g) => !g.topup);
+  const topups = current.filter((g) => g.topup);
+  const budget = own.reduce((sum, g) => sum + g.budget, 0);
+  const spent = own.reduce((sum, g) => sum + g.spent, 0);
   const remaining = current.reduce((sum, g) => sum + leftIn(g, now), 0);
   const active = !!paidUntil && paidUntil > now;
   // Operators see the tighter of the two: the whole budget, or a capped window's 30 days.
-  const capped = current.filter((g) => g.cap !== undefined && g.spent < g.budget);
+  const capped = own.filter((g) => g.cap !== undefined && g.spent < g.budget);
   const capShare = Math.max(0, ...capped.map((g) => periodSpent(g, now) / g.cap!));
-  const share = budget > 0 ? Math.max(spent / budget, capShare) : 0;
+  let share = budget > 0 ? Math.max(spent / budget, capShare) : 0;
+  // A top-up adds to the limit: what the plan used of its limit (a capped window's 30 days, else its budget) and what
+  // the top-ups spent, out of both together, so “+N %” bought shows as room again.
+  const topBudget = topups.reduce((sum, g) => sum + g.budget, 0);
+  if (topBudget > 0) {
+    const limit = own.reduce((sum, g) => sum + (g.cap ?? g.budget), 0);
+    const topSpent = topups.reduce((sum, g) => sum + Math.min(g.spent, g.budget), 0);
+    share = (share * limit + topSpent) / (limit + topBudget);
+  }
   // Nothing open while paid means a year between windows, which can't happen; unpaid means no limit to report.
-  const usedPercent = budget > 0 ? Math.min(100, Math.round(share * 100)) : active ? 100 : 0;
+  const usedPercent = budget + topBudget > 0 ? Math.min(100, Math.round(share * 100)) : active ? 100 : 0;
   // Once spent, money comes back when the next window opens or a capped one's next 30 days begin, whichever is first.
   const comes = [
     ...grants.filter((g) => g.starts > now).map((g) => g.starts),
@@ -238,7 +260,7 @@ export const quotaOf = (grants: GrantRecord[], now: Date): Quota => {
   // With money left, the soonest a part of it goes: a window's end, or the end of a capped one's 30 days.
   const ending = current
     .filter((g) => leftIn(g, now) > 0)
-    .map((g) => (g.cap === undefined ? g.ends : periodEnds(g, now)))
+    .map((g) => (g.topup ? new Date(Math.min(g.ends.getTime(), paidUntil?.getTime() ?? g.ends.getTime())) : g.cap === undefined ? g.ends : periodEnds(g, now)))
     .sort((a, b) => a.getTime() - b.getTime())[0];
   return {
     active,
@@ -253,12 +275,13 @@ export const quotaOf = (grants: GrantRecord[], now: Date): Quota => {
  * Splits a cost over the open windows that still have money, the soonest to end first. Whatever is
  * left lands on the soonest window anyway: a run is charged after it ran, so it may overshoot a little. A run on a
  * [tier] (since 7.0) pays from that tier's windows, so Basic money never pays for an Advanced model; only when none
- * of them is open any more does the cost land on the others.
+ * of them is open any more does the cost land on the others. Top-ups pay after the plan's windows of the same tier.
  */
 export const allocate = (grants: GrantRecord[], usd: number, now: Date, tier?: string): Array<{ grant: string; usd: number; period?: number }> => {
-  const open_ = grants.filter((g) => open(g, now));
+  const open_ = usable(grants, now);
   const mine = tier === undefined ? open_ : open_.filter((g) => (g.tier ?? DEFAULT_TIER) === tier);
-  const current = (mine.length ? mine : open_).sort((a, b) => a.ends.getTime() - b.ends.getTime());
+  // Top-ups last (TASK-10.6): the plan's money would go at its end, a top-up's lasts the year.
+  const current = (mine.length ? mine : open_).sort((a, b) => Number(!!a.topup) - Number(!!b.topup) || a.ends.getTime() - b.ends.getTime());
   if (!current.length || usd <= 0) return [];
   // A capped window's charge says which 30 days it lands in, so its count starts over in new ones.
   const part = (grant: GrantRecord, take: number) => ({ grant: grant.id, usd: take, ...(grant.cap !== undefined ? { period: periodOf(grant, now) } : {}) });
