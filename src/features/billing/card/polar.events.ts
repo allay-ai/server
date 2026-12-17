@@ -1,7 +1,7 @@
 import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
 import { logger } from "../../../shared/logging/logger";
 import type { Billing } from "../billing";
-import { book, subscriptionOf, unbook } from "../payments";
+import { type Booking, book, record, subscriptionOf, unbook } from "../payments";
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";
 import { countUse } from "../promos";
@@ -68,7 +68,7 @@ const paid = async (billing: Billing, order: PolarOrder) => {
     logger.warn(`Polar order ${order.id} names no license; left alone`);
     return;
   }
-  const booked = await book(billing, {
+  const booking: Booking = {
     method: "card",
     charge_id: order.id,
     license,
@@ -82,7 +82,14 @@ const paid = async (billing: Billing, order: PolarOrder) => {
     first: order.billing_reason === "subscription_create",
     // A subscription that already paid for this license, or a checkout the backend made for it.
     owner: known ? known.license === license : fromCheckout === license,
-  });
+  };
+  if (order.billing_reason === "subscription_update") {
+    // The subscription moved to another product, in Polar's dashboard for now: Polar charged the difference only, so
+    // a full budget and another period would be a gift. The money is booked and counted, and buys nothing yet.
+    if (await record(billing, booking)) logger.warn(`Polar order ${order.id} changed license ${license}'s subscription; booked without a budget`);
+    return;
+  }
+  const booked = await book(billing, booking);
   if (booked.kind !== "booked") return;
   // A promo code (since 7.0) counts once, on the payment it first lowered; Polar keeps the discount on renewals itself.
   const promo = text(metadata.promo);

@@ -689,13 +689,13 @@ describe("the Telegram bot", () => {
   test("a payment that didn't reach the books comes again and counts once", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
-    // The payment is written, then the database goes away before its windows.
+    // The database goes away while the payment's windows are written: MongoDB's store takes its mark back then, so
+    // the books hold nothing that counted.
     const pay = h.billing.licenses.pay.bind(h.billing.licenses);
     let broken = true;
     h.billing.licenses.pay = async (record, windows) => {
       if (!broken) return pay(record, windows);
       broken = false;
-      await pay(record, []);
       throw new Error("MongoDB went away");
     };
     const deliver = () =>

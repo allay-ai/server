@@ -35,6 +35,8 @@ export interface PaymentRecord {
   telegram_user_id?: number;
   at: Date;
   recurring: boolean;
+  /** Since 7.0: a card subscription moved to another product; the difference it paid opened no window. */
+  change?: boolean;
   refunded_at?: Date;
 }
 
@@ -308,8 +310,9 @@ export const memoryLicenses = (): LicenseStore => {
     },
     async pay(payment, windows) {
       const known = payments.get(payment.charge_id);
-      if (known && (known.refunded_at || grants.some((g) => g.payment === payment.charge_id))) return false;
-      if (!known) payments.set(payment.charge_id, { ...payment });
+      // A payment counts once, the ones that open no window too (a card subscription's change of product).
+      if (known) return false;
+      payments.set(payment.charge_id, { ...payment });
       for (const w of windows) grants.push({ ...w, id: id(), license: payment.license, payment: payment.charge_id, spent: 0 });
       return true;
     },

@@ -92,6 +92,8 @@ const paymentView = (payment: PaymentRecord, payers = true) => ({
   telegram_user_id: payers ? payment.telegram_user_id : null,
   at: payment.at.toISOString(),
   recurring: payment.recurring,
+  // Since 7.0: a subscription moved to another product, which paid a difference and opened no window.
+  change: !!payment.change,
   refunded_at: iso(payment.refunded_at),
 });
 
@@ -157,7 +159,8 @@ const revenue = async (ctx: Context, range: keyof typeof RANGES, by: "week" | "m
     period.payments++;
     period.list.push(payment);
     period.stars += payment.stars;
-    if (payment.recurring && seen.has(payment.license)) period.renewals++;
+    // A change of product pays a difference within the period, never a new one.
+    if (payment.recurring && !payment.change && seen.has(payment.license)) period.renewals++;
     if (payment.refunded_at) {
       period.refunds++;
       period.refunded += payment.stars;

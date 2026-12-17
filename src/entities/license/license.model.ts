@@ -126,6 +126,8 @@ export interface PaymentDocument {
   telegram_user_id?: number;
   at: Date;
   recurring: boolean;
+  /** Since 7.0: a card subscription moved to another product; the difference it paid opened no window. */
+  change?: boolean;
   refunded_at?: Date;
   /** Set once by the delivery that opens the payment's budget windows, so a second delivery at the same moment can't. */
   granted?: boolean;
@@ -144,6 +146,7 @@ const paymentSchema = new Schema<PaymentDocument>({
   telegram_user_id: Number,
   at: { type: Date, default: Date.now },
   recurring: { type: Boolean, default: false },
+  change: Boolean,
   refunded_at: Date,
   granted: Boolean,
 });

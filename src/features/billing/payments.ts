@@ -137,6 +137,18 @@ export const book = async (billing: Billing, booking: Booking): Promise<Booked> 
   return { kind: "booked", license: (await billing.licenses.get(license.id)) ?? license, plan, renewal, paidUntil: after.paidUntil ?? now };
 };
 
+/**
+ * Books a payment that buys no window, once per charge id: a card subscription moved to another product, for which
+ * Polar charges the difference only (since 7.0). It counts as money that came in, while the license's plan, end,
+ * renewal, and subscription stay as they were. False when it was delivered before or nothing is left to book it on.
+ */
+export const record = async (billing: Billing, booking: Booking) => {
+  if (!(await billing.licenses.get(booking.license))) return false;
+  const fresh = await billing.licenses.pay({ ...recordOf(booking, billing.now()), change: true }, []);
+  if (fresh) paymentMade(`license:${booking.license}`, booking.plan, booking.stars, "payment");
+  return fresh;
+};
+
 /** Takes a payment back from the books: a refund we made, or one the provider reports. */
 export const unbook = async (billing: Billing, chargeId: string) => {
   const payment = await billing.licenses.refund(chargeId, billing.now());

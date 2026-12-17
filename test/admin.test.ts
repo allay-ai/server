@@ -683,6 +683,17 @@ describe("billing in the panel", () => {
     expect(revenue.series[0]).toMatchObject({ stars: 500, card: [{ currency: "EUR", paid: 7700, refunded: 7000, net: 700 }], usd: 14.55 });
   });
 
+  test("a card subscription's change of product counts as money, not as a renewal, and says so", async () => {
+    const ctx = await withOwner({ selfHosted: false, billing: true });
+    await paidByCard(ctx, "ord1", 700);
+    const { billing } = ctx.deps;
+    await billing.licenses.pay({ charge_id: "ord2", license: "lic1", plan: "year", method: "card", stars: 0, amount: 5800, currency: "EUR", subscription: "sub-ord1", at: billing.now(), recurring: true, change: true }, []);
+    const revenue = (await ctx.call("GET", "/api/admin/billing/revenue?range=30d")).body;
+    expect(revenue.totals).toMatchObject({ payments: 2, renewals: 0, card: [{ currency: "EUR", paid: 6500, refunded: 0, net: 6500 }] });
+    const listed = (await ctx.call("GET", "/api/admin/payments")).body;
+    expect(listed.payments.find((p: { charge_id: string }) => p.charge_id === "ord2")).toMatchObject({ plan: "year", amount: 5800, change: true });
+  });
+
   test("a license's refund and its deletion name the card money next to the Stars", async () => {
     const ctx = await withOwner({ selfHosted: false, billing: true });
     await paid(ctx);

@@ -171,6 +171,29 @@ describe("paying by card", () => {
     expect(grants[1]).toMatchObject({ budget: 36, cap: 6, ends: new Date(T0.getTime() + 730 * DAY) });
   });
 
+  test("a subscription moved to another product books its difference without a budget or a later end", async () => {
+    const s = await setup();
+    await s.deliver(await fixture("order.paid.json", s.license));
+    const before = await s.billing.licenses.grants(s.license);
+    s.tick(9 * DAY);
+    // A month moved to a year in Polar's dashboard: Polar charges the difference, not a whole year.
+    const update = await fixture("order.paid.update.json", s.license);
+    expect((await s.deliver(update)).status).toBe(202);
+    expect(await s.billing.licenses.grants(s.license)).toEqual(before);
+    expect(await s.billing.licenses.get(s.license)).toMatchObject({ plan: "month", renews: true, subscription_charge_id: ORDER, last_payment_at: T0 });
+    const order = update.data.id as string;
+    expect(await s.billing.licenses.payment(order)).toMatchObject({ method: "card", plan: "year", amount: 5800, currency: "EUR", subscription: SUBSCRIPTION, recurring: true, change: true });
+    // Polar delivers it again under a new delivery id: still one payment, still no budget.
+    expect((await s.deliver(update)).status).toBe(202);
+    const payments = await s.billing.licenses.payments({ license: s.license, limit: 10 });
+    expect(payments.map((p) => p.charge_id).sort()).toEqual([ORDER, order].sort());
+    expect(await s.billing.licenses.grants(s.license)).toEqual(before);
+    // The next renewal still finds the license by its subscription and opens what the new product sells.
+    s.tick(21 * DAY);
+    await s.deliver(await fixture("order.paid.cycle.json", s.license, { product_id: YEAR, total_amount: 7000 }));
+    expect((await s.billing.licenses.grants(s.license))[1]).toMatchObject({ budget: 36, cap: 6 });
+  });
+
   test("a year in Stars still doesn't renew", async () => {
     const s = await setup();
     await book(s.billing, { method: "stars", charge_id: "s1", license: s.license, plan: "year", stars: 5000, telegram_user_id: 7, recurring: false, first: false, owner: true });

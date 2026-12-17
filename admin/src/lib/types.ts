@@ -406,6 +406,8 @@ export interface Payment {
   telegram_user_id: number;
   at: string;
   recurring: boolean;
+  /** Allay Server 7.0: a card subscription moved to another product; its difference opened no window. */
+  change?: boolean;
   refunded_at: string | null;
 }
 

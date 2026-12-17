@@ -690,6 +690,7 @@
     "description": "Every Stars payment and refund, newest first.",
     "none": "No payments yet.",
     "recurring": "subscription",
+    "change": "plan change, no new period",
     "paid": "Paid",
     "refundedOn": "Refunded {{date}}",
     "refund": "Refund",

@@ -1,0 +1,41 @@
+{
+  "type": "order.paid",
+  "timestamp": "2026-12-20T10:00:02.000Z",
+  "data": {
+    "id": "8e0b4c8a-3f1e-4c55-9d7b-1a2b3c4d5e03",
+    "created_at": "2026-12-20T10:00:00.000Z",
+    "modified_at": "2026-12-20T10:00:01.000Z",
+    "status": "paid",
+    "paid": true,
+    "subtotal_amount": 4793,
+    "discount_amount": 0,
+    "net_amount": 4793,
+    "tax_amount": 1007,
+    "total_amount": 5800,
+    "refunded_amount": 0,
+    "refunded_tax_amount": 0,
+    "refundable_amount": 4793,
+    "currency": "eur",
+    "invoice_number": "ALLAYSBX-0003",
+    "billing_reason": "subscription_update",
+    "customer_id": "5d1f0f4e-7c2b-4a8e-9b51-0c6f2a7d3e10",
+    "product_id": "22222222-2222-4222-8222-222222222222",
+    "subscription_id": "2b6c3f9a-0d4e-4f71-8a2c-9e5d7b1c4f20",
+    "checkout_id": null,
+    "discount_id": null,
+    "metadata": {},
+    "customer": {
+      "id": "5d1f0f4e-7c2b-4a8e-9b51-0c6f2a7d3e10",
+      "email": "payer@example.com",
+      "name": "Sandbox Payer",
+      "external_id": null,
+      "metadata": {}
+    },
+    "product": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "name": "Allay year",
+      "is_recurring": true,
+      "recurring_interval": "year"
+    }
+  }
+}

@@ -56,7 +56,7 @@ export const PaymentsTable = ({ payments, showLicense = true }: { payments: Paym
               )}
               <TableCell>
                 {t(`plans.${p.plan}`, { defaultValue: p.plan })}
-                {p.recurring && <span className="ml-1 text-xs text-muted-foreground">{t("payments.recurring")}</span>}
+                {p.recurring && <span className="ml-1 text-xs text-muted-foreground">{t(p.change ? "payments.change" : "payments.recurring")}</span>}
               </TableCell>
               <TableCell className="tabular text-right">{card(p) ?? number(p.stars)}</TableCell>
               <TableCell>{p.refunded_at ? <Badge variant="outline">{t("payments.refundedOn", { date: dateTime(p.refunded_at) })}</Badge> : <Badge variant="secondary">{t("payments.paid")}</Badge>}</TableCell>
