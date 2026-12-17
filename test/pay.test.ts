@@ -157,6 +157,7 @@ describe("the pay page by claim code", () => {
       body: {
         products: [MONTH],
         metadata: { license: s.made.license_id, plan: "month" },
+        allow_discount_codes: false,
         success_url: `https://allay.chat/pay/${code}/?checkout={CHECKOUT_ID}`,
         return_url: `https://allay.chat/pay/${code}/`,
         locale: "de",

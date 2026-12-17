@@ -53,7 +53,9 @@ export const createCheckout = async (
   const made = await billing.polar.call<{ id: string; url: string; expires_at?: string }>("POST", "/v1/checkouts/", {
     products: [product],
     metadata: { license: license.id, plan: plan.id, ...(options.promo ? { promo: options.promo.code } : {}) },
-    ...(discount ? { discount_id: discount, allow_discount_codes: false } : {}),
+    // Discounts come only from our promo codes, whose limits the backend keeps: the payer types none in Polar's form.
+    ...(discount ? { discount_id: discount } : {}),
+    allow_discount_codes: false,
     ...(options.successUrl ? { success_url: options.successUrl } : {}),
     ...(options.returnUrl ? { return_url: options.returnUrl } : {}),
     ...(options.locale ? { locale: options.locale } : {}),

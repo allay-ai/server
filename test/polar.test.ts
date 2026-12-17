@@ -287,7 +287,7 @@ describe("checkouts", () => {
     const checkout = await createCheckout(s.billing, (await s.billing.licenses.get(s.license))!, "year", { successUrl: "https://allay.chat/pay/done/" });
     expect(checkout).toEqual({ id: "chk_1", url: "https://sandbox.polar.sh/checkout/chk_1", expires_at: "2026-12-11T11:00:00Z" });
     expect(s.polar.calls).toEqual([
-      { method: "POST", path: "/v1/checkouts/", body: { products: [YEAR], metadata: { license: s.license, plan: "year" }, success_url: "https://allay.chat/pay/done/" } },
+      { method: "POST", path: "/v1/checkouts/", body: { products: [YEAR], metadata: { license: s.license, plan: "year" }, allow_discount_codes: false, success_url: "https://allay.chat/pay/done/" } },
     ]);
   });
 
