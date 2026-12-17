@@ -613,8 +613,16 @@ export const languageOf = (code?: string) => {
 
 export const textsOf = (language: string): Texts => LANGUAGES[languageOf(language)];
 
+/**
+ * Puts [values] into a template. A value that ends a sentence itself, as a Russian date does (“16 января 2027 г.”),
+ * takes the template's full stop after it, so the line never ends in “г..”.
+ */
 export const fill = (template: string, values: Record<string, string | number>) =>
-  template.replace(/\{(\w+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole));
+  template.replace(/\{(\w+)\}(\.?)/g, (whole, name, stop) => {
+    if (!(name in values)) return whole;
+    const value = String(values[name]);
+    return stop && value.endsWith(".") ? value : value + stop;
+  });
 
 export const dateIn = (language: string, date: Date) =>
   new Intl.DateTimeFormat(languageOf(language), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(date);

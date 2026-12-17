@@ -16,6 +16,7 @@ import { handleUpdate } from "../src/features/telegram/telegram.bot";
 import { refundLicense } from "../src/features/billing/payments";
 import type { TelegramApi } from "../src/features/telegram/telegram.client";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
+import { dateIn, fill, textsOf } from "../src/features/telegram/telegram.texts";
 import { handleConsent, handleMemories, handleMemory, handleSession, handleUser } from "../src/features/users/users.controller";
 import { type GrantRecord, type LicenseStore, memoryLicenses, mongoLicenses } from "../src/infrastructure/billing/licenses";
 import { GrantModel } from "../src/entities/license/license.model";
@@ -849,6 +850,13 @@ describe("payments from another account", () => {
     await handleUpdate(h.billing, h.telegram.api, stranger as any);
     expect((await h.billing.licenses.get(id))!.subscription_charge_id).toBeUndefined();
   });
+});
+
+test("a Russian date at the end of a sentence keeps one full stop", () => {
+  const ru = fill(textsOf("ru").renewed, { server: "Moonlands", date: dateIn("ru", new Date("2027-02-15T00:00:00Z")) });
+  expect(ru).toEndWith("2027 г.");
+  expect(fill(textsOf("en").renewed, { server: "Moonlands", date: dateIn("en", new Date("2027-02-15T00:00:00Z")) })).toEndWith("2027.");
+  expect(fill("{a}. {b}", { a: "x" })).toBe("x. {b}");
 });
 
 describe("restoring Stars on a new license (since 7.0)", () => {
