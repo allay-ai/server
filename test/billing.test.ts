@@ -94,7 +94,7 @@ const hosted = async (model = scripted([[...text("Hello."), finish()]]).model) =
   const deps = testDeps(model, { billing });
   const base = start(deps);
   const created = await body(fetch(`${base}/api/v2/license`, { method: "POST", body: JSON.stringify({ name: "§aMoon§rlands  SMP" }) }));
-  const code = new URL(created.pay_url).searchParams.get("start")!;
+  const code = created.claim_code;
   return {
     billing, telegram, deps, base, created, code,
     auth: { Authorization: `Bearer ${created.license}` },
@@ -216,10 +216,17 @@ describe("licenses", () => {
     expect(events.at(-1)!.event).toBe("done");
   });
 
-  test("a new license has a secret, a one-time claim code, and a payment link; its status shows nothing paid", async () => {
+  test("a new license has a secret, a claim code, and a payment link; its status shows nothing paid", async () => {
     const h = await hosted();
     expect(h.created.license).toMatch(/^[A-Za-z0-9]+\.[A-Za-z0-9_-]{40,}$/);
-    expect(h.created.pay_url).toStartWith("https://t.me/allay_test_bot?start=");
+    // Since 6.37 the link opens the site's pay page; PAY_ON_SITE off keeps the bot.
+    expect(h.created.pay_url).toBe(`https://allay.chat/pay/${h.code}/`);
+    process.env.PAY_ON_SITE = "0";
+    try {
+      expect((await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: h.auth }))).pay_url).toStartWith("https://t.me/allay_test_bot?start=");
+    } finally {
+      delete process.env.PAY_ON_SITE;
+    }
     expect((await h.billing.licenses.get(h.created.license_id))!.name).toBe("Moonlands SMP");
     // Only a digest of the secret is kept.
     expect(JSON.stringify(await h.billing.licenses.get(h.created.license_id))).not.toContain(h.created.license.split(".")[1]);
@@ -530,7 +537,7 @@ describe("Solo licenses", () => {
 
   test("the bot sells a Solo license Solo plans only, and hands it to another player once a while", async () => {
     const h = await solo();
-    const code = new URL(h.made.pay_url).searchParams.get("start")!;
+    const code = h.made.claim_code;
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${code}`) as any);
     const id = h.made.license_id;
     expect(h.telegram.last("sendMessage").reply_markup.inline_keyboard.map((row: any) => row[0].callback_data)).toEqual([
@@ -572,7 +579,7 @@ describe("Solo licenses", () => {
 });
 
 describe("the Telegram bot", () => {
-  test("a claim code ties the server to the account once and offers the plans", async () => {
+  test("a claim code ties the server to the account and offers the plans, for as long as it lasts", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     const license = (await h.billing.licenses.get(h.created.license_id))!;
@@ -582,9 +589,14 @@ describe("the Telegram bot", () => {
     expect(sent[1].params.reply_markup.inline_keyboard.map((row: any) => row[0].callback_data)).toEqual([
       `buy:week:${license.id}`, `buy:month:${license.id}`, `buy:year:${license.id}`,
     ]);
-    // The code works once.
+    // Since 6.37 opening it doesn't use it up: the site's pay page reads the same code, and the same account may come back.
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    expect(h.telegram.calls.filter((c) => c.method === "sendMessage").at(-2)!.params.text).toContain("Moonlands SMP");
+    // A code past its 24 hours does nothing.
+    await h.billing.licenses.update(license.id, { claim_expires: new Date(h.billing.now().getTime() - 1000) });
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`, user(8, "ru")) as any);
     expect(h.telegram.last("sendMessage").text).toContain("устарела");
+    expect((await h.billing.licenses.get(license.id))!.telegram_user_id).toBe(7);
     expect((await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }))).linked).toBe(true);
   });
 
@@ -641,7 +653,7 @@ describe("the Telegram bot", () => {
     await h.pay("week", "charge-1");
     await handleUpdate(h.billing, h.telegram.api, message("/status") as any);
     // One server opens as its card.
-    expect(h.telegram.last("sendMessage").text).toContain("🖥 Moonlands SMP");
+    expect(h.telegram.last("sendMessage").text).toStartWith("Moonlands SMP");
     expect(h.telegram.last("sendMessage").text).toContain("🟢 Active until");
 
     await handleUpdate(h.billing, h.telegram.api, message("/refund charge-1") as any);
@@ -714,7 +726,7 @@ describe("the Telegram bot", () => {
     const invoices = h.telegram.calls.filter((c) => c.method === "createInvoiceLink").length;
     await press(`buy:month:${id}`);
     expect(h.telegram.calls.filter((c) => c.method === "createInvoiceLink")).toHaveLength(invoices);
-    expect(h.telegram.last("sendMessage").text).toContain("can't be paid");
+    expect(h.telegram.last("sendMessage").text).toContain("can’t be paid");
 
     // Once renewal stops, a new subscription is for sale again.
     await press(`stop:${id}`);
@@ -727,7 +739,7 @@ describe("the Telegram bot", () => {
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
     const again = await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: h.auth }));
-    const code = new URL(again.pay_url).searchParams.get("start")!;
+    const code = again.claim_code;
 
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${code}`, user(8)) as any);
     expect(h.telegram.last("editUserStarSubscription")).toEqual({ user_id: 7, telegram_payment_charge_id: "charge-1", is_canceled: true });
@@ -774,7 +786,9 @@ describe("the Telegram bot", () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message("/start") as any);
     const welcome = h.telegram.last("sendMessage");
-    expect(welcome.text).toContain("1️⃣");
+    expect(welcome.text).toContain("1. Install Allay");
+    // Since 6.37 the bot says it takes Stars only, and a card is paid on the site.
+    expect(welcome.text).toContain("only takes Stars");
     expect(welcome.reply_markup.inline_keyboard[0].map((b: any) => b.url)).toEqual(["https://allay.chat/#install", "https://allay.chat/wiki/plugin/installation/"]);
     await handleUpdate(h.billing, h.telegram.api, message("hello?", user(7, "ru")) as any);
     expect(h.telegram.last("sendMessage").text).toContain("Как начать");
@@ -792,7 +806,7 @@ describe("the Telegram bot", () => {
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     await h.pay("week", "charge-1");
     const second = await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Creative" }) }));
-    const code = new URL(second.pay_url).searchParams.get("start")!;
+    const code = second.claim_code;
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${code}`) as any);
 
     await handleUpdate(h.billing, h.telegram.api, message("/status") as any);

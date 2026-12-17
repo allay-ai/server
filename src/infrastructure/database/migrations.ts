@@ -6,6 +6,7 @@ import { ExportModel } from "../../entities/export/export.model";
 import { PlayerModel } from "../../entities/player/player.model";
 import { ServerModel } from "../../entities/server/server.model";
 import { PrintModel } from "../../entities/trial/print.model";
+import { WebhookEventModel } from "../../entities/webhook/webhook.model";
 import { StateModel } from "../../entities/state/state.model";
 import { WorkStateModel } from "../../entities/workstate/workstate.model";
 import { ChatLineModel } from "../../entities/chatline/chatline.model";
@@ -43,7 +44,7 @@ export const pseudonymiseRuns = async (pseudonyms: Pseudonyms): Promise<number> 
 export const prepareDatabase = async () => {
   for (const model of [
     MemoryModel, DeathModel, StateModel, WorkStateModel, ChatLineModel, ExportModel, ConsentModel, PlayerModel, ServerModel, RunModel, DayModel, AuditModel,
-    SessionModel, OutcomesModel, AdminSessionModel, PrintModel,
+    SessionModel, OutcomesModel, AdminSessionModel, PrintModel, WebhookEventModel,
   ] as Array<{ syncIndexes(): Promise<unknown> }>) {
     await model.syncIndexes();
   }

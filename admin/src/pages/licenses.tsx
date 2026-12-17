@@ -18,10 +18,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, post } from "@/lib/api";
-import { date, dateTime, number, relative, usd } from "@/lib/format";
+import { date, dateTime, list, moneyList, number, relative, usd } from "@/lib/format";
 import { showErrors } from "@/lib/forms";
 import { useCan } from "@/lib/session";
-import type { License, Payment, ServerSummary, TrialPressure } from "@/lib/types";
+import type { CardOwed, License, Payment, ServerSummary, TrialPressure } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PaymentsTable } from "./payments";
 import { SearchBox } from "./players";
@@ -387,11 +387,46 @@ const EditDialog = ({ license, onDone }: { license: License; onDone: () => Promi
   );
 };
 
+/** What a license's payments that weren't refunded hold, by way of paying: Stars, and card money by currency (6.37). */
+interface Owed {
+  stars: number;
+  card: CardOwed[];
+  payments: number;
+}
+
+const owedOf = (payments: Payment[]): Owed => {
+  const open = payments.filter((p) => !p.refunded_at);
+  const card = new Map<string, number>();
+  for (const p of open) if (p.method === "card" && p.amount != null && p.currency) card.set(p.currency, (card.get(p.currency) ?? 0) + p.amount);
+  return {
+    stars: open.reduce((sum, p) => sum + p.stars, 0),
+    card: [...card].map(([currency, amount]) => ({ currency, amount })),
+    payments: open.length,
+  };
+};
+
+type T = ReturnType<typeof useTranslation>["t"];
+
+/** “500 Stars and €7.00”: what was paid, by way of paying. */
+const paidOf = (t: T, stars: number, card: CardOwed[]) =>
+  list([stars ? t("licenses.stars", { stars: number(stars) }) : null, card.length ? moneyList(card) : null].filter((s): s is string => !!s));
+
+/** “the bot returns 500 Stars and Polar returns €7.00 to the card”: who gives each part back. */
+const returnsOf = (t: T, owed: Owed) =>
+  list(
+    [owed.stars ? t("licenses.returnsStars", { stars: number(owed.stars) }) : null, owed.card.length ? t("licenses.returnsCard", { amount: moneyList(owed.card) }) : null].filter(
+      (s): s is string => !!s,
+    ),
+  );
+
+/** “Telegram’s terms for Stars and Polar’s terms for cards”: whose terms a payment falls under. */
+const termsOf = (t: T, owed: Owed) => list([owed.stars || !owed.card.length ? t("licenses.termsStars") : null, owed.card.length ? t("licenses.termsCard") : null].filter((s): s is string => !!s));
+
 /**
  * Deleting a license. Nobody's money in it: one confirmation. Someone paid and has no refund: the dialog sends them to
  * the refund first, and only an owner may go on, after a warning about the payer's rights and a second agreement.
  */
-const DeleteDialog = ({ id, stars, payments, onRefund }: { id: string; stars: number; payments: number; onRefund: () => Promise<void> }) => {
+const DeleteDialog = ({ id, owed, onRefund }: { id: string; owed: Owed; onRefund: () => Promise<void> }) => {
   const { t } = useTranslation();
   const can = useCan();
   const navigate = useNavigate();
@@ -400,7 +435,7 @@ const DeleteDialog = ({ id, stars, payments, onRefund }: { id: string; stars: nu
   const [step, setStep] = useState<"ask" | "force">("ask");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const paid = payments > 0;
+  const paid = owed.payments > 0;
   const reset = (next: boolean) => {
     setOpen(next);
     if (!next) {
@@ -449,7 +484,7 @@ const DeleteDialog = ({ id, stars, payments, onRefund }: { id: string; stars: nu
           <>
             <DialogHeader>
               <DialogTitle>{t("licenses.paidTitle")}</DialogTitle>
-              <DialogDescription>{t("licenses.paidText", { stars: number(stars), count: payments })}</DialogDescription>
+              <DialogDescription>{t("licenses.paidText", { paid: paidOf(t, owed.stars, owed.card), returns: returnsOf(t, owed), count: owed.payments })}</DialogDescription>
             </DialogHeader>
             <DialogFooter className="flex-col gap-2 sm:flex-row">
               <Button variant="outline" onClick={() => reset(false)} disabled={busy}>
@@ -480,7 +515,7 @@ const DeleteDialog = ({ id, stars, payments, onRefund }: { id: string; stars: nu
           <>
             <DialogHeader>
               <DialogTitle>{t("licenses.forceTitle")}</DialogTitle>
-              <DialogDescription>{t("licenses.forceText", { stars: number(stars), count: payments })}</DialogDescription>
+              <DialogDescription>{t("licenses.forceText", { paid: paidOf(t, owed.stars, owed.card), terms: termsOf(t, owed), count: owed.payments })}</DialogDescription>
             </DialogHeader>
             <label className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
               <input type="checkbox" className="mt-0.5 size-4 accent-destructive" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
@@ -620,8 +655,8 @@ export const LicensePage = () => {
   };
   const refund = async () => {
     try {
-      const result = await post<{ stars: number }>(`/licenses/${encodeURIComponent(id)}/refund`);
-      toast.success(t("licenses.refundDone", { stars: number(result.stars) }));
+      const result = await post<{ stars: number; card?: CardOwed[] }>(`/licenses/${encodeURIComponent(id)}/refund`);
+      toast.success(t("licenses.refundDone", { amounts: paidOf(t, result.stars, result.card ?? []) }));
     } catch (error) {
       showErrors(error);
     }
@@ -649,7 +684,7 @@ export const LicensePage = () => {
   };
   const data = query.data;
   const license = data?.license;
-  const unrefunded = data?.payments.filter((p) => !p.refunded_at) ?? [];
+  const owed = owedOf(data?.payments ?? []);
   const lastPayment = license?.last_payment_at
     ? dateTime(license.last_payment_at)
     : license?.granted_at
@@ -701,10 +736,11 @@ export const LicensePage = () => {
                   [t("licenses.kind"), t(`licenseKinds.${license.kind}`)],
                   license.kind === "solo" && [t("licenses.player"), license.bound_at ? t("licenses.playerSince", { date: dateTime(license.bound_at) }) : t("licenses.playerNone")],
                   [t("licenses.telegram"), license.telegram_user_id ? String(license.telegram_user_id) : t("licenses.unclaimed")],
+                  !!license.payer_email && [t("licenses.payerEmail"), license.payer_email],
                   [t("licenses.language"), license.language ?? t("licenses.noLanguage")],
                   [t("licenses.lastPayment"), lastPayment],
                   [t("licenses.trial"), license.trial ? t(license.trial.shared ? "licenses.trialShared" : "licenses.trialOwn") : t("licenses.trialNone")],
-                  license.plan === "month" && [t("licenses.renewal"), license.stopped_at ? t("licenses.stoppedOn", { date: date(license.stopped_at) }) : t("licenses.renews")],
+                  (license.plan === "month" || license.renews || !!license.stopped_at) && [t("licenses.renewal"), license.stopped_at ? t("licenses.stoppedOn", { date: date(license.stopped_at) }) : t("licenses.renews")],
                   [t("licenses.blockedAt"), license.blocked_at ? t("licenses.blockedSince", { date: dateTime(license.blocked_at) }) : t("common.no")],
                   !!license.revoked_at && [t("licenses.revokedAt"), dateTime(license.revoked_at)],
                 ]}
@@ -772,7 +808,7 @@ export const LicensePage = () => {
                       <Confirm
                         label={t("licenses.refund")}
                         title={t("licenses.refundTitle")}
-                        text={t("licenses.refundText", { stars: number(unrefunded.reduce((sum, p) => sum + p.stars, 0)), count: unrefunded.length })}
+                        text={t("licenses.refundText", { returns: returnsOf(t, owed), count: owed.payments })}
                         action={t("licenses.refund")}
                         destructive
                         variant="outline"
@@ -793,7 +829,7 @@ export const LicensePage = () => {
                   danger
                   className="md:col-span-2"
                 >
-                  <DeleteDialog id={id} stars={unrefunded.reduce((sum, p) => sum + p.stars, 0)} payments={unrefunded.length} onRefund={refund} />
+                  <DeleteDialog id={id} owed={owed} onRefund={refund} />
                 </ActionGroup>
               </div>
             </section>

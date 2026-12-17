@@ -41,8 +41,18 @@ export interface LicenseStore {
   create(license: LicenseRecord): Promise<void>;
   get(id: string): Promise<LicenseRecord | null>;
   update(id: string, patch: Partial<LicenseRecord>): Promise<void>;
-  /** Takes a claim code once: returns its license and forgets the code, or null when it's unknown or expired. */
-  claim(claimHash: string, now: Date): Promise<LicenseRecord | null>;
+  /**
+   * The license a claim code names while it lasts, or null when it's unknown or expired. Since 6.37 reading never uses
+   * the code up: the site's pay page and the bot take the same code for its 24 hours, and a new /allay link replaces it.
+   */
+  byClaim(claimHash: string, now: Date): Promise<LicenseRecord | null>;
+  /** Licenses whose card payer has this email (since 6.37), case aside: the first step of moving a subscription. */
+  byPayerEmail(email: string): Promise<LicenseRecord[]>;
+  /**
+   * Moves what license [from] paid for to license [to] (since 6.37): its payments and every budget window but trials,
+   * so its card subscription renews [to] from now on. The licenses themselves are the caller's to update.
+   */
+  transfer(from: string, to: string): Promise<void>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
   grants(license: string): Promise<GrantRecord[]>;
   /** One budget window by id, whoever's it is: a license may run on a trial another license got. */
@@ -55,6 +65,8 @@ export interface LicenseStore {
    */
   pay(payment: PaymentRecord, grants: Array<Omit<GrantRecord, "id" | "spent" | "license" | "payment">>): Promise<boolean>;
   payment(chargeId: string): Promise<PaymentRecord | null>;
+  /** The first payment of a card subscription (since 6.37), which says whose license it renews. */
+  bySubscription(subscription: string): Promise<PaymentRecord | null>;
   /** Marks a payment refunded and closes the windows it opened. */
   refund(chargeId: string, at: Date): Promise<PaymentRecord | null>;
   /** Adds to what a window spent; [period] for a capped one, whose 30 days start counting again in a new period. */
@@ -113,12 +125,16 @@ export const mongoLicenses: LicenseStore = {
     const unset = Object.fromEntries(entries.filter(([, value]) => value === undefined).map(([key]) => [key, 1]));
     await LicenseModel.updateOne({ id: licenseId }, { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) });
   },
-  async claim(claimHash, now) {
-    return LicenseModel.findOneAndUpdate(
-      { claim_hash: claimHash, claim_expires: { $gt: now } },
-      { $unset: { claim_hash: 1, claim_expires: 1 } },
-      { returnDocument: "after" },
-    ).lean<LicenseRecord>();
+  async byClaim(claimHash, now) {
+    return LicenseModel.findOne({ claim_hash: claimHash, claim_expires: { $gt: now } }, { _id: 0, __v: 0 }).lean<LicenseRecord>();
+  },
+  async byPayerEmail(email) {
+    const exact = email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return LicenseModel.find({ payer_email: { $regex: `^${exact}$`, $options: "i" } }, { _id: 0, __v: 0 }).limit(20).lean<LicenseRecord[]>();
+  },
+  async transfer(from, to) {
+    await PaymentModel.updateMany({ license: from }, { $set: { license: to } });
+    await GrantModel.updateMany({ license: from, trial: { $ne: true } }, { $set: { license: to } });
   },
   async ofTelegram(userId) {
     return LicenseModel.find({ telegram_user_id: userId }).sort({ created_at: 1 }).lean<LicenseRecord[]>();
@@ -157,6 +173,9 @@ export const mongoLicenses: LicenseStore = {
   },
   async payment(chargeId) {
     return PaymentModel.findOne({ charge_id: chargeId }).lean<PaymentRecord>();
+  },
+  async bySubscription(subscription) {
+    return PaymentModel.findOne({ subscription }, { _id: 0, __v: 0 }).sort({ at: 1 }).lean<PaymentRecord>();
   },
   async refund(chargeId, at) {
     const payment = await PaymentModel.findOneAndUpdate(
@@ -249,12 +268,17 @@ export const memoryLicenses = (): LicenseStore => {
       const license = licenses.get(licenseId);
       if (license) licenses.set(licenseId, { ...license, ...patch });
     },
-    async claim(claimHash, now) {
+    async byClaim(claimHash, now) {
       const license = [...licenses.values()].find((l) => l.claim_hash === claimHash && l.claim_expires && l.claim_expires > now);
-      if (!license) return null;
-      const { claim_hash: _, claim_expires: __, ...rest } = license;
-      licenses.set(license.id, rest);
-      return { ...rest };
+      return license ? { ...license } : null;
+    },
+    async byPayerEmail(email) {
+      const wanted = email.trim().toLowerCase();
+      return [...licenses.values()].filter((l) => l.payer_email?.toLowerCase() === wanted).map((l) => ({ ...l }));
+    },
+    async transfer(from, to) {
+      for (const payment of payments.values()) if (payment.license === from) payment.license = to;
+      for (const grant of grants) if (grant.license === from && !grant.trial) grant.license = to;
     },
     async ofTelegram(userId) {
       return [...licenses.values()].filter((l) => l.telegram_user_id === userId).map((l) => ({ ...l }));
@@ -279,6 +303,10 @@ export const memoryLicenses = (): LicenseStore => {
     async payment(chargeId) {
       const payment = payments.get(chargeId);
       return payment ? { ...payment } : null;
+    },
+    async bySubscription(subscription) {
+      const first = [...payments.values()].filter((p) => p.subscription === subscription).sort((a, b) => a.at.getTime() - b.at.getTime())[0];
+      return first ? { ...first } : null;
     },
     async refund(chargeId, at) {
       const payment = payments.get(chargeId);

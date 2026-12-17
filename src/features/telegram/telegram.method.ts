@@ -25,7 +25,7 @@ export const starsMethod = (api: TelegramApi): PaymentMethod => ({
     // A private chat's id is its user's, so each payer hears in the chat they paid from; the language is the account's.
     for (const [payer, back] of payers) {
       const language = (payer === license.telegram_user_id ? license.language : undefined) ?? "en";
-      await api.call("sendMessage", { chat_id: payer, text: `↩️ ${fill(textsOf(language).revoked, { stars: back, server: nameOf(license) })}` }).catch(() => undefined);
+      await api.call("sendMessage", { chat_id: payer, text: `${fill(textsOf(language).revoked, { stars: back, server: nameOf(license) })}` }).catch(() => undefined);
     }
   },
 });

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
-import type { GrantRecord, LicenseRecord } from "../../../infrastructure/billing/licenses";
+import { type GrantRecord, type LicenseRecord, windowsOf } from "../../../infrastructure/billing/licenses";
 import type { PrintRecord, PrintStore } from "../../../infrastructure/billing/prints";
 import type { ServerDirectory } from "../../../infrastructure/servers/servers";
 import { rateKey } from "../../../shared/lib/address";
@@ -175,6 +175,19 @@ export const mayStartTrial = async (billing: Billing, license: LicenseRecord, gr
   !license.trial_grant &&
   grants.length === 0 &&
   (await billing.licenses.payments({ license: license.id, limit: 1 })).length === 0;
+
+/**
+ * When a license that may still start a trial would get one (since 6.37, for the site's pay page): null when it may
+ * not or a trial fits now, else `retry_at` as `TRIAL_BUSY` would say it, null when no trial ever fits the windows.
+ * A server recognised as one that had a trial shares that one instead, which only its first question can tell.
+ */
+export const trialWait = async (billing: Billing, license: LicenseRecord): Promise<{ retry_at: string | null } | null> => {
+  if (license.blocked_at || !(await mayStartTrial(billing, license, await windowsOf(billing.licenses, license)))) return null;
+  const now = billing.now();
+  const when = fitsAt(await billing.licenses.trialGrants(new Date(now.getTime() - LONGEST)), settings.get("TRIAL_BUDGET"), now);
+  if (when && when.getTime() <= now.getTime()) return null;
+  return { retry_at: when?.toISOString() ?? null };
+};
 
 /** What a license's server said about itself: the server the question names, else its newest with a name or MOTD. */
 export const describedOf = async (servers: ServerDirectory | undefined, tenant: string, serverId?: string): Promise<Described> => {

@@ -11,6 +11,8 @@ import type { handleChat, handleRun, handleRunEvents, handleToolResult } from ".
 import type { handleLicense } from "../features/billing/license.controller";
 import type { handleHealth } from "../features/health/health.controller";
 import type { handleTelegram } from "../features/telegram/telegram.controller";
+import type { handlePolar } from "../features/billing/card/polar.controller";
+import type { handlePay } from "../features/billing/pay.controller";
 import type {
   handleWorkState, handleConsent, handleDeaths, handleExport, handleExportDownload, handleMemories, handleMemory, handlePrivacy, handleSession, handleState, handleUser,
 } from "../features/users/users.controller";
@@ -31,6 +33,10 @@ interface Handlers {
   handleMemory: typeof handleMemory;
   handleLicense: typeof handleLicense;
   handleTelegram: typeof handleTelegram;
+  /** Since 6.37: Polar's webhook for card payments. */
+  handlePolar?: typeof handlePolar;
+  /** Since 6.37: the site's pay page by claim code. */
+  handlePay?: typeof handlePay;
   handleAdminInit?: typeof handleAdminInit;
   /** Since 6.5; tests that don't touch it leave it out. */
   handlePrivacy?: typeof handlePrivacy;
@@ -65,8 +71,8 @@ const secured =
 
 /**
  * The HTTP routes, built from injected services so tests can serve them with fakes. Every route identifies its
- * caller (a plugin's license or token, or a panel session) except health, the Telegram webhook (its own secret),
- * license creation, a player's copy by link (the token is the key), and the panel's pages and sign-in; `test/access.test.ts` walks this table to keep it so.
+ * caller (a plugin's license or token, or a panel session) except health, the Telegram webhook (its own secret), Polar's webhook (its signature),
+ * license creation, a player's copy by link (the token is the key), the pay page's API (the claim code is the key), and the panel's pages and sign-in; `test/access.test.ts` walks this table to keep it so.
  */
 export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
   const api: Record<string, Route> = {
@@ -93,6 +99,15 @@ export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
     "/api/v2/users/:userId/memories/:memoryId": h.handleMemory(deps),
     "/api/v2/license": h.handleLicense(deps),
     "/api/telegram/webhook": h.handleTelegram(deps),
+    ...(h.handlePolar ? { "/api/polar/webhook": h.handlePolar(deps) } : {}),
+    ...(h.handlePay
+      ? {
+          "/api/v2/pay/:claim": h.handlePay(deps),
+          "/api/v2/pay/:claim/checkout": h.handlePay(deps),
+          "/api/v2/pay/:claim/release": h.handlePay(deps),
+          "/api/v2/pay/:claim/transfer": h.handlePay(deps),
+        }
+      : {}),
     ...(h.handleAdminInit ? { "/api/v2/admin/init": h.handleAdminInit(deps) } : {}),
     ...(h.handleAdmin ? { "/api/admin/*": h.handleAdmin(deps) } : {}),
   };

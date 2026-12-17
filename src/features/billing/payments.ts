@@ -123,7 +123,8 @@ export const book = async (billing: Billing, booking: Booking): Promise<Booked> 
   await billing.licenses.update(license.id, {
     plan: plan.id,
     last_payment_at: now,
-    ...(plan.subscription ? { renews: true } : {}),
+    // A subscription renews: Stars and a card by the month, and since 6.37 a year by card every 365 days (decision-7).
+    ...(booking.recurring ? { renews: true } : {}),
     // Only the owner's own subscription goes here, since only it is the license's to stop and resume.
     ...(starts ? { subscription_charge_id: booking.charge_id, stopped_at: undefined } : {}),
   });

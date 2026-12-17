@@ -26,7 +26,7 @@
       "source": "Source on GitHub",
       "issue": "Report a problem",
       "discussions": "Ask or suggest",
-      "releases": "What's new"
+      "releases": "What’s new"
     }
   },
   "menu": {
@@ -77,17 +77,17 @@
     "save": "Save"
   },
   "errors": {
-    "network": "Couldn't reach the backend. Check your connection and try again."
+    "network": "Couldn’t reach the backend. Check your connection and try again."
   },
   "notFound": {
     "title": "Nothing here",
-    "text": "This page doesn't exist, or it moved.",
+    "text": "This page doesn’t exist, or it moved.",
     "home": "Back to the dashboard"
   },
   "setup": {
     "title": "Create the first admin",
-    "fromGame": "Open this page from the link <code>/allay init</code> gave you in the game. You become the panel's owner.",
-    "fromLog": "Enter the setup code from the backend's log. You become the panel's owner.",
+    "fromGame": "Open this page from the link <code>/allay init</code> gave you in the game. You become the panel’s owner.",
+    "fromLog": "Enter the setup code from the backend’s log. You become the panel’s owner.",
     "code": "Setup code",
     "username": "Name",
     "usernameHint": "2–32 lowercase letters, digits, dots, dashes, or underscores.",
@@ -99,7 +99,7 @@
       "code": "Enter the setup code.",
       "username": "Use 2–32 lowercase letters, digits, dots, dashes, or underscores.",
       "password": "The password needs at least 10 characters.",
-      "repeat": "The passwords don't match."
+      "repeat": "The passwords don’t match."
     }
   },
   "recover": {
@@ -118,9 +118,9 @@
       "badCode": "The code is wrong or expired. Run /allay init again for a new one.",
       "username": "Enter your name.",
       "noAccount": "No account has that name.",
-      "envAdmin": "This account is defined by the backend's environment; change ADMIN_PASSWORD there.",
+      "envAdmin": "This account is defined by the backend’s environment. Change ADMIN_PASSWORD there.",
       "password": "The password needs at least 10 characters.",
-      "repeat": "The passwords don't match.",
+      "repeat": "The passwords don’t match.",
       "limited": "Too many wrong codes. Wait a few minutes and try again."
     }
   },
@@ -132,7 +132,7 @@
     "submit": "Sign in",
     "forgot": "Forgot your password?",
     "forgotGame": "Run <code>/allay init</code> in the game as an operator: it gives you a link that sets a new password, good for 30 minutes. Or ask another owner to set one on the Accounts page.",
-    "forgotHosted": "Ask another owner to set a new one on the Accounts page. The admin from the backend's environment changes ADMIN_PASSWORD there.",
+    "forgotHosted": "Ask another owner to set a new one on the Accounts page. The admin from the backend’s environment changes ADMIN_PASSWORD there.",
     "haveCode": "I have a recovery code",
     "errors": {
       "username": "Enter your name.",
@@ -143,7 +143,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "description": "How Allay is used and what it costs. Nobody's questions or answers are shown here.",
+    "description": "How Allay is used and what it costs. Nobody’s questions or answers are shown here.",
     "questions": "Questions",
     "searches_one": "{{count}} web search",
     "searches_other": "{{count}} web searches",
@@ -212,12 +212,12 @@
     },
     "blocked": {
       "title": "Blocked players",
-      "description": "Allay doesn't answer them on the server named. Open a player to unblock them; a block outlives erasing their data.",
+      "description": "Allay doesn’t answer them on that server. Open a player to unblock them. A block outlives erasing their data.",
       "since": "since {{date}}"
     },
     "erase": {
       "title": "Erase a player",
-      "description": "When a player asks to be forgotten: their name, memories and places, deaths, settings, session, and agents' threads go, and their runs keep only numbers. Pick the player by name; a UUID or a pseudonym works too.",
+      "description": "When a player asks to be forgotten: their name, memories and places, deaths, settings, session, and agents’ threads go, and their runs keep only numbers. Pick the player by name. A UUID or a pseudonym works too.",
       "server": "Server",
       "player": "Player",
       "placeholder": "Start typing a name",
@@ -225,8 +225,8 @@
       "action": "Erase",
       "confirmTitle": "Erase everything about this player on this server?",
       "confirmNamed": "Erase everything about {{name}} on this server?",
-      "confirmText": "This can't be undone. The audit log keeps that it happened, under the player's pseudonym.",
-      "done": "Erased {{memories}} memories; {{runs}} runs now count as nobody's.",
+      "confirmText": "This can’t be undone. The audit log keeps that it happened, under the player’s pseudonym.",
+      "done": "Erased {{memories}} memories. {{runs}} runs now count as nobody’s.",
       "noMatchAnywhere": "Nobody has that name. A UUID or a pseudonym still works.",
       "on": "On {{server}}"
     }
@@ -239,7 +239,7 @@
     "privacy": "What the player asked, what Allay remembers about them, and their session stay theirs: the panel shows only names and numbers.",
     "name": "Name",
     "noName": "Not known yet",
-    "nameLater": "This player last asked before 6.4, when the backend didn't keep names. Their name shows after their next question.",
+    "nameLater": "This player last asked before 6.4, when the backend didn’t keep names. Their name shows after their next question.",
     "uuid": "UUID",
     "pseudonym": "Pseudonym",
     "op": "Operator",
@@ -273,19 +273,19 @@
       "title": "Actions",
       "description": "Acts on the server you pick.",
       "reset": "Clear session",
-      "resetTitle": "Clear this player's session?",
-      "resetText": "Allay forgets the conversation so far, as after the player's own /allay new. Their memories stay.",
+      "resetTitle": "Clear this player’s session?",
+      "resetText": "Allay forgets the conversation so far, as after the player’s own /allay new. Their memories stay.",
       "resetDone": "Session cleared.",
       "block": "Block",
       "blockTitle": "Block this player on this server?",
-      "blockText": "Allay stops answering them there until someone unblocks them. Erasing their data doesn't lift a block.",
+      "blockText": "Allay stops answering them there until someone unblocks them. Erasing their data doesn’t lift a block.",
       "blockDone": "Player blocked.",
       "unblock": "Unblock",
       "unblockTitle": "Unblock this player?",
       "unblockText": "Allay answers them on this server again.",
       "unblockDone": "Player unblocked.",
       "blockedSince": "Blocked since {{date}}.",
-      "unknown": "Nothing kept on this server tells who this player is: no name, no consent, no memories, and their session has long expired. Erasing removes what's left, their runs and traces."
+      "unknown": "Nothing kept on this server tells who this player is: no name, no consent, no memories, and their session has long expired. Erasing removes what’s left, their runs and traces."
     },
     "noServers": "No questions on any server yet.",
     "serverLine": "{{questions}} questions · {{cost}} · {{seen}}"
@@ -296,7 +296,7 @@
     "none": "No server has asked yet.",
     "license": "License {{id}}",
     "byok": "Own key {{id}}",
-    "self": "This backend's key",
+    "self": "This backend’s key",
     "columns": {
       "name": "Name",
       "domain": "Domain",
@@ -316,8 +316,8 @@
     },
     "sides": {
       "server": "on a server",
-      "integrated": "in a player's own world",
-      "client": "in a player's game"
+      "integrated": "in a player’s own world",
+      "client": "in a player’s game"
     },
     "internal": "internal",
     "internalHint": "This server reaches the backend over a private network they share, so the address says nothing about where players join.",
@@ -335,7 +335,7 @@
     "firstQuestion": "First question",
     "noQuestions": "No questions yet",
     "motd": "MOTD",
-    "motdHint": "The message of the day players see under the server's name in their server list.",
+    "motdHint": "The message of the day players see under the server’s name in their server list.",
     "id": "Server id",
     "players_one": "{{count}} player",
     "players_other": "{{count}} players",
@@ -394,8 +394,8 @@
     "payer": "Payment",
     "payers": {
       "license": "Subscription",
-      "byok": "Server's own key",
-      "self": "This backend's key"
+      "byok": "Server’s own key",
+      "self": "This backend’s key"
     },
     "searches": "Web searches",
     "spans": "Spans in the trace",
@@ -407,7 +407,7 @@
     "toolFailures": "{{rate}} failed",
     "tools_one": "{{count}} tool call",
     "tools_other": "{{count}} tool calls",
-    "toolsHint": "Which tools ran and whether they worked; never what they were given or returned.",
+    "toolsHint": "Which tools ran and whether they worked. Never what they were given or returned.",
     "noTools": "No tools ran.",
     "openTrace": "Open the trace",
     "noTrace": "This run has no trace: tracing was off or sampled it out, or its trace expired.",
@@ -419,14 +419,14 @@
     "revealReasonHint": "What the player or the server reported, in 10–500 characters",
     "revealAction": "Open it",
     "revealed": "What the run was asked and answered",
-    "revealedHint": "Decrypted for this look only; closing the window forgets it. Each step shows what went in and what came out.",
+    "revealedHint": "Decrypted for this look only. Closing the window forgets it. Each step shows what went in and what came out.",
     "input": "In",
     "output": "Out",
     "error": "Error"
   },
   "traces": {
     "title": "Traces",
-    "description": "Traced runs with their numbers: who, where, which model, steps, tools, tokens, and timings. What was asked and answered stays encrypted; an owner opens one run from its page.",
+    "description": "Traced runs with their numbers: who, where, which model, steps, tools, tokens, and timings. What was asked and answered stays encrypted. An owner opens one run from its page.",
     "none": "No traces yet. They appear with the next question, unless tracing is off (TRACE_SAMPLE).",
     "columns": {
       "started": "Started",
@@ -450,7 +450,7 @@
     "description": "Each step of the run on one timeline.",
     "steps_one": "{{count}} span",
     "steps_other": "{{count}} spans",
-    "privacy": "Model steps in blue, tool calls in green. What was asked and answered stays encrypted here; an owner opens it from the run's page.",
+    "privacy": "Model steps in blue, tool calls in green. What was asked and answered stays encrypted here. An owner opens it from the run’s page.",
     "step": "Model step {{n}}",
     "tokens": "{{input}} in · {{output}} out",
     "firstToken": "First token in {{time}}",
@@ -465,24 +465,30 @@
   },
   "revenue": {
     "title": "Revenue",
-    "description": "Telegram Stars payments. Dollars are estimates at {{rate}} a Star.",
+    "description": "Telegram Stars through the bot and cards through Polar. Dollars are estimates: {{rate}} a Star, and {{eur}} a euro by card with VAT and Polar’s fees still inside.",
     "byWeek": "Weeks",
     "byMonth": "Months",
     "net": "Net Stars",
+    "netCard": "Net by card",
+    "estimate": "About, in dollars",
+    "estimateHint": "Stars and cards together",
+    "stars": "{{stars}} Stars",
     "usd": "about {{usd}}",
     "payments": "Payments",
     "renewals_one": "{{count}} renewal",
     "renewals_other": "{{count}} renewals",
     "refunds": "Refunds",
-    "refundedStars": "{{stars}} Stars back",
+    "refundedBack": "{{amounts}} back",
+    "nothingBack": "Nothing went back",
     "cancellations": "Stopped renewals",
     "licenseCost": "Runs on licenses cost {{usd}} so far",
     "none": "No payments in this period.",
-    "chart": "Net Stars",
+    "chart": "Net revenue in dollars",
     "columns": {
       "period": "Period",
       "payments": "Payments",
       "stars": "Stars",
+      "card": "Card",
       "refunded": "Refunded",
       "usd": "About"
     }
@@ -495,10 +501,10 @@
     "notify": {
       "button": "Notify license holders",
       "title": "Write to every license holder",
-      "description": "The bot sends this text to each license's Telegram chat, a few a second. Use it for a breach notice the servers' owners must get without delay, or news they need. The audit log keeps how many got it, not the text.",
+      "description": "The bot sends this text to each license’s Telegram chat, a few a second. Use it for a breach notice the servers’ owners must get without delay, or news they need. The audit log keeps how many got it, not the text.",
       "text": "Message",
       "send": "Send to everyone",
-      "done": "Sent to {{sent}}; {{failed}} failed; {{unclaimed}} have no Telegram chat yet"
+      "done": "Sent to {{sent}}. {{failed}} failed. {{unclaimed}} have no Telegram chat yet."
     },
     "status": {
       "active": "Active",
@@ -527,17 +533,18 @@
     "daysLeft": "Days left: {{days}}",
     "lastsFor_one": "Enough for about {{days}} day at {{pace}} a day",
     "lastsFor_other": "Enough for about {{days}} days at {{pace}} a day",
-    "lastsForHint": "What's left divided by the average a day the open budget windows have spent since they began.",
+    "lastsForHint": "What’s left divided by the average a day the open budget windows have spent since they began.",
     "details": "Details",
     "created": "Created",
     "telegram": "Telegram account",
+    "payerEmail": "Pays by card",
     "unclaimed": "Not claimed yet",
     "language": "Language",
     "lastPayment": "Last payment",
     "blockedAt": "Blocked",
     "grant": "Grant a budget",
     "grantTitle": "Grant a budget by hand",
-    "grantText": "The money is there at once and lasts the given days, or to the end of what's paid if that's later.",
+    "grantText": "The money is there at once and lasts the given days, or to the end of what’s paid if that’s later.",
     "usd": "US dollars",
     "days": "Days",
     "granted": "Granted {{usd}}.",
@@ -547,7 +554,7 @@
     "extended": "Paid until {{date}} now.",
     "block": "Block",
     "blockTitle": "Block this license?",
-    "blockText": "Its servers stop getting answers and can't pay until you unblock it. Operators see the subscription as inactive. A renewing subscription stops; unblocking leaves it to the payer to resume.",
+    "blockText": "Its servers stop getting answers and can’t pay until you unblock it. Operators see the subscription as inactive. A renewing subscription stops. Unblocking leaves it to the payer to resume.",
     "blocked": "License blocked.",
     "unblock": "Unblock",
     "unblockTitle": "Unblock this license?",
@@ -559,20 +566,25 @@
     "playerNone": "Nobody yet: the first who asks takes it",
     "release": "Hand to another player",
     "releaseTitle": "Hand this Solo license to another player?",
-    "releaseText": "The next player who asks on it takes it, and its present player gets “This Solo license belongs to another player”. The payer's own chance in the bot stays as it was.",
+    "releaseText": "The next player who asks on it takes it, and its present player gets “This Solo license belongs to another player”. The payer’s own chance in the bot stays as it was.",
     "released": "The next player who asks takes it.",
     "makeSolo": "Make it Solo",
-    "makeServer": "Make it a server's",
+    "makeServer": "Make it a server’s",
     "kindTitle": "Change who this license serves?",
-    "kindSoloText": "A Solo license answers one player: the first who asks takes it, and the bot offers it Solo plans. What's paid stays as it is.",
-    "kindServerText": "A server's license answers every player on its servers, and the bot offers it the server plans. What's paid stays as it is.",
+    "kindSoloText": "A Solo license answers one player: the first who asks takes it, and the bot offers it Solo plans. What’s paid stays as it is.",
+    "kindServerText": "A server’s license answers every player on its servers, and the bot offers it the server plans. What’s paid stays as it is.",
     "kindChanged": "Saved.",
     "revokedAt": "Revoked",
     "refund": "Refund and revoke",
     "refundTitle": "Refund this license and revoke it?",
-    "refundText_one": "The bot returns {{stars}} Stars from {{count}} payment to the payer, stops the subscription, and revokes the license for good. Its key stops working: to use Allay again, the server deletes license.key, runs /allay link, and pays again or uses its own key. Its players' memories stay with the old license.",
-    "refundText_other": "The bot returns {{stars}} Stars from {{count}} payments to the payer, stops the subscription, and revokes the license for good. Its key stops working: to use Allay again, the server deletes license.key, runs /allay link, and pays again or uses its own key. Its players' memories stay with the old license.",
-    "refundDone": "{{stars}} Stars refunded, license revoked.",
+    "refundText_one": "From {{count}} payment: {{returns}}. The subscription stops, and the license is revoked for good. Its key stops working: to use Allay again, the server deletes license.key, runs /allay link, and pays again or uses its own key. Its players’ memories stay with the old license.",
+    "refundText_other": "From {{count}} payments: {{returns}}. The subscription stops, and the license is revoked for good. Its key stops working: to use Allay again, the server deletes license.key, runs /allay link, and pays again or uses its own key. Its players’ memories stay with the old license.",
+    "refundDone": "{{amounts}} refunded, license revoked.",
+    "stars": "{{stars}} Stars",
+    "returnsStars": "the bot returns {{stars}} Stars to the payer",
+    "returnsCard": "Polar returns {{amount}} to the payer’s card",
+    "termsStars": "Telegram’s terms for Stars",
+    "termsCard": "Polar’s terms for card payments",
     "windows": "Budget windows",
     "fromPayment": "Payment",
     "byHand": "Granted by hand",
@@ -581,19 +593,19 @@
     "noServers": "No questions from this license yet.",
     "serverLine": "{{questions}} questions · {{players}} players · {{seen}}",
     "payments": "Payments",
-    "paymentsHint": "A refund returns the Stars through the bot and closes what they paid for.",
+    "paymentsHint": "A refund returns the money the way it came, Stars through the bot or a card through Polar, and closes what it paid for.",
     "delete": "Delete",
     "deleteTitle": "Delete this license?",
-    "deleteText": "Nobody's money is in it. The license and its budget windows go for good, and its key stops working at once. Its payments stay in the payments list. A renewing subscription stops, and a renewal that still comes goes back to the payer.",
+    "deleteText": "Nobody’s money is in it. The license and its budget windows go for good, and its key stops working at once. Its payments stay in the payments list. A renewing subscription stops, and a renewal that still comes goes back to the payer.",
     "deleted": "License deleted.",
     "paidTitle": "Refund the license first",
-    "paidText_one": "Someone paid {{stars}} Stars in {{count}} payment and hasn't got them back. Refund the license first: the bot returns the Stars and revokes it. Delete it afterwards.",
-    "paidText_other": "Someone paid {{stars}} Stars in {{count}} payments and hasn't got them back. Refund the license first: the bot returns the Stars and revokes it. Delete it afterwards.",
+    "paidText_one": "Someone paid {{paid}} in {{count}} payment and hasn’t got it back. Refund the license first: {{returns}}, and the license is revoked. Delete it afterwards.",
+    "paidText_other": "Someone paid {{paid}} in {{count}} payments and hasn’t got it back. Refund the license first: {{returns}}, and the license is revoked. Delete it afterwards.",
     "deleteAnyway": "Delete without a refund",
     "forceTitle": "Delete a paid license without a refund?",
-    "forceText_one": "The payer keeps no access and gets no money back: {{stars}} Stars from {{count}} payment stay with us. This may break consumer protection law and Telegram's terms for Stars, and the payer may dispute it. The audit log records that you did it.",
-    "forceText_other": "The payer keeps no access and gets no money back: {{stars}} Stars from {{count}} payments stay with us. This may break consumer protection law and Telegram's terms for Stars, and the payer may dispute it. The audit log records that you did it.",
-    "forceAgree": "I understand the payer's rights may be broken, and I take responsibility for deleting this license without a refund.",
+    "forceText_one": "The payer keeps no access and gets no money back: {{paid}} from {{count}} payment stay with us. This may break consumer protection law and {{terms}}, and the payer may dispute it. The audit log records that you did it.",
+    "forceText_other": "The payer keeps no access and gets no money back: {{paid}} from {{count}} payments stay with us. This may break consumer protection law and {{terms}}, and the payer may dispute it. The audit log records that you did it.",
+    "forceAgree": "I understand the payer’s rights may be broken, and I take responsibility for deleting this license without a refund.",
     "forceAction": "Delete for good",
     "errors": {
       "usd": "Give an amount above 0 and up to 1000.",
@@ -616,18 +628,18 @@
     "blockedSince": "Since {{date}}",
     "edit": "Edit",
     "editTitle": "Name and language",
-    "editText": "The name shows in the panel and the bot; the language is the one the bot writes to the payer in.",
+    "editText": "The name shows in the panel and the bot. The language is the one the bot writes to the payer in.",
     "name": "Name",
-    "languageHint": "A code like ru, de, or pt-br; empty clears it. Telegram sets it when the payer claims the license.",
+    "languageHint": "A code like ru, de, or pt-br. Empty clears it. Telegram sets it when the payer claims the license.",
     "edited": "Saved.",
     "actions": "Actions",
     "budgetGroup": "Budget",
-    "budgetGroupText": "Give money for runs, or move the end of what's paid.",
+    "budgetGroupText": "Give money for runs, or move the end of what’s paid.",
     "accessGroup": "Access",
-    "accessGroupText": "Stop the license's servers, or give the Stars back and revoke it.",
+    "accessGroupText": "Stop the license’s servers, or give the money back and revoke it.",
     "deleteGroup": "Delete",
     "deleteGroupText": "Removes the license and every budget window on it for good. Its key stops working at once: the servers behind it get no more answers until their owner links a new license with /allay link, and the bot no longer knows it.",
-    "deleteGroupKeeps": "Its payments stay in the payments list, and its servers' runs and statistics stay in the panel. Someone paid and has no refund yet: the dialog offers the refund first, and only an owner may delete it anyway.",
+    "deleteGroupKeeps": "Its payments stay in the payments list, and its servers’ runs and statistics stay in the panel. Someone paid and has no refund yet: the dialog offers the refund first, and only an owner may delete it anyway.",
     "infinity": "Grant Infinity",
     "infinityTitle": "Grant Infinity to this license?",
     "infinityText": "Our own plan, never sold: a budget of PLAN_INFINITY_BUDGET for 366 days, from now. The license shows Infinity as its plan.",
@@ -641,10 +653,10 @@
     "trialNone": "None yet",
     "giveTrial": "Give a trial",
     "giveTrialTitle": "Give this license a trial of its own?",
-    "giveTrialText": "For a server that scoring mistook for another. The license gets a new trial budget at once, without scoring, and it counts against the trials' shared windows.",
+    "giveTrialText": "Use this for a server that the scoring took for another one. The license gets a new trial budget at once, without scoring, and it counts against the trials’ shared windows.",
     "trialGiven": "Trial given",
     "prints": "Trial fingerprints",
-    "printsHint": "What trials keep about this license's servers for 365 days: names and MOTDs normalised, the address only as an HMAC. They go when the license is deleted.",
+    "printsHint": "What trials keep about this license’s servers for 365 days: names and MOTDs normalised, the address only as an HMAC. They go when the license is deleted.",
     "printColumns": {
       "at": "Seen",
       "name": "Name",
@@ -678,11 +690,13 @@
     "refundTitle": "Refund this payment?",
     "refundText": "The bot returns {{stars}} Stars to the payer, closes the period they paid for, and stops the subscription it belongs to.",
     "refunded": "{{stars}} Stars refunded.",
+    "refundedCard": "{{amount}} refunded by card.",
+    "refundTextCard": "Polar returns {{amount}} to the payer’s card, the period it paid for closes, and the subscription it belongs to stops.",
     "columns": {
       "when": "When",
       "license": "License",
       "plan": "Plan",
-      "stars": "Stars",
+      "stars": "Paid",
       "state": "State",
       "actions": "Actions"
     }
@@ -693,7 +707,7 @@
     "updated": "Last saved by {{who}}, {{when}}.",
     "environment": {
       "title": "From the environment",
-      "description": "These stay in the environment and can't change here.",
+      "description": "These stay in the environment and can’t change here.",
       "version": "Version",
       "mode": "Mode",
       "selfhosted": "Self-hosted, billing off",
@@ -710,7 +724,7 @@
       },
       "search": {
         "title": "Web search",
-        "description": "How the agent searches the web on this backend's key."
+        "description": "How the agent searches the web on this backend’s key."
       },
       "limits": {
         "title": "Agent limits",
@@ -728,6 +742,10 @@
         "title": "Billing and plans",
         "description": "Prices, budgets, and the limits for servers with their own key."
       },
+      "card": {
+        "title": "Card payments",
+        "description": "Polar, which sells subscriptions by card and pays out the rest."
+      },
       "telegram": {
         "title": "Telegram bot",
         "description": "The bot that takes payments."
@@ -738,7 +756,7 @@
       },
       "access": {
         "title": "Access",
-        "description": "Who may call this backend, and which proxies may name a client's address."
+        "description": "Who may call this backend, and which proxies may name a client’s address."
       }
     },
     "source": {
@@ -748,7 +766,7 @@
     },
     "restart": "Applies after a restart",
     "lockedHint": "Remove the variable from the environment to edit it here, or import it first.",
-    "range": "From {{min}} to {{max}}; {{value}} by default.",
+    "range": "From {{min}} to {{max}}, {{value}} by default.",
     "empty": "Not set",
     "defaultOption": "Default ({{value}})",
     "unsetOption": "Not set",
@@ -758,7 +776,7 @@
       "placeholder": "Paste the new value",
       "set": "Set, ends in {{last4}}",
       "unset": "Not set",
-      "broken": "Stored, but the current key can't open it",
+      "broken": "Stored, but the current key can’t open it",
       "replace": "Replace",
       "add": "Add",
       "clear": "Remove",
@@ -781,7 +799,7 @@
     "nothing": "Nothing changed.",
     "import": {
       "button": "Import from the environment",
-      "title": "Import the environment's values?",
+      "title": "Import the environment’s values?",
       "text_one": "{{count}} setting comes from the environment. Importing saves its value here, so you can remove the variable afterwards. Until then, the variable still wins.",
       "text_other": "{{count}} settings come from the environment. Importing saves their values here, so you can remove the variables afterwards. Until then, the variables still win.",
       "action": "Import",
@@ -793,7 +811,7 @@
       "number": "Enter a number in the allowed range.",
       "url": "Enter an http or https address.",
       "long": "This is too long.",
-      "pattern": "This doesn't have the expected form."
+      "pattern": "This doesn’t have the expected form."
     },
     "recommended": "Recommended",
     "useRecommended": "Use {{model}}",
@@ -855,6 +873,10 @@
       "PLAN_SOLO_MONTH_EUR": "Solo month: price by card, €",
       "PLAN_SOLO_YEAR_EUR": "Solo year: price by card, €",
       "LICENSES_PER_ADDRESS_DAY": "New licenses per address a day",
+      "HOSTED_CONCURRENT": "Questions at once per server",
+      "HOSTED_CONCURRENT_LICENSE": "Questions at once per license",
+      "PAY_URL": "Pay page address",
+      "PAY_ON_SITE": "/allay link opens the pay page",
       "TRIAL_BUDGET": "Trial: budget",
       "TRIAL_DAYS": "Trial: days",
       "TRIAL_WINDOW_DAY": "Trials: dollars in 24 hours",
@@ -881,6 +903,14 @@
       "BYOK_CONCURRENT": "Own key: questions at once",
       "BYOK_ACTIVE_RUNS": "Own keys: questions at once in all",
       "STAR_USD": "A Star in dollars",
+      "POLAR_ACCESS_TOKEN": "Polar access token",
+      "POLAR_WEBHOOK_SECRET": "Polar webhook secret",
+      "POLAR_SANDBOX": "Polar sandbox",
+      "POLAR_ORGANIZATION": "Polar organization slug",
+      "POLAR_PRODUCT_MONTH": "Month: Polar product",
+      "POLAR_PRODUCT_YEAR": "Year: Polar product",
+      "POLAR_PRODUCT_SOLO_MONTH": "Solo month: Polar product",
+      "POLAR_PRODUCT_SOLO_YEAR": "Solo year: Polar product",
       "TELEGRAM_BOT_TOKEN": "Bot token",
       "TELEGRAM_ADMIN_IDS": "Who may refund in the bot",
       "TELEGRAM_WEBHOOK_SECRET": "Webhook secret",
@@ -900,7 +930,7 @@
     "description": "Who may sign in. Owners manage accounts, admins change settings and billing, viewers only read.",
     "add": "Add an account",
     "addTitle": "Add an account",
-    "addText": "Give the name and password to the person yourself; they can change the password later.",
+    "addText": "Give the name and password to the person yourself. They can change the password later.",
     "password": "Password",
     "passwordHint": "At least 10 characters.",
     "role": "Role",
@@ -912,11 +942,11 @@
     "roleChanged": "{{name}} is {{role}} now.",
     "resetPassword": "New password",
     "resetTitle": "A new password for {{name}}",
-    "resetText": "They're signed out everywhere and sign in with the new one.",
+    "resetText": "They’re signed out everywhere and sign in with the new one.",
     "passwordReset": "{{name}} has a new password.",
     "delete": "Delete",
     "deleteTitle": "Delete {{name}}?",
-    "deleteText": "They're signed out at once and can't sign in again.",
+    "deleteText": "They’re signed out at once and can’t sign in again.",
     "deleted": "{{name}} deleted.",
     "columns": {
       "name": "Name",
@@ -980,7 +1010,7 @@
     "description": "Signed in as {{name}}, {{role}}.",
     "password": "Password",
     "passwordHint": "Changing it signs you out on every other device.",
-    "envAccount": "This account is defined by the backend's environment; change ADMIN_PASSWORD there.",
+    "envAccount": "This account is defined by the backend’s environment. Change ADMIN_PASSWORD there.",
     "current": "Current password",
     "new": "New password",
     "save": "Change the password",

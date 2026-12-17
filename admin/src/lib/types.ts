@@ -302,6 +302,8 @@ export interface License {
   daily_spend: number | null;
   resets_at: string | null;
   telegram_user_id: number | null;
+  /** Who pays by card (Allay Server 6.37); admins only. */
+  payer_email: string | null;
   language: string | null;
   last_payment_at: string | null;
   /** The newest budget an admin gave, which stands in for a payment on a license nobody paid for. */
@@ -327,18 +329,52 @@ export interface Payment {
   license: string;
   plan: string;
   stars: number;
+  /** Allay Server 6.37: a card payment's amount in cents and currency. */
+  method?: "stars" | "card";
+  amount?: number | null;
+  currency?: string | null;
   telegram_user_id: number;
   at: string;
   recurring: boolean;
   refunded_at: string | null;
 }
 
+/** Card payments in one currency, in minor units (Allay Server 6.37). */
+export interface CardSum {
+  currency: string;
+  paid: number;
+  refunded: number;
+  net: number;
+}
+
+/** Card money owed back in one currency, in minor units (Allay Server 6.37). */
+export interface CardOwed {
+  currency: string;
+  amount: number;
+}
+
 export interface Revenue {
   range: string;
   by: "week" | "month";
   star_usd: number;
-  series: Array<{ period: string; stars: number; refunded: number; payments: number; renewals: number; refunds: number; usd: number }>;
-  totals: { payments: number; stars: number; refunded: number; net_stars: number; usd: number; renewals: number; refunds: number; cancellations: number; license_cost: number };
+  /** Allay Server 6.37: a euro in dollars for the estimates. */
+  eur_usd?: number;
+  /** `usd` counts Stars and, since 6.37, cards; `stars_usd` and `card_usd` split it. */
+  series: Array<{ period: string; stars: number; refunded: number; payments: number; renewals: number; refunds: number; usd: number; stars_usd?: number; card_usd?: number; card?: CardSum[] }>;
+  totals: {
+    payments: number;
+    stars: number;
+    refunded: number;
+    net_stars: number;
+    usd: number;
+    stars_usd?: number;
+    card_usd?: number;
+    card?: CardSum[];
+    renewals: number;
+    refunds: number;
+    cancellations: number;
+    license_cost: number;
+  };
 }
 
 export interface Account {

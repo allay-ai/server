@@ -5,10 +5,17 @@ import type { TelegramApi } from "../telegram/telegram.client";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { Net } from "./byok";
-import { Limiter, byokLimiter, byokTotalLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, trialLimiter, writesLimiter } from "./limits";
+import {
+  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, transferLimiter, trialLimiter,
+  writesLimiter,
+} from "./limits";
 import type { Trials } from "./trial/trial";
 import type { PaymentMethod } from "./methods";
+import type { PolarApi } from "./card/polar.client";
+import { portalUrl } from "./card/polar.client";
+import type { WebhookLog } from "../../infrastructure/billing/webhooks";
 import { type LicenseKind, type Quota, allocate, kindOf, quotaOf } from "./plans";
+import { settings } from "../settings/settings";
 
 /** Everything billing needs; production builds it from the environment, tests from fakes. */
 export interface Billing {
@@ -25,12 +32,30 @@ export interface Billing {
     /** Telegram user ids allowed to /refund. */
     admins: number[];
   };
-  /** Per tenant, except the totals: `byokTotal`, `licensesTotal`, and `trial` count everyone under the key "all". */
-  limits: { byok: Limiter; byokTotal: Limiter; hosted: Limiter; licenses: Limiter; licensesTotal: Limiter; writes: Limiter; trial: Limiter };
+  /**
+   * Per tenant, except the totals: `byokTotal`, `licensesTotal`, and `trial` count everyone under the key "all";
+   * `hosted` counts a license's server, `hostedLicense` the license; `transfers` a license and an address.
+   */
+  limits: {
+    byok: Limiter;
+    byokTotal: Limiter;
+    hosted: Limiter;
+    hostedLicense: Limiter;
+    licenses: Limiter;
+    licensesTotal: Limiter;
+    writes: Limiter;
+    trial: Limiter;
+    transfers: Limiter;
+    checkouts: Limiter;
+  };
   /** Servers' fingerprints for trials (since 6.37). */
   trials: Trials;
   /** Card payments (since 6.37), when the card provider is set up; Stars go through `bot.api`. */
   card?: PaymentMethod;
+  /** Polar's API behind the card (since 6.37), for checkouts; absent without POLAR_ACCESS_TOKEN. */
+  polar?: PolarApi;
+  /** Webhook deliveries already handled, so a redelivery does nothing twice. */
+  webhooks: WebhookLog;
   now: () => Date;
 }
 
@@ -38,10 +63,13 @@ export const newLimits = () => ({
   byok: byokLimiter(),
   byokTotal: byokTotalLimiter(),
   hosted: hostedLimiter(),
+  hostedLicense: hostedLicenseLimiter(),
   licenses: licenseLimiter(),
   licensesTotal: licenseTotalLimiter(),
   writes: writesLimiter(),
   trial: trialLimiter(),
+  transfers: transferLimiter(),
+  checkouts: checkoutLimiter(),
 });
 
 export const selfHosted = () => ["1", "true", "yes"].includes((process.env.SELFHOSTED || "").toLowerCase());
@@ -58,11 +86,26 @@ export interface Claim {
   claim_expires_at: string;
 }
 
+/** The bot's link for a claim code, where Stars are paid; null without the bot. */
+export const botUrl = (billing: Billing, code: string) => (billing.bot.username ? `https://t.me/${billing.bot.username}?start=${code}` : null);
+
+/** Since 6.37 /allay link opens the site's pay page (PAY_URL), which offers a card and Stars; PAY_ON_SITE off keeps the bot. */
+const onSite = () => settings.get("PAY_ON_SITE");
+
+/** Whether /allay link has somewhere to send: the site needs the bot or the card, the bot itself. */
+export const payable = (billing: Billing) => !!billing.bot.username || (onSite() && !!billing.polar);
+
+/**
+ * A new claim code for [licenseId], which replaces the one before. It lasts 24 hours and is never used up by reading:
+ * the plugin shows it to operators only, and whoever holds it may pay, take the server over in the bot, or move a
+ * subscription onto it with the payer's email and order number.
+ */
 const newClaim = async (billing: Billing, licenseId: string): Promise<Claim> => {
   const code = random(12);
   const expires = new Date(billing.now().getTime() + CLAIM_TTL);
   await billing.licenses.update(licenseId, { claim_hash: sha256(code), claim_expires: expires });
-  return { claim_code: code, pay_url: `https://t.me/${billing.bot.username}?start=${code}`, claim_expires_at: expires.toISOString() };
+  const url = onSite() ? `${settings.get("PAY_URL")}${code}/` : botUrl(billing, code);
+  return { claim_code: code, pay_url: url ?? "", claim_expires_at: expires.toISOString() };
 };
 
 /** A new license: `<id>.<secret>`, where only the secret's digest is kept. A Solo one serves one player. */
@@ -117,6 +160,9 @@ export const quotaFor = async (billing: Billing, license: LicenseRecord): Promis
 export const statusOf = async (billing: Billing, license: LicenseRecord) => {
   const windows = await windowsOf(billing.licenses, license);
   const quota = quotaOf(windows, billing.now());
+  const subscription = license.subscription_charge_id ? await billing.licenses.payment(license.subscription_charge_id) : null;
+  // Since 6.37: a card subscription stops in Polar's customer portal, which the payer opens with a code by email.
+  const manage = subscription?.method === "card" ? portalUrl() : null;
   return {
     billing: true,
     license_id: license.id,
@@ -132,6 +178,7 @@ export const statusOf = async (billing: Billing, license: LicenseRecord) => {
     last_payment_at: license.last_payment_at?.toISOString() ?? null,
     // Since 6.37: `active` while the license runs on a trial alone, `ended` once it's over with nothing paid, else null.
     trial: trialOf(license, windows, billing.now()),
+    ...(manage ? { manage_url: manage } : {}),
   };
 };
 

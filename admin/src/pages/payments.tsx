@@ -6,12 +6,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, post } from "@/lib/api";
-import { dateTime, number, relative } from "@/lib/format";
+import { dateTime, money, number, relative } from "@/lib/format";
 import { showErrors } from "@/lib/forms";
 import { useCan } from "@/lib/session";
 import type { Payment } from "@/lib/types";
 
 const PAGE = 100;
+
+/** A card payment's amount in its currency (Allay Server 6.37), or null for Stars. */
+const card = (p: Payment) => (p.method === "card" && p.amount != null && p.currency ? money(p.amount, p.currency) : null);
 
 export const PaymentsTable = ({ payments, showLicense = true }: { payments: Payment[]; showLicense?: boolean }) => {
   const { t } = useTranslation();
@@ -20,7 +23,7 @@ export const PaymentsTable = ({ payments, showLicense = true }: { payments: Paym
   const refund = async (payment: Payment) => {
     try {
       await post(`/payments/${encodeURIComponent(payment.charge_id)}/refund`);
-      toast.success(t("payments.refunded", { stars: number(payment.stars) }));
+      toast.success(card(payment) ? t("payments.refundedCard", { amount: card(payment) }) : t("payments.refunded", { stars: number(payment.stars) }));
       await client.invalidateQueries();
     } catch (error) {
       showErrors(error);
@@ -55,7 +58,7 @@ export const PaymentsTable = ({ payments, showLicense = true }: { payments: Paym
                 {t(`plans.${p.plan}`, { defaultValue: p.plan })}
                 {p.recurring && <span className="ml-1 text-xs text-muted-foreground">{t("payments.recurring")}</span>}
               </TableCell>
-              <TableCell className="tabular text-right">{number(p.stars)}</TableCell>
+              <TableCell className="tabular text-right">{card(p) ?? number(p.stars)}</TableCell>
               <TableCell>{p.refunded_at ? <Badge variant="outline">{t("payments.refundedOn", { date: dateTime(p.refunded_at) })}</Badge> : <Badge variant="secondary">{t("payments.paid")}</Badge>}</TableCell>
               {can("admin") && (
                 <TableCell className="text-right">
@@ -63,7 +66,7 @@ export const PaymentsTable = ({ payments, showLicense = true }: { payments: Paym
                     <Confirm
                       label={t("payments.refund")}
                       title={t("payments.refundTitle")}
-                      text={t("payments.refundText", { stars: number(p.stars) })}
+                      text={card(p) ? t("payments.refundTextCard", { amount: card(p) }) : t("payments.refundText", { stars: number(p.stars) })}
                       action={t("payments.refund")}
                       destructive
                       variant="outline"

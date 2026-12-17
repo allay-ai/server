@@ -11,6 +11,8 @@ import { handleChat, handleRun, handleRunEvents, handleToolResult } from "../fea
 import { handleLicense } from "../features/billing/license.controller";
 import { handleHealth } from "../features/health/health.controller";
 import { handleTelegram, startTelegram, watchTelegram } from "../features/telegram/telegram.controller";
+import { handlePolar } from "../features/billing/card/polar.controller";
+import { handlePay } from "../features/billing/pay.controller";
 import {
   handleWorkState, handleConsent, handleDeaths, handleExport, handleExportDownload, handleMemories, handleMemory, handlePrivacy, handleSession, handleState, handleUser,
 } from "../features/users/users.controller";
@@ -70,7 +72,7 @@ const server = serve({
   routes: routes(deps, {
     handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handleMemories, handleMemory, handlePrivacy, handleServer, handleChatHistory,
     handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
-    handleLicense, handleTelegram, handleAdminInit, handleAdmin, adminPages: adminPages(),
+    handleLicense, handleTelegram, handlePolar, handlePay, handleAdminInit, handleAdmin, adminPages: adminPages(),
   }),
   error: (error: Error) => {
     logger.error("Server error:", error);

@@ -30,7 +30,7 @@ const RECOMMENDED_MODEL = "~anthropic/claude-haiku-latest";
 /** An option of a choice in words, or the option itself where it needs none. */
 const optionLabel = (t: TFunction, key: string, option: string) => t(`settings.options.${key}.${option}`, { defaultValue: option });
 
-const GROUP_ORDER = ["model", "search", "limits", "sessions", "tracing", "billing", "telegram", "address", "access"];
+const GROUP_ORDER = ["model", "search", "limits", "sessions", "tracing", "billing", "card", "telegram", "address", "access"];
 /** Which check each group offers, and the fields it reads from the form. */
 const CHECKS: Record<string, { kind: string; keys: string[] }> = {
   model: { kind: "model", keys: ["OPENROUTER_API_KEY", "OPENROUTER_API_URL", "OPENROUTER_API_MODEL"] },

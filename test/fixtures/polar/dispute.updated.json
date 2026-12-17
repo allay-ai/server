@@ -1,0 +1,15 @@
+{
+  "type": "dispute.updated",
+  "timestamp": "2026-12-20T10:00:00.000Z",
+  "data": {
+    "id": "c3d4e5f6-0718-4293-a4b5-c6d7e8f90a40",
+    "status": "lost",
+    "resolved": true,
+    "closed": true,
+    "amount": 579,
+    "tax_amount": 121,
+    "currency": "eur",
+    "order_id": "8e0b4c8a-3f1e-4c55-9d7b-1a2b3c4d5e01",
+    "payment_id": "d4e5f6a7-1829-43a4-b5c6-d7e8f90a1b50"
+  }
+}

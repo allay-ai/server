@@ -1,0 +1,53 @@
+import { settings } from "../../settings/settings";
+
+/**
+ * Polar's API (since 6.37): Polar sells card subscriptions as the merchant of record. The backend makes checkouts,
+ * stops subscriptions, refunds orders, and reads orders, with an organization access token.
+ */
+export interface PolarApi {
+  call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T>;
+}
+
+/** Polar refused a call: its status and error type, never the token or the body we sent. */
+export class PolarFailure extends Error {
+  constructor(
+    readonly status: number,
+    readonly type?: string,
+  ) {
+    super(`Polar answered ${status}${type ? ` ${type}` : ""}`);
+  }
+}
+
+export const POLAR_API = "https://api.polar.sh";
+export const POLAR_SANDBOX_API = "https://sandbox-api.polar.sh";
+
+export const polarApi = (token: string, sandbox: boolean, fetcher: (url: string, init?: RequestInit) => Promise<Response>): PolarApi => ({
+  async call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown) {
+    const response = await fetcher(`${sandbox ? POLAR_SANDBOX_API : POLAR_API}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const parsed = (await response.json().catch(() => undefined)) as { error?: unknown; type?: unknown } | undefined;
+    if (!response.ok) {
+      const type = typeof parsed?.error === "string" ? parsed.error : typeof parsed?.type === "string" ? parsed.type : undefined;
+      throw new PolarFailure(response.status, type?.slice(0, 80));
+    }
+    return parsed as T;
+  },
+});
+
+/** Polar as the settings set it up: nothing without POLAR_ACCESS_TOKEN, so nothing is sold by card. */
+export const polarFromSettings = (fetcher: (url: string, init?: RequestInit) => Promise<Response>): PolarApi | undefined => {
+  const token = settings.get("POLAR_ACCESS_TOKEN");
+  return token ? polarApi(token, settings.get("POLAR_SANDBOX"), fetcher) : undefined;
+};
+
+/**
+ * Polar's customer portal, where a payer signs in with a code sent to their email and cancels a subscription or
+ * reads receipts. A plain link on purpose: only the payer's mailbox opens it. Null without POLAR_ORGANIZATION.
+ */
+export const portalUrl = () => {
+  const organization = settings.get("POLAR_ORGANIZATION");
+  return organization ? `https://${settings.get("POLAR_SANDBOX") ? "sandbox." : ""}polar.sh/${organization}/portal` : null;
+};

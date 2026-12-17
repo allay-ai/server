@@ -58,7 +58,7 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
   const info = parsed.context.server;
   // The address and the server's own description tell a new license's trial apart from servers that had one.
   const origin = { address, server: () => describedOf(deps.servers, caller.tenant, info?.id) };
-  const admitted = await admit(deps.billing, req.headers, parsed.provider, caller, origin);
+  const admitted = await admit(deps.billing, req.headers, parsed.provider, caller, origin, info?.id);
   if (!admitted.ok) return refuse(admitted.error.toApiError());
   const { admission } = admitted;
   // Where the server connects from and what it runs, for the panel; never in the log.

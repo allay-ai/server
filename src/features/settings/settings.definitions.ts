@@ -4,12 +4,15 @@
  * Descriptions match the wiki's “Admin panel and settings” table; the panel shows them next to each field.
  */
 
-export type SettingGroup = "model" | "search" | "limits" | "sessions" | "tracing" | "billing" | "telegram" | "address" | "access";
+export type SettingGroup = "model" | "search" | "limits" | "sessions" | "tracing" | "billing" | "card" | "telegram" | "address" | "access";
 
-export const GROUPS: SettingGroup[] = ["model", "search", "limits", "sessions", "tracing", "billing", "telegram", "address", "access"];
+export const GROUPS: SettingGroup[] = ["model", "search", "limits", "sessions", "tracing", "billing", "card", "telegram", "address", "access"];
 
 /** Groups that only mean something with billing on; a self-hosted backend hides them. */
-export const HOSTED_GROUPS: SettingGroup[] = ["billing", "telegram"];
+export const HOSTED_GROUPS: SettingGroup[] = ["billing", "card", "telegram"];
+
+/** A Polar id, or nothing. */
+const UUID = "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$";
 
 /** Reads another setting, for a default that follows it. */
 export type Getter = (key: string) => unknown;
@@ -179,7 +182,7 @@ export const DEFINITIONS = {
     default: 30,
     min: 0,
     max: 365,
-    description: "How often a Solo license's payer may hand it to another player in the bot, in days; 0 any time. The panel may always",
+    description: "How often a Solo license's payer may hand it to another player in the bot or on the pay page, in days; 0 any time. The panel may always",
   },
   PLAN_INFINITY_BUDGET: {
     type: "number",
@@ -207,6 +210,36 @@ export const DEFINITIONS = {
     min: 10,
     max: 100_000,
     description: "Writes a minute from one license to its players' data, its servers, and export links; erasures don't count",
+  },
+  HOSTED_CONCURRENT: {
+    type: "int",
+    group: "billing",
+    default: 4,
+    min: 1,
+    max: 100,
+    description: "Questions at once from one server on a license's money; a network's servers each get this many (since 6.37)",
+  },
+  HOSTED_CONCURRENT_LICENSE: {
+    type: "int",
+    group: "billing",
+    default: 12,
+    min: 1,
+    max: 1_000,
+    description: "Questions at once from all the servers of one license together, a network's included (since 6.37)",
+  },
+  PAY_URL: {
+    type: "string",
+    group: "billing",
+    default: "https://allay.chat/pay/",
+    pattern: "^https://[^\\s?#]+/$",
+    max: 200,
+    description: "The site's pay page that /allay link opens, with the claim code after it (since 6.37)",
+  },
+  PAY_ON_SITE: {
+    type: "bool",
+    group: "billing",
+    default: true,
+    description: "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 6.37",
   },
   MAX_PLAYERS_PER_LICENSE: { type: "int", group: "billing", default: 5_000, min: 1, max: 1_000_000, description: "Players with an agreement in force on one license; a new one past it is refused" },
   MAX_SERVERS_PER_LICENSE: { type: "int", group: "billing", default: 10, min: 1, max: 10_000, description: "Servers one license may have seen in 30 days; a new one past it is refused" },
@@ -279,6 +312,25 @@ export const DEFINITIONS = {
   },
   TRIAL_DEFAULT_MAX_PLAYERS: { type: "int", group: "billing", default: 20, min: 0, max: 100_000, description: "A dedicated server's stock max-players, which scores nothing" },
   TRIAL_LAN_MAX_PLAYERS: { type: "int", group: "billing", default: 8, min: 0, max: 100_000, description: "A LAN world's stock max-players, which scores nothing" },
+
+  POLAR_ACCESS_TOKEN: {
+    type: "secret",
+    group: "card",
+    description: "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 6.37",
+  },
+  POLAR_WEBHOOK_SECRET: { type: "secret", group: "card", description: "The secret (whsec_…) of Polar's webhook endpoint at API_URL/api/polar/webhook; without it the webhook answers 404" },
+  POLAR_SANDBOX: { type: "bool", group: "card", default: false, description: "Talk to Polar's sandbox (sandbox-api.polar.sh) instead of taking real money" },
+  POLAR_ORGANIZATION: {
+    type: "string",
+    group: "card",
+    pattern: "^[a-z0-9-]*$",
+    max: 100,
+    description: "The Polar organization's slug, for the customer portal at polar.sh/<slug>/portal where a payer cancels",
+  },
+  POLAR_PRODUCT_MONTH: { type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a month, a subscription every month at PLAN_MONTH_EUR" },
+  POLAR_PRODUCT_YEAR: { type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a year, a subscription every year at PLAN_YEAR_EUR" },
+  POLAR_PRODUCT_SOLO_MONTH: { type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a Solo month at PLAN_SOLO_MONTH_EUR" },
+  POLAR_PRODUCT_SOLO_YEAR: { type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a Solo year at PLAN_SOLO_YEAR_EUR" },
 
   TELEGRAM_BOT_TOKEN: { type: "secret", group: "telegram", description: "The payment bot's token; without it there are no payment links" },
   TELEGRAM_ADMIN_IDS: {

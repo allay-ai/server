@@ -68,6 +68,8 @@ const licenseView = async (billing: Billing, license: LicenseRecord, grants?: Gr
     daily_spend: spent > 0 ? usd(spent / Math.max(1, (now.getTime() - since) / DAY)) : null,
     resets_at: iso(quota.resetsAt),
     telegram_user_id: payers ? (license.telegram_user_id ?? null) : null,
+    // Since 6.37: who pays by card, as Polar sent it; admins only, like Telegram ids.
+    payer_email: payers ? (license.payer_email ?? null) : null,
     language: license.language ?? null,
     last_payment_at: iso(license.last_payment_at),
     granted_at: iso(granted?.starts),
@@ -82,6 +84,10 @@ const paymentView = (payment: PaymentRecord, payers = true) => ({
   license: payment.license,
   plan: payment.plan,
   stars: payment.stars,
+  // Since 6.37: `card` with its amount in cents and currency, or `stars`.
+  method: methodOf(payment),
+  amount: payment.amount ?? null,
+  currency: payment.currency ?? null,
   telegram_user_id: payers ? payment.telegram_user_id : null,
   at: payment.at.toISOString(),
   recurring: payment.recurring,
@@ -89,6 +95,43 @@ const paymentView = (payment: PaymentRecord, payers = true) => ({
 });
 
 const RANGES = { "30d": 30, "90d": 90, "1y": 365 } as const;
+
+/**
+ * A euro in dollars for the revenue estimates, as the plans' prices were worked out (CLAUDE.md, Billing). Card amounts
+ * are what payers paid, VAT and Polar's fees inside, so the estimate is gross, unlike a Star's STAR_USD.
+ */
+export const EUR_USD = 1.15;
+
+/** What one currency in minor units is worth in dollars, or null for a currency the estimates don't know. */
+const centsInUsd = (cents: number, currency: string) => {
+  const code = currency.toUpperCase();
+  return code === "EUR" ? (cents / 100) * EUR_USD : code === "USD" ? cents / 100 : null;
+};
+
+/** Card payments by currency, in minor units: what was paid, what went back, and the rest. */
+type CardSum = { currency: string; paid: number; refunded: number; net: number };
+
+const cardSums = (payments: PaymentRecord[]): CardSum[] => {
+  const sums = new Map<string, CardSum>();
+  for (const payment of payments) {
+    if (methodOf(payment) !== "card" || payment.amount === undefined || !payment.currency) continue;
+    const currency = payment.currency.toUpperCase();
+    const sum = sums.get(currency) ?? { currency, paid: 0, refunded: 0, net: 0 };
+    sum.paid += payment.amount;
+    if (payment.refunded_at) sum.refunded += payment.amount;
+    sum.net = sum.paid - sum.refunded;
+    sums.set(currency, sum);
+  }
+  return [...sums.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+};
+
+const cardUsd = (sums: CardSum[]) => usd(sums.reduce((total, s) => total + (centsInUsd(s.net, s.currency) ?? 0), 0));
+
+/** Unrefunded card money by currency, for the refund and delete answers and the audit log: [{ currency, amount }]. */
+const cardOwed = (payments: PaymentRecord[]) => cardSums(payments.filter((p) => !p.refunded_at)).map((s) => ({ currency: s.currency, amount: s.paid }));
+
+/** “7.00 EUR, 25.00 EUR” for the audit log, which keeps plain text. */
+const cardText = (owed: Array<{ currency: string; amount: number }>) => owed.map((o) => `${(o.amount / 100).toFixed(2)} ${o.currency}`).join(", ");
 
 /** Payments over a range, by week or month, with what the licenses' runs cost us. */
 const revenue = async (ctx: Context, range: keyof typeof RANGES, by: "week" | "month") => {
@@ -104,13 +147,14 @@ const revenue = async (ctx: Context, range: keyof typeof RANGES, by: "week" | "m
     day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
     return day.toISOString().slice(0, 10);
   };
-  const periods = new Map<string, { period: string; stars: number; refunded: number; payments: number; renewals: number; refunds: number }>();
+  const periods = new Map<string, { period: string; stars: number; refunded: number; payments: number; renewals: number; refunds: number; list: PaymentRecord[] }>();
   const seen = new Set<string>();
   // Oldest first, so a license's first payment in the range counts as new.
   for (const payment of [...payments].sort((a, b) => a.at.getTime() - b.at.getTime())) {
     const key = keyOf(payment.at);
-    const period = periods.get(key) ?? { period: key, stars: 0, refunded: 0, payments: 0, renewals: 0, refunds: 0 };
+    const period = periods.get(key) ?? { period: key, stars: 0, refunded: 0, payments: 0, renewals: 0, refunds: 0, list: [] };
     period.payments++;
+    period.list.push(payment);
     period.stars += payment.stars;
     if (payment.recurring && seen.has(payment.license)) period.renewals++;
     if (payment.refunded_at) {
@@ -120,21 +164,34 @@ const revenue = async (ctx: Context, range: keyof typeof RANGES, by: "week" | "m
     seen.add(payment.license);
     periods.set(key, period);
   }
-  const series = [...periods.values()].sort((a, b) => a.period.localeCompare(b.period)).map((p) => ({ ...p, usd: usd((p.stars - p.refunded) * starUsd) }));
+  // Since 6.37 `usd` counts card payments too; `stars_usd` and `card_usd` split it, and `card` holds the amounts by currency.
+  const series = [...periods.values()]
+    .sort((a, b) => a.period.localeCompare(b.period))
+    .map(({ list, ...p }) => {
+      const card = cardSums(list);
+      const starsUsd = usd((p.stars - p.refunded) * starUsd);
+      return { ...p, card, stars_usd: starsUsd, card_usd: cardUsd(card), usd: usd(starsUsd + cardUsd(card)) };
+    });
   const stars = payments.reduce((sum, p) => sum + p.stars, 0);
   const refunded = payments.filter((p) => p.refunded_at).reduce((sum, p) => sum + p.stars, 0);
+  const card = cardSums(payments);
+  const starsUsd = usd((stars - refunded) * starUsd);
   const servers = ctx.deps.runs ? await ctx.deps.runs.servers({ limit: 100_000 }) : [];
   return {
     range,
     by,
     star_usd: starUsd,
+    eur_usd: EUR_USD,
     series,
     totals: {
       payments: payments.length,
       stars,
       refunded,
       net_stars: stars - refunded,
-      usd: usd((stars - refunded) * starUsd),
+      card,
+      stars_usd: starsUsd,
+      card_usd: cardUsd(card),
+      usd: usd(starsUsd + cardUsd(card)),
       renewals: series.reduce((sum, p) => sum + p.renewals, 0),
       refunds: series.reduce((sum, p) => sum + p.refunds, 0),
       cancellations: await billing.licenses.stoppedSince(from),
@@ -490,6 +547,8 @@ export const billingRoutes: Route[] = [
       // Every way it was paid must be able to give the money back, or the license would stay half refunded.
       const missing = paid.find((p) => !p.refunded_at && !methodFor(billing, methodOf(p)));
       if (missing) return error(503, methodOf(missing) === "stars" ? "BOT_OFF" : "CARD_OFF", new MethodUnavailable(methodOf(missing)).message);
+      // What goes back by card, counted before: refundLicense returns only the Stars.
+      const card = cardOwed(paid);
       const done = await refundLicense(billing, license).catch((failure) => failure as Error);
       if (done instanceof LicenseRefundFailure) {
         return error(502, "PROVIDER_FAILED", `Refunded ${done.refunded} payments, ${done.left} left; the license stays until all are back. The provider: ${done.message}`);
@@ -501,11 +560,12 @@ export const billingRoutes: Route[] = [
         target: license.id,
         changes: [
           { field: "stars", old: String(done.stars), new: "refunded" },
+          ...(card.length ? [{ field: "card", old: cardText(card), new: "refunded" }] : []),
           { field: "revoked", old: "no", new: "yes" },
         ],
         ip: ctx.ip,
       });
-      return Response.json({ revoked: true, stars: done.stars, payments: done.payments });
+      return Response.json({ revoked: true, stars: done.stars, card, payments: done.payments });
     }),
   },
   {
@@ -520,9 +580,10 @@ export const billingRoutes: Route[] = [
       const { billing } = ctx.deps;
       const unrefunded = (await billing.licenses.payments({ license: license.id, limit: 1_000 })).filter((p) => !p.refunded_at);
       const stars = unrefunded.reduce((sum, p) => sum + p.stars, 0);
-      // Someone paid and hasn't got the Stars back: refund first, or an owner deletes it anyway and owns the consequences.
+      const card = cardOwed(unrefunded);
+      // Someone paid and hasn't got the money back: refund first, or an owner deletes it anyway and owns the consequences.
       if (unrefunded.length && !input.data.force) {
-        return error(409, "PAID", "Someone paid for this license; refund it first, or delete it anyway", { stars, payments: unrefunded.length });
+        return error(409, "PAID", "Someone paid for this license; refund it first, or delete it anyway", { stars, card, payments: unrefunded.length });
       }
       if (unrefunded.length && !allows(ctx.me!.role, "owner")) return error(403, "FORBIDDEN", "Only an owner can delete a paid license without a refund");
       // Telegram would go on charging for a license that's gone; a renewal that still comes is refunded by the bot.
@@ -536,7 +597,9 @@ export const billingRoutes: Route[] = [
         target: license.id,
         changes: [
           { field: "name", old: serverName(license), new: "" },
-          ...(unrefunded.length ? [{ field: "unrefunded", old: `${stars} Stars in ${unrefunded.length} payments`, new: "kept by us" }] : []),
+          ...(unrefunded.length
+            ? [{ field: "unrefunded", old: [stars ? `${stars} Stars` : "", cardText(card)].filter(Boolean).join(", ") + ` in ${unrefunded.length} payments`, new: "kept by us" }]
+            : []),
         ],
         ip: ctx.ip,
       });
@@ -571,10 +634,15 @@ export const billingRoutes: Route[] = [
         actor: ctx.me!.username,
         action: "payment.refund",
         target: ctx.params.id,
-        changes: [{ field: "stars", old: String(done.payment.stars), new: "refunded" }],
+        changes: [
+          methodOf(done.payment) === "card"
+            ? { field: "card", old: cardText(cardSums([done.payment]).map((s) => ({ currency: s.currency, amount: s.paid }))), new: "refunded" }
+            : { field: "stars", old: String(done.payment.stars), new: "refunded" },
+        ],
         ip: ctx.ip,
       });
-      return Response.json({ refunded: true, stars: done.payment.stars });
+      // A card payment answers its amount too (since 6.37); Stars answer as before.
+      return Response.json({ refunded: true, stars: done.payment.stars, ...(methodOf(done.payment) === "card" ? { amount: done.payment.amount ?? null, currency: done.payment.currency ?? null } : {}) });
     }),
   },
 ];

@@ -67,7 +67,8 @@ const takeAll = (takes: Array<() => Take>): { ok: true; release: () => void } | 
  * Decides who pays before a run starts, for a caller `identify` already let in. A server's own key wins; without one,
  * a backend with billing on wants the caller's license to have money left, and a self-hosted one runs everyone on its
  * own key, as before 5.0. A new license's first question on our models starts its trial (since 6.37), which [origin]
- * tells apart from servers that had one. Limits count per tenant, never per anything the request body claims.
+ * tells apart from servers that had one. Limits count per tenant, never per anything the request body claims, except
+ * that a license's questions at once count per [serverId] too, so a network's servers don't wait on each other.
  */
 export const admit = async (
   billing: Billing,
@@ -75,6 +76,7 @@ export const admit = async (
   block: ProviderBlock | undefined,
   caller: Caller,
   origin?: Origin,
+  serverId = "",
 ): Promise<{ ok: true; admission: Admission } | { ok: false; error: ApiFailure }> => {
   const byok = byokOf(headers, block);
   const license = caller.license;
@@ -118,7 +120,11 @@ export const admit = async (
   if (refused) return { ok: false, error: refused };
   // A license that runs on a trial alone takes one of the trials' shared slots too.
   const trial = grants.filter((g) => g.starts <= now && now < g.ends && g.spent < g.budget).every((g) => g.trial);
-  const took = takeAll([() => billing.limits.hosted.take(paying.id, now.getTime()), ...(trial ? [() => billing.limits.trial.take("all", now.getTime())] : [])]);
+  const took = takeAll([
+    () => billing.limits.hosted.take(`${paying.id}\n${serverId}`, now.getTime()),
+    () => billing.limits.hostedLicense.take(paying.id, now.getTime()),
+    ...(trial ? [() => billing.limits.trial.take("all", now.getTime())] : []),
+  ]);
   if (!took.ok) return took;
   // Charges land one after another, so the limit `done` reports counts every one of them.
   let charged: Promise<unknown> = Promise.resolve();

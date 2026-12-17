@@ -1,0 +1,20 @@
+{
+  "type": "subscription.canceled",
+  "timestamp": "2026-12-12T10:00:00.000Z",
+  "data": {
+    "id": "2b6c3f9a-0d4e-4f71-8a2c-9e5d7b1c4f20",
+    "status": "active",
+    "cancel_at_period_end": true,
+    "canceled_at": "2026-12-12T10:00:00.000Z",
+    "current_period_start": "2026-12-11T10:00:00.000Z",
+    "current_period_end": "2027-01-10T10:00:00.000Z",
+    "ends_at": "2027-01-10T10:00:00.000Z",
+    "ended_at": null,
+    "customer_id": "5d1f0f4e-7c2b-4a8e-9b51-0c6f2a7d3e10",
+    "product_id": "11111111-1111-4111-8111-111111111111",
+    "metadata": {
+      "license": "LICENSE_ID",
+      "plan": "month"
+    }
+  }
+}

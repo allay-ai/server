@@ -1,0 +1,140 @@
+import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
+import { logger } from "../../../shared/logging/logger";
+import type { Billing } from "../billing";
+import { book, subscriptionOf, unbook } from "../payments";
+import { planOfProduct } from "./checkout";
+import { polarMethod } from "./polar.method";
+
+/** The parts of Polar's Order the backend reads. Amounts are in cents. */
+export interface PolarOrder {
+  id: string;
+  status?: string;
+  billing_reason?: "purchase" | "subscription_create" | "subscription_cycle" | "subscription_update" | "subscription_meter_cycle";
+  subscription_id?: string | null;
+  customer_id?: string;
+  product_id?: string | null;
+  total_amount?: number;
+  currency?: string;
+  metadata?: Record<string, unknown>;
+  customer?: { email?: string | null } | null;
+}
+
+export interface PolarSubscription {
+  id: string;
+  status?: string;
+  cancel_at_period_end?: boolean;
+}
+
+export interface PolarDispute {
+  id: string;
+  status?: "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost";
+  order_id?: string;
+}
+
+export interface PolarEvent {
+  type: string;
+  data: unknown;
+}
+
+const text = (value: unknown) => (typeof value === "string" && value.length <= 200 ? value : undefined);
+
+/** An email Polar sent, kept with the license (decision-7); anything that doesn't look like one isn't. */
+const emailOf = (value: unknown) => (typeof value === "string" && value.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(value) ? value : undefined);
+
+/** The license a Polar subscription renews now, or null when it renews none (it was replaced, or isn't ours). */
+const licenseOfSubscription = async (billing: Billing, subscription: string): Promise<LicenseRecord | null> => {
+  const first = await billing.licenses.bySubscription(subscription);
+  const license = first ? await billing.licenses.get(first.license) : null;
+  if (!license) return null;
+  return (await subscriptionOf(billing, license))?.subscription === subscription ? license : null;
+};
+
+/**
+ * `order.paid`: the first payment of a subscription, a renewal, or a one-time purchase. The checkout's metadata names
+ * the license and the plan of a first payment; a renewal finds the license by its subscription in the books, which
+ * beats the metadata, since a subscription moved to a new license (`transfer.ts`) keeps the old one's id in Polar.
+ * The product, when it's one of ours, says the plan rather than the metadata.
+ */
+const paid = async (billing: Billing, order: PolarOrder) => {
+  const subscription = text(order.subscription_id);
+  const known = subscription ? await billing.licenses.bySubscription(subscription) : null;
+  const metadata = order.metadata ?? {};
+  const fromCheckout = text(metadata.license);
+  const license = known?.license ?? fromCheckout;
+  const plan = planOfProduct(order.product_id) ?? text(metadata.plan) ?? known?.plan;
+  if (!license || !plan) {
+    // Not something the backend sold: another product of the same store, say. Its money is none of ours to return.
+    logger.warn(`Polar order ${order.id} names no license; left alone`);
+    return;
+  }
+  const booked = await book(billing, {
+    method: "card",
+    charge_id: order.id,
+    license,
+    plan,
+    stars: 0,
+    ...(typeof order.total_amount === "number" ? { amount: order.total_amount } : {}),
+    ...(order.currency ? { currency: order.currency.toUpperCase() } : {}),
+    ...(subscription ? { subscription } : {}),
+    ...(text(order.customer_id) ? { customer: text(order.customer_id) } : {}),
+    recurring: !!subscription,
+    first: order.billing_reason === "subscription_create",
+    // A subscription that already paid for this license, or a checkout the backend made for it.
+    owner: known ? known.license === license : fromCheckout === license,
+  });
+  if (booked.kind !== "booked") return;
+  // decision-7: the payer's email stays with the license, to move the subscription to a new license and for notices
+  // the terms or a breach require. It goes when the license does.
+  const email = emailOf(order.customer?.email);
+  if (email && email !== booked.license.payer_email) await billing.licenses.update(booked.license.id, { payer_email: email });
+};
+
+/**
+ * Money that went back outside the backend: a full refund made in Polar's dashboard, or a dispute Polar lost or
+ * settled early. The books close what it paid for, and a subscription that would charge again stops, as `/refund`
+ * does. A partial refund changes nothing here.
+ */
+const returned = async (billing: Billing, orderId: string, why: string) => {
+  const done = await unbook(billing, orderId);
+  if (!done) return;
+  logger.info(`Polar order ${orderId} went back (${why})`);
+  if (done.payment.subscription && billing.polar) {
+    await polarMethod(billing.polar).stopRenewal(done.payment).catch((error) => logger.warn(`Couldn't stop Polar subscription of order ${orderId}: ${String(error)}`));
+  }
+};
+
+/** A subscription stopped or resumed in Polar's customer portal or dashboard. */
+const renewal = async (billing: Billing, subscription: PolarSubscription, renews: boolean) => {
+  const license = await licenseOfSubscription(billing, subscription.id);
+  if (!license || license.revoked_at || license.renews === renews) return;
+  await billing.licenses.update(license.id, renews ? { renews: true, stopped_at: undefined } : { renews: false, stopped_at: billing.now() });
+  logger.info(`License ${license.id}'s card subscription ${renews ? "renews again" : "stopped renewing"}`);
+};
+
+/** What the backend does with each of Polar's events; anything else is acknowledged and left alone. */
+export const handlePolarEvent = async (billing: Billing, event: PolarEvent) => {
+  switch (event.type) {
+    case "order.paid":
+      return paid(billing, event.data as PolarOrder);
+    case "order.refunded": {
+      const order = event.data as PolarOrder;
+      if (order.status === "refunded") return returned(billing, order.id, "refunded in Polar");
+      return void logger.info(`Polar order ${order.id} partly refunded; the books keep it`);
+    }
+    case "dispute.created":
+    case "dispute.updated": {
+      // A chargeback: Polar ends the subscription itself when it loses or settles; money in dispute can't be refunded.
+      const dispute = event.data as PolarDispute;
+      if ((dispute.status === "lost" || dispute.status === "prevented") && dispute.order_id) return returned(billing, dispute.order_id, `dispute ${dispute.status}`);
+      return void logger.warn(`Polar dispute ${dispute.id} on order ${dispute.order_id ?? "?"}: ${dispute.status ?? "?"}`);
+    }
+    case "subscription.canceled":
+      return renewal(billing, event.data as PolarSubscription, false);
+    case "subscription.uncanceled":
+      return renewal(billing, event.data as PolarSubscription, true);
+    case "subscription.revoked":
+      return renewal(billing, event.data as PolarSubscription, false);
+    default:
+      return;
+  }
+};

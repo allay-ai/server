@@ -88,7 +88,11 @@ export const startTelegram = async (billing: Billing) => {
   const token = settings.get("TELEGRAM_BOT_TOKEN");
   if (!token) {
     Object.assign(billing.bot, { api: undefined, secret: undefined, username: undefined });
-    logger.warn("Billing is on, but TELEGRAM_BOT_TOKEN is not set: servers can't get payment links");
+    logger.warn(
+      billing.polar
+        ? "Billing is on, but TELEGRAM_BOT_TOKEN is not set: servers pay by card only, never in Stars"
+        : "Billing is on, but neither TELEGRAM_BOT_TOKEN nor POLAR_ACCESS_TOKEN is set: servers can't get payment links",
+    );
     return;
   }
   const api = telegramApi(token, { base: settings.get("TELEGRAM_API_URL"), test: settings.get("TELEGRAM_TEST_ENV") });

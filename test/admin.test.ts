@@ -460,7 +460,7 @@ describe("billing in the panel", () => {
     const calls: Array<{ method: string; params: any }> = [];
     billing.bot.api = { call: async <T>(method: string, params?: any) => (calls.push({ method, params }), true as T) };
     const done = await ctx.call("POST", "/api/admin/licenses/lic1/refund");
-    expect(done.body).toEqual({ revoked: true, stars: 650, payments: 2 });
+    expect(done.body).toEqual({ revoked: true, stars: 650, card: [], payments: 2 });
     expect(calls.filter((c) => c.method === "refundStarPayment").map((c) => c.params.telegram_payment_charge_id).sort()).toEqual(["ch1", "ch3"]);
     expect(calls.some((c) => c.method === "editUserStarSubscription" && c.params.is_canceled)).toBe(true);
     expect(calls.at(-1)).toMatchObject({ method: "sendMessage", params: { chat_id: 7 } });
@@ -541,7 +541,7 @@ describe("billing in the panel", () => {
     expect(failed.body.error.message).toContain("0 payments, 1 left");
     expect((await ctx.call("GET", "/api/admin/licenses/lic1")).body.license.status).toBe("active");
     fail = false;
-    expect((await ctx.call("POST", "/api/admin/licenses/lic1/refund")).body).toEqual({ revoked: true, stars: 500, payments: 1 });
+    expect((await ctx.call("POST", "/api/admin/licenses/lic1/refund")).body).toEqual({ revoked: true, stars: 500, card: [], payments: 1 });
   });
 
   test("a paid license deletes after a refund, or when an owner insists", async () => {
@@ -656,6 +656,58 @@ describe("billing in the panel", () => {
     const revenue = (await ctx.call("GET", "/api/admin/billing/revenue?range=30d")).body;
     expect(revenue.totals).toMatchObject({ payments: 1, stars: 500, net_stars: 500, usd: 6.5 });
     expect(revenue.series).toHaveLength(1);
+  });
+
+  /** A card payment of [cents] euros on lic1, as Polar's order.paid books it. */
+  const paidByCard = async (ctx: Awaited<ReturnType<typeof withOwner>>, charge: string, cents: number, refunded = false) => {
+    const { billing } = ctx.deps;
+    const now = billing.now();
+    await billing.licenses.pay(
+      { charge_id: charge, license: "lic1", plan: "month", method: "card", stars: 0, amount: cents, currency: "EUR", subscription: `sub-${charge}`, customer: "cus-1", at: now, recurring: true },
+      [{ budget: 3, starts: now, ends: new Date(now.getTime() + 30 * 86_400_000) }],
+    );
+    if (refunded) await billing.licenses.refund(charge, now);
+  };
+
+  test("revenue counts card payments by currency next to Stars, and the dollars count both", async () => {
+    const ctx = await withOwner({ selfHosted: false, billing: true });
+    await paid(ctx);
+    await paidByCard(ctx, "ord1", 700);
+    await paidByCard(ctx, "ord2", 7000, true);
+    const revenue = (await ctx.call("GET", "/api/admin/billing/revenue?range=30d")).body;
+    expect(revenue.eur_usd).toBe(1.15);
+    // The Stars' fields keep their meaning: a card payment adds no Stars.
+    expect(revenue.totals).toMatchObject({ payments: 3, stars: 500, refunded: 0, net_stars: 500, refunds: 1, stars_usd: 6.5, card_usd: 8.05, usd: 14.55 });
+    expect(revenue.totals.card).toEqual([{ currency: "EUR", paid: 7700, refunded: 7000, net: 700 }]);
+    expect(revenue.series).toHaveLength(1);
+    expect(revenue.series[0]).toMatchObject({ stars: 500, card: [{ currency: "EUR", paid: 7700, refunded: 7000, net: 700 }], usd: 14.55 });
+  });
+
+  test("a license's refund and its deletion name the card money next to the Stars", async () => {
+    const ctx = await withOwner({ selfHosted: false, billing: true });
+    await paid(ctx);
+    await paidByCard(ctx, "ord1", 700);
+    const { billing } = ctx.deps;
+    const refused = await ctx.call("DELETE", "/api/admin/licenses/lic1");
+    expect(refused.body).toMatchObject({ error: { code: "PAID" }, stars: 500, card: [{ currency: "EUR", amount: 700 }], payments: 2 });
+
+    const refunds: string[] = [];
+    billing.card = { id: "card", stopRenewal: async () => undefined, refund: async (p) => void refunds.push(p.charge_id) };
+    billing.bot.api = { call: async <T>() => true as T };
+    const done = await ctx.call("POST", "/api/admin/licenses/lic1/refund");
+    expect(done.body).toEqual({ revoked: true, stars: 500, card: [{ currency: "EUR", amount: 700 }], payments: 2 });
+    expect(refunds).toEqual(["ord1"]);
+    const entry = ctx.audit.entries.find((e) => e.action === "license.refund")!;
+    expect(entry.changes).toContainEqual({ field: "card", old: "7.00 EUR", new: "refunded" });
+  });
+
+  test("a card payment's refund answers its amount", async () => {
+    const ctx = await withOwner({ selfHosted: false, billing: true });
+    await paid(ctx);
+    await paidByCard(ctx, "ord1", 700);
+    ctx.deps.billing.card = { id: "card", stopRenewal: async () => undefined, refund: async () => undefined };
+    expect((await ctx.call("POST", "/api/admin/payments/ord1/refund")).body).toEqual({ refunded: true, stars: 0, amount: 700, currency: "EUR" });
+    expect(ctx.audit.entries.find((e) => e.action === "payment.refund")!.changes).toEqual([{ field: "card", old: "7.00 EUR", new: "refunded" }]);
   });
 });
 

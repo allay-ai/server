@@ -11,6 +11,8 @@ import { handleLicense } from "../src/features/billing/license.controller";
 import { handleChat, handleRun, handleRunEvents, handleToolResult } from "../src/features/chat/chat.controller";
 import { handleHealth } from "../src/features/health/health.controller";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
+import { handlePolar } from "../src/features/billing/card/polar.controller";
+import { handlePay } from "../src/features/billing/pay.controller";
 import {
   handleWorkState, handleConsent, handleDeaths, handleExport, handleExportDownload, handleMemories, handleMemory, handlePrivacy, handleSession, handleState, handleUser,
 } from "../src/features/users/users.controller";
@@ -19,7 +21,7 @@ import { handleChatHistory } from "../src/features/chathistory/chathistory.contr
 import { AUTH, finish, owner, readSse, scripted, testAdmin, testBilling, testDeps, text, thread, toolCall } from "./helpers";
 
 const handlers = {
-  handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handlePrivacy, handleServer, handleMemories, handleMemory, handleLicense, handleTelegram,
+  handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handlePrivacy, handleServer, handleMemories, handleMemory, handleLicense, handleTelegram, handlePolar, handlePay,
   handleAdminInit, handleAdmin, handleChatHistory, handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
 };
 let servers: Array<Server<undefined>> = [];
@@ -43,10 +45,15 @@ const PUBLIC = new Set([
   "GET /api/health",
   // Telegram's own secret token, checked in its test.
   ...METHODS.map((m) => `${m} /api/telegram/webhook`),
+  // Polar's Standard Webhooks signature, checked in test/polar.test.ts.
+  ...METHODS.map((m) => `${m} /api/polar/webhook`),
   // A new license is free and only identifies; it's limited per client address.
   "POST /api/v2/license",
   // A player's copy: 32 random bytes in the path are the key, for a day; anything else is 404.
   `GET /api/v2/exports/${"x".repeat(43)}`,
+  // The site's pay page: a claim code of 12 random bytes in the path is the key, for 24 hours; anything else is 404.
+  `GET /api/v2/pay/${"x".repeat(16)}`,
+  ...["checkout", "release", "transfer"].map((action) => `POST /api/v2/pay/${"x".repeat(16)}/${action}`),
   // The panel's sign-in, setup, and recovery: a password or a one-time code, behind the login limiter.
   ...ADMIN_ROUTES.filter((r) => r.access === "public").map((r) => `${r.method} /api/admin${r.path}`),
 ]);
@@ -56,7 +63,7 @@ const pathsOf = (table: Record<string, unknown>) =>
   Object.keys(table).flatMap((path) => {
     if (path === "/api/admin/*") return [...new Set(ADMIN_ROUTES.map((r) => `/api/admin${r.path.replace(/:[a-zA-Z]+/g, "x1")}`))];
     if (path.startsWith("/admin")) return [];
-    return [path.replace(":userId", "player-1").replace(":runId", crypto.randomUUID()).replace(":callId", "call-1").replace(":memoryId", "abcde").replace(":token", "x".repeat(43))];
+    return [path.replace(":userId", "player-1").replace(":runId", crypto.randomUUID()).replace(":callId", "call-1").replace(":memoryId", "abcde").replace(":token", "x".repeat(43)).replace(":claim", "x".repeat(16))];
   });
 
 const routeOf = (method: string, path: string): (typeof ADMIN_ROUTES)[number] | undefined =>

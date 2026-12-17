@@ -27,7 +27,10 @@ export interface Plan {
   windows: number;
   /** Since 6.37: at most this many dollars per 30 days of the window, counted from its start (a year's pool). */
   cap?: number;
-  /** Paid as a subscription that renews every 30 days by itself: Telegram Stars, or a card every month. */
+  /**
+   * Paid as a subscription that renews every 30 days by itself, in Stars or by card. A year by card is a subscription
+   * too, renewing every 365 days (decision-7); a year in Stars isn't, so this stays false for it.
+   */
   subscription: boolean;
   /** Since 6.37: the price by card in euros, VAT included; null where a card doesn't sell it (weeks, whose fixed fee eats the price). */
   eur: number | null;

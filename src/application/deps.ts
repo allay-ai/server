@@ -6,6 +6,9 @@ import { LiveRuns } from "../features/chat/chat.live";
 import { githubCatalog } from "../infrastructure/schematics/catalog";
 import { mongoLicenses } from "../infrastructure/billing/licenses";
 import { mongoPrints } from "../infrastructure/billing/prints";
+import { mongoWebhooks } from "../infrastructure/billing/webhooks";
+import { polarFromSettings } from "../features/billing/card/polar.client";
+import { polarMethod } from "../features/billing/card/polar.method";
 import { trialsWith } from "../features/billing/trial/trial";
 import { MONGODB_DATABASE, MONGODB_URI } from "../infrastructure/database/mongodb.env";
 import { mongoHistory } from "../infrastructure/history/history";
@@ -81,6 +84,15 @@ export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayD
       },
       limits: newLimits(),
       trials: trialsWith(trialKey, mongoPrints),
+      // Read on each use, so a token saved in the panel sells by card from the next request (since 6.37).
+      get polar() {
+        return polarFromSettings(this.net.fetch);
+      },
+      get card() {
+        const api = this.polar;
+        return api ? polarMethod(api) : undefined;
+      },
+      webhooks: mongoWebhooks,
       now: () => new Date(),
     },
     admin: {

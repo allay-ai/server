@@ -36,6 +36,11 @@ export interface LicenseDocument {
   trial_grant?: string;
   /** Since 6.37: max-players as /allay link sent it, for recognising the server when it never registered one. */
   max_players?: number;
+  /**
+   * Since 6.37: the email of whoever pays for it by card, from Polar (decision-7): to move a subscription to a new
+   * license, and for notices the terms or a breach require. Never for marketing, never logged; it goes with the license.
+   */
+  payer_email?: string;
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -61,6 +66,7 @@ const licenseSchema = new Schema<LicenseDocument>({
   revoked_at: Date,
   trial_grant: String,
   max_players: Number,
+  payer_email: { type: String, maxlength: 320, index: { sparse: true } },
 });
 
 /** One budget window a payment opened: dollars the server may spend between `starts` and `ends`. */

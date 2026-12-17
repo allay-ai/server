@@ -4,7 +4,7 @@ import type { AllayDeps } from "../../agent/allay";
 import { jsonError } from "../../shared/lib/http";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import { LOADERS, SIDES } from "../../agent/agent.types";
-import { createLicense, refreshClaim, statusOf, verifyLicense } from "./billing";
+import { createLicense, payable, refreshClaim, statusOf, verifyLicense } from "./billing";
 import { soloOn } from "./plans";
 import { clientAddress, rateKey } from "../../shared/lib/address";
 import { settings } from "../settings/settings";
@@ -43,7 +43,7 @@ export const handleLicense = (deps: AllayDeps) => async (req: Request, server?: 
     return Response.json(await statusOf(billing, license));
   }
 
-  if (!billing.bot.username) return jsonError(apierror(API_ERRORS.BILLING_UNAVAILABLE));
+  if (!payable(billing)) return jsonError(apierror(API_ERRORS.BILLING_UNAVAILABLE));
   const body = bodySchema.parse(await req.json().catch(() => ({})));
   const name = nameOf(body.name);
   if (header) {
