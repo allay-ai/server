@@ -1,6 +1,7 @@
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
 import { type Billing, quotaFor, serverName, sha256 } from "../billing/billing";
+import { accountOf } from "../billing/account";
 import { type BuiltInPlan, type Plan, customName, kindOf, soloOn, starPlans } from "../billing/plans";
 import { isOfferPlan, offersFor, planFor, resolvePlan } from "../billing/offers";
 import { checkPromo, countUse, redeemGift, starsWith } from "../billing/promos";
@@ -311,7 +312,8 @@ type Card = { license: LicenseRecord; quota: Awaited<ReturnType<typeof quotaFor>
 
 const cardsOf = async (billing: Billing, from: TelegramUser): Promise<Card[]> => {
   const licenses = (await billing.licenses.ofTelegram(from.id)).filter((l) => !l.revoked_at);
-  return Promise.all(licenses.map(async (license) => ({ license, quota: await quotaFor(billing, license) })));
+  // The same account the plugin and the site read (TASK-10.4); the bot sells Stars only, so no country.
+  return Promise.all(licenses.map(async (license) => ({ license, quota: (await accountOf(billing, license)).quota })));
 };
 
 /** 🟢 paid with limit left, 🔴 paid but spent, ⚪️ not paid. */
@@ -409,7 +411,7 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
   await api.call("answerCallbackQuery", { callback_query_id: query.id });
 
   if (action === "server") {
-    const one = card(language, { license, quota: await quotaFor(billing, license) }, true);
+    const one = card(language, { license, quota: (await accountOf(billing, license)).quota }, true);
     return show(api, chat, query.message?.message_id, one.text, one.buttons);
   }
   if (action === "plans") return showPlans(billing, api, chat, language, license, query.from.id);

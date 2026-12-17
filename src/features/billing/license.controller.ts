@@ -4,7 +4,8 @@ import type { AllayDeps } from "../../agent/allay";
 import { jsonError } from "../../shared/lib/http";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import { LOADERS, SIDES } from "../../agent/agent.types";
-import { createLicense, payable, refreshClaim, statusOf, verifyLicense } from "./billing";
+import { createLicense, payable, refreshClaim, verifyLicense } from "./billing";
+import { accountOf, countryOf, licenseView } from "./account";
 import { soloOn } from "./plans";
 import { clientAddress, rateKey } from "../../shared/lib/address";
 import { settings } from "../settings/settings";
@@ -40,7 +41,9 @@ export const handleLicense = (deps: AllayDeps) => async (req: Request, server?: 
     if (!header) return jsonError(apierror(API_ERRORS.LICENSE_REQUIRED));
     const license = await verifyLicense(billing, header);
     if (license instanceof ApiFailure) return jsonError(license.toApiError());
-    return Response.json(await statusOf(billing, license));
+    // Since 7.0: `?country=` from the plugin's GeoIP picks the ways to pay; it's used for this answer only.
+    const country = countryOf(new URL(req.url).searchParams.get("country"));
+    return Response.json(licenseView(await accountOf(billing, license, { country })));
   }
 
   if (!payable(billing)) return jsonError(apierror(API_ERRORS.BILLING_UNAVAILABLE));

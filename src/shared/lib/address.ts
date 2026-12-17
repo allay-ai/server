@@ -107,6 +107,16 @@ export const clientAddress = (req: Request, server: Server<undefined> | undefine
   return given && parse(given) ? given : peer;
 };
 
+/**
+ * A header a trusted proxy set, such as Cloudflare's `cf-ipcountry`; undefined when the peer isn't one of
+ * TRUSTED_PROXIES, since anyone else could write it.
+ */
+export const fromProxy = (req: Request, server: Server<undefined> | undefined, trust: ProxyTrust, header: string): string | undefined => {
+  const peer = server?.requestIP(req)?.address ?? "unknown";
+  const ranges = rangesOf(trust.proxies);
+  return ranges.length && inRanges(peer, ranges) ? (req.headers.get(header) ?? undefined) : undefined;
+};
+
 /** The key a rate limit counts an address under: IPv6 by its /64, which one subscriber usually holds whole. */
 export const rateKey = (ip: string): string => {
   const address = parse(ip);

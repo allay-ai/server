@@ -4,24 +4,21 @@ import type { AllayDeps } from "../../agent/allay";
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
 import { jsonError } from "../../shared/lib/http";
-import { clientAddress, rateKey } from "../../shared/lib/address";
+import { clientAddress, fromProxy, rateKey } from "../../shared/lib/address";
 import { API_ERRORS, type ApiError, apierror } from "../../shared/types/errors";
 import { licenseTenant } from "../auth/caller";
 import { settings } from "../settings/settings";
 import { trustOf } from "../settings/trust";
-import { botUrl, licenseName, sha256, statusOf } from "./billing";
+import { botUrl, licenseName, sha256 } from "./billing";
+import { accountOf, countryOf } from "./account";
 import { CheckoutRefused, createCheckout } from "./card/checkout";
 import { PolarFailure } from "./card/polar.client";
 import { TransferRefused, transferSubscription } from "./card/transfer";
-import { methodOf } from "./methods";
-import { renewing, subscriptionOf } from "./payments";
-import { type Plan, kindOf, plans, soloOn } from "./plans";
-import { isOfferPlan, offersFor, resolvePlan } from "./offers";
-import { type Checked, checkPromo, eurWith, promoView, redeemGift, starsWith } from "./promos";
-import { runningTier, tiers } from "./tiers";
-import { windowsOf } from "../../infrastructure/billing/licenses";
+import { type Plan, kindOf } from "./plans";
+import { resolvePlan } from "./offers";
+import { type Checked, checkPromo, eurWith, promoView, redeemGift } from "./promos";
+import { tiers } from "./tiers";
 import type { PromoRecord } from "../../infrastructure/billing/commerce";
-import { sells } from "./providers";
 import { releaseAt, releaseSolo } from "./solo";
 import { trialWait } from "./trial/trial";
 
@@ -58,42 +55,6 @@ const checkoutSchema = z.object({
 const redeemSchema = z.object({ promo: z.string().trim().min(1).max(40) });
 const transferSchema = z.object({ email: z.string().trim().min(3).max(320).regex(/^[^\s@]+@[^\s@]+$/), order: z.string().trim().min(1).max(100) });
 
-/**
- * What the plans cost for this license now: Stars in the bot, euros by card; null where that way doesn't sell it now.
- * Since 7.0 each plan names its tier, the license's personal offers come first, and a discount [promo] adds the lowered
- * prices next to the usual ones.
- */
-const offer = async (deps: AllayDeps, license: LicenseRecord, promo?: PromoRecord) => {
-  const { billing } = deps;
-  // A Solo license buys only while SOLO_PLANS is on, a blocked one nothing; one subscription at a time, as the bot.
-  const closed = !!license.blocked_at || (kindOf(license) === "solo" && !soloOn());
-  const sold: Plan[] = closed ? [] : [...(await offersFor(billing, license)), ...plans(kindOf(license))];
-  const busy = await renewing(billing, license);
-  const stars = !!billing.bot.username && sells("stars");
-  // A plan without Polar's product in the settings gets one the backend makes at checkout (since 7.0).
-  const card = !!billing.polar && sells("polar") && !busy;
-  return sold.map((plan) => {
-    const inStars = stars && plan.stars !== null && !(busy && plan.subscription) ? plan.stars : null;
-    const byCard = card && plan.eur !== null ? plan.eur : null;
-    return {
-      id: plan.id,
-      tier: plan.tier,
-      days: plan.days,
-      stars: inStars,
-      eur: byCard,
-      ...(promo && promo.kind !== "gift"
-        ? { stars_promo: inStars !== null ? starsWith(plan, promo) : null, eur_promo: byCard !== null ? eurWith(plan, promo) : null }
-        : {}),
-      // A plan of your own from allay.toml, or an offer: its names by language and about how many questions it buys.
-      ...(plan.custom ? { name: plan.names ?? { en: plan.id }, questions: plan.questions ?? null } : {}),
-      ...(isOfferPlan(plan.id) ? { offer: true } : {}),
-      // Stars renew a 30-day plan only; a card renews a month and a year (decision-7), and an offer as its admin chose.
-      stars_renews: plan.subscription,
-      card_renews: plan.cardRenews ?? true,
-    };
-  });
-};
-
 /** A code someone tried on the page, a few an hour per license and per address: codes aren't guessed one by one. */
 const tryPromo = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>, plan?: Plan): Promise<Checked | Response> => {
   const { billing } = deps;
@@ -107,15 +68,14 @@ const tryPromo = async (deps: AllayDeps, license: LicenseRecord, code: string, r
 };
 
 /** Everything the page shows, and only that. A [promo] the page asked about prices the plans and says what it does. */
-const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo?: Checked & { code: string }) => {
+const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo?: Checked & { code: string }, country?: string) => {
   const { billing } = deps;
   const known = (await deps.servers?.list(licenseTenant(license.id))) ?? [];
-  const status = await statusOf(billing, license);
-  const subscription = await subscriptionOf(billing, license);
   const kind = kindOf(license);
   const valid = promo?.ok ? promo.promo : undefined;
-  const plans = await offer(deps, license, valid);
-  const windows = await windowsOf(billing.licenses, license);
+  // Since 7.0 (TASK-10.4): the same account the plugin's GET /api/v2/license and the bot read.
+  const account = await accountOf(billing, license, { promo: valid, country });
+  const { status, plans } = account;
   return {
     server: { name: licenseName(license, known), kind },
     // Since 7.0: the tiers the plans buy, the best last, and the one this license's questions run on now.
@@ -130,16 +90,21 @@ const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo
       paid_until: status.paid_until,
       renews: status.renews,
       // How the subscription that renews it is paid, which says where it stops: the bot, or Polar's portal.
-      method: subscription && license.renews ? methodOf(subscription) : null,
+      method: account.method,
       quota: status.quota,
       trial: status.trial,
       // Since 7.0: a license that would start a trial but finds none fits now, and when one will, as TRIAL_BUSY says.
       trial_busy: await trialWait(billing, license),
-      tier: status.active ? runningTier(windows, billing.now()).id : null,
+      tier: account.tier,
+      trial_ends_at: account.trial_ends_at,
       last_payment_at: status.last_payment_at,
       ...(status.manage_url ? { manage_url: status.manage_url } : {}),
     },
     plans,
+    // Since 7.0: top-ups as “+N % to the limit”, and the ways to pay, the default first (RU and BY: Stars only).
+    topups: account.topups,
+    methods: account.methods,
+    method_default: account.method_default,
     // A network shares one license: every server that asked on it, without its address or id.
     servers: known.map((s) => ({
       name: s.name ?? null,
@@ -167,7 +132,7 @@ const checkout = async (deps: AllayDeps, license: LicenseRecord, code: string, r
   const { billing } = deps;
   const body = checkoutSchema.safeParse(await req.json().catch(() => undefined));
   if (!body.success) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
-  if (!(await offer(deps, license)).some((p) => p.id === body.data.plan && p.eur !== null)) {
+  if (!(await accountOf(billing, license)).plans.some((p) => p.id === body.data.plan && p.eur !== null)) {
     return jsonError(failure("PLAN_UNAVAILABLE", "This plan can't be paid by card for this server now", 409));
   }
   const plan = await resolvePlan(billing, body.data.plan);
@@ -256,10 +221,12 @@ export const handlePay = (deps: AllayDeps) => async (req: Request & { params?: {
   if (action === "transfer") return noStore(await transfer(deps, license, code, req, server));
   // Since 7.0: ?promo=<code> prices the plans with it, a few tries an hour.
   const asked = new URL(req.url).searchParams.get("promo")?.trim().slice(0, 40);
+  // The visitor's country picks the ways to pay (TASK-10.4): the page's own ?country=, else Cloudflare's, from a trusted proxy only.
+  const country = countryOf(new URL(req.url).searchParams.get("country")) ?? countryOf(fromProxy(req, server, trustOf(settings), "cf-ipcountry"));
   if (asked) {
     const checked = await tryPromo(deps, license, asked, req, server);
     if (checked instanceof Response) return noStore(checked);
-    return noStore(Response.json(await view(deps, license, code, { ...checked, code: asked.toUpperCase() })));
+    return noStore(Response.json(await view(deps, license, code, { ...checked, code: asked.toUpperCase() }, country)));
   }
-  return noStore(Response.json(await view(deps, license, code)));
+  return noStore(Response.json(await view(deps, license, code, undefined, country)));
 };

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { KnownServer } from "../../infrastructure/servers/servers";
-import { type GrantRecord, type LicenseRecord, type LicenseStore, windowsOf } from "../../infrastructure/billing/licenses";
+import { type GrantRecord, type LicenseRecord, type LicenseStore, type PaymentRecord, windowsOf } from "../../infrastructure/billing/licenses";
 import type { TelegramApi } from "../telegram/telegram.client";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
@@ -166,8 +166,12 @@ export const quotaFor = async (billing: Billing, license: LicenseRecord): Promis
 /** The status `GET /api/v2/license` answers and the bot shows. */
 export const statusOf = async (billing: Billing, license: LicenseRecord) => {
   const windows = await windowsOf(billing.licenses, license);
-  const quota = quotaOf(windows, billing.now());
   const subscription = license.subscription_charge_id ? await billing.licenses.payment(license.subscription_charge_id) : null;
+  return statusFrom(license, windows, quotaOf(windows, billing.now()), subscription, billing.now());
+};
+
+/** The status from what's read already: the account (`account.ts`) reads the windows once for everything it answers. */
+export const statusFrom = (license: LicenseRecord, windows: GrantRecord[], quota: Quota, subscription: PaymentRecord | null, now: Date) => {
   // Since 7.0: a card subscription stops in Polar's customer portal, which the payer opens with a code by email.
   const manage = subscription?.method === "card" ? portalUrl() : null;
   return {
@@ -184,7 +188,7 @@ export const statusOf = async (billing: Billing, license: LicenseRecord) => {
     quota: { used_percent: quota.usedPercent, resets_at: quota.resetsAt?.toISOString() ?? null },
     last_payment_at: license.last_payment_at?.toISOString() ?? null,
     // Since 7.0: `active` while the license runs on a trial alone, `ended` once it's over with nothing paid, else null.
-    trial: trialOf(license, windows, billing.now()),
+    trial: trialOf(license, windows, now),
     ...(manage ? { manage_url: manage } : {}),
   };
 };
