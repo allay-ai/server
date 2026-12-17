@@ -825,7 +825,7 @@ describe("the Telegram bot", () => {
       const h = await paidBy7();
       const seen = h.to(8).at(-1)!;
       expect(seen.text).toContain("Moonlands SMP");
-      expect(seen.text).toContain("paid for in Stars from another Telegram account");
+      expect(seen.text).toContain("managed in this bot by another Telegram account");
       expect(seen.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`handask:${h.id}`]);
       expect(h.telegram.calls.some((c) => c.method === "editUserStarSubscription")).toBe(false);
       expect(await h.billing.licenses.get(h.id)).toMatchObject({ telegram_user_id: 7, renews: true, subscription_charge_id: "charge-1" });
@@ -841,14 +841,14 @@ describe("the Telegram bot", () => {
       const [window] = await h.billing.licenses.grants(h.id);
       await h.press(`handask:${h.id}`);
       const request = h.to(7).at(-1)!;
-      expect(request.text).toContain("asks you to hand the server over");
+      expect(request.text).toContain("asks for control of the server in this bot");
       expect(request.text).toContain("November 13, 2026");
       expect(request.text).toContain("October 17, 2026");
       expect(request.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`handyes:${h.id}`, `handno:${h.id}`]);
       expect(h.to(8).at(-1)!.text).toContain("Request sent");
       // Asking again tells the date and doesn't bother the payer twice.
       await h.press(`handask:${h.id}`);
-      expect(h.to(7).filter((m) => m.text.includes("asks you to hand")).length).toBe(1);
+      expect(h.to(7).filter((m) => m.text.includes("asks for control")).length).toBe(1);
       expect(h.to(8).at(-1)!.text).toContain("October 17, 2026");
       // Nobody else answers for the payer.
       await h.press(`handyes:${h.id}`);
@@ -860,9 +860,9 @@ describe("the Telegram bot", () => {
       expect(license).toMatchObject({ telegram_user_id: 8, telegram_chat_id: 8, renews: false, subscription_charge_id: "charge-1" });
       expect(license.handover).toBeUndefined();
       expect(await h.billing.licenses.grants(h.id)).toEqual([window!]);
-      expect(h.to(7).at(-1)!.text).toContain("is linked to the other account now");
+      expect(h.to(7).at(-1)!.text).toContain("is managed in the bot by the other account now");
       expect(h.to(7).at(-1)!.text).toContain("November 13, 2026");
-      expect(h.to(8).at(-1)!.text).toContain("is linked to your Telegram account now");
+      expect(h.to(8).at(-1)!.text).toContain("You manage");
 
       // The new account manages the server, but the previous payer's subscription stays theirs.
       await handleUpdate(h.billing, h.telegram.api, message("/status", user(8)) as any);
@@ -883,8 +883,8 @@ describe("the Telegram bot", () => {
       const license = (await h.billing.licenses.get(h.id))!;
       expect(license).toMatchObject({ telegram_user_id: 7, renews: true });
       expect(license.handover).toBeUndefined();
-      expect(h.to(7).at(-1)!.text).toContain("stays with you");
-      expect(h.to(8).at(-1)!.text).toContain("The payer kept");
+      expect(h.to(7).at(-1)!.text).toContain("You keep control");
+      expect(h.to(8).at(-1)!.text).toContain("The payer kept control");
       // Nothing waits any more: the time runs out with nothing to hand over.
       h.tick(30 * DAY);
       expect(await finishHandovers(h.billing)).toBe(0);
@@ -905,7 +905,7 @@ describe("the Telegram bot", () => {
       const license = (await h.billing.licenses.get(h.id))!;
       expect(license).toMatchObject({ telegram_user_id: 8, renews: false });
       expect(h.to(7).at(-1)!.text).toContain("active there until November 13, 2026");
-      expect(h.to(8).at(-1)!.text).toContain("is linked to your Telegram account now");
+      expect(h.to(8).at(-1)!.text).toContain("You manage");
       const status = await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }));
       expect(status.paid_until).toBe("2026-11-13T10:00:00.000Z");
       expect(await finishHandovers(h.billing)).toBe(0);
@@ -916,14 +916,14 @@ describe("the Telegram bot", () => {
       // An account that never opened the code can't ask by forging the button.
       await h.press(`handask:${h.id}`, user(20));
       expect(h.to(20).at(-1)!.text).toContain("expired");
-      expect(h.to(7).some((m) => m.text.includes("asks you to hand"))).toBe(false);
+      expect(h.to(7).some((m) => m.text.includes("asks for control"))).toBe(false);
       const fresh = (await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: h.auth }))).claim_code;
       for (const account of [8, 9, 10, 11]) {
         if (account !== 8) await handleUpdate(h.billing, h.telegram.api, message(`/start ${fresh}`, user(account)) as any);
         await h.press(`handask:${h.id}`, user(account));
       }
       // A newer request replaces the older one; the fourth in a day waits.
-      expect(h.to(7).filter((m) => m.text.includes("asks you to hand")).length).toBe(3);
+      expect(h.to(7).filter((m) => m.text.includes("asks for control")).length).toBe(3);
       expect(h.to(11).at(-1)!.text).toContain("enough requests today");
       expect((await h.billing.licenses.get(h.id))!.handover).toMatchObject({ to: 10 });
     });
