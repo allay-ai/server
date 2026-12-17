@@ -59,6 +59,8 @@ export interface LicenseStore {
   transfer(from: string, to: string): Promise<void>;
   /** How many licenses a Telegram account moved in the bot since [from] (since 7.0). */
   movedBy(userId: number, from: Date): Promise<number>;
+  /** The ids of the licenses whose subscription moved to [id] (since 7.0), for the admin panel. */
+  movedFrom(id: string): Promise<string[]>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
   /** The plans the subscriptions that renew now were bought for (since 7.0): a plan among them must stay known. */
   renewingPlans(): Promise<string[]>;
@@ -147,6 +149,9 @@ export const mongoLicenses: LicenseStore = {
   },
   async movedBy(userId, from) {
     return LicenseModel.countDocuments({ moved_by: userId, moved_at: { $gte: from } });
+  },
+  async movedFrom(id) {
+    return (await LicenseModel.find({ moved_to: id }, { id: 1 }).sort({ moved_at: 1 }).limit(100).lean<Array<{ id: string }>>()).map((l) => l.id);
   },
   async renewingPlans() {
     const charges = await LicenseModel.distinct("subscription_charge_id", { renews: true, subscription_charge_id: { $exists: true } });
@@ -298,6 +303,9 @@ export const memoryLicenses = (): LicenseStore => {
     },
     async movedBy(userId, from) {
       return [...licenses.values()].filter((l) => l.moved_by === userId && l.moved_at && l.moved_at >= from).length;
+    },
+    async movedFrom(id) {
+      return [...licenses.values()].filter((l) => l.moved_to === id).sort((a, b) => (a.moved_at?.getTime() ?? 0) - (b.moved_at?.getTime() ?? 0)).map((l) => l.id);
     },
     async renewingPlans() {
       const charges = new Set([...licenses.values()].filter((l) => l.renews && l.subscription_charge_id).map((l) => l.subscription_charge_id));

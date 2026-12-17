@@ -406,6 +406,8 @@ const storeKeeps = async (store: LicenseStore) => {
   expect(await store.movedBy(7, new Date(T0.getTime() + 1))).toBe(0);
   expect(await store.movedBy(8, new Date(T0.getTime() - DAY))).toBe(0);
   expect((await store.get("old"))?.moved_to).toBe("new");
+  expect(await store.movedFrom("new")).toEqual(["old"]);
+  expect(await store.movedFrom("old")).toEqual([]);
 };
 
 test("the store reads claim codes, finds payers, and moves what a license paid for", () => storeKeeps(memoryLicenses()));

@@ -397,6 +397,16 @@ describe("billing in the panel", () => {
     expect(audit.entries.map((e) => e.action)).toEqual(expect.arrayContaining(["license.grant", "license.extend", "license.block"]));
   });
 
+  test("a license whose subscription moved names where it went, and the new one where it came from", async () => {
+    const ctx = await withOwner({ selfHosted: false, billing: true });
+    const { call, deps } = ctx;
+    const now = deps.billing.now();
+    await deps.billing.licenses.create({ id: "old1", secret_hash: "x", created_at: now, renews: false, revoked_at: now, moved_to: "new1", moved_at: now });
+    await deps.billing.licenses.create({ id: "new1", secret_hash: "y", created_at: now, renews: false });
+    expect((await call("GET", "/api/admin/licenses/old1")).body.license).toMatchObject({ status: "revoked", moved_to: "new1", moved_at: now.toISOString(), moved_from: [] });
+    expect((await call("GET", "/api/admin/licenses/new1")).body.license).toMatchObject({ moved_to: null, moved_from: ["old1"] });
+  });
+
   test("an admin gives a license a trial by hand; it counts against the shared windows, and its fingerprints go with it", async () => {
     const ctx = await withOwner({ selfHosted: false, billing: true });
     const { call, audit, deps } = ctx;

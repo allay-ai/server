@@ -766,6 +766,25 @@ export const LicensePage = () => {
                   (license.plan === "month" || license.renews || !!license.stopped_at) && [t("licenses.renewal"), license.stopped_at ? t("licenses.stoppedOn", { date: date(license.stopped_at) }) : t("licenses.renews")],
                   [t("licenses.blockedAt"), license.blocked_at ? t("licenses.blockedSince", { date: dateTime(license.blocked_at) }) : t("common.no")],
                   !!license.revoked_at && [t("licenses.revokedAt"), dateTime(license.revoked_at)],
+                  !!license.moved_to && [
+                    t("licenses.movedTo"),
+                    <span>
+                      <Link to="/licenses/$id" params={{ id: license.moved_to }} className="font-mono hover:underline">
+                        {license.moved_to}
+                      </Link>
+                      {license.moved_at && <span className="font-normal text-muted-foreground"> · {dateTime(license.moved_at)}</span>}
+                    </span>,
+                  ],
+                  !!license.moved_from?.length && [
+                    t("licenses.movedFrom"),
+                    <span className="flex flex-wrap gap-x-2">
+                      {license.moved_from.map((from) => (
+                        <Link key={from} to="/licenses/$id" params={{ id: from }} className="font-mono hover:underline">
+                          {from}
+                        </Link>
+                      ))}
+                    </span>,
+                  ],
                 ]}
               />
             </CardContent>

@@ -314,6 +314,11 @@ export interface License {
   stopped_at: string | null;
   blocked_at: string | null;
   revoked_at: string | null;
+  /** Allay Server 7.0: the license its subscription moved to when license.key was lost, and when. */
+  moved_to: string | null;
+  moved_at: string | null;
+  /** Allay Server 7.0, on a license's own page: the licenses whose subscription moved here. */
+  moved_from?: string[];
 }
 
 /** A tier a budget runs on (Allay Server 7.0): Basic, Advanced, or one from allay.toml. */

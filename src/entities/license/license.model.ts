@@ -75,7 +75,7 @@ const licenseSchema = new Schema<LicenseDocument>({
   trial_grant: String,
   max_players: Number,
   payer_email: { type: String, maxlength: 320, index: { sparse: true } },
-  moved_to: String,
+  moved_to: { type: String, index: { sparse: true } },
   moved_at: Date,
   moved_by: { type: Number, index: { sparse: true } },
 });

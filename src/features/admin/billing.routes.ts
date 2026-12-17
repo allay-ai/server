@@ -77,6 +77,9 @@ const licenseView = async (billing: Billing, license: LicenseRecord, grants?: Gr
     stopped_at: iso(license.stopped_at),
     blocked_at: iso(license.blocked_at),
     revoked_at: iso(license.revoked_at),
+    // Since 7.0: where its subscription went when license.key was lost, by a card receipt or in the bot.
+    moved_to: license.moved_to ?? null,
+    moved_at: iso(license.moved_at),
   };
 };
 
@@ -280,14 +283,16 @@ export const billingRoutes: Route[] = [
       if (!license) return error(404, "NOT_FOUND", "No such license");
       const { billing } = ctx.deps;
       const grants = await windowsOf(billing.licenses, license);
-      const [payments, servers, prints] = await Promise.all([
+      const [payments, servers, prints, movedFrom] = await Promise.all([
         billing.licenses.payments({ license: license.id, limit: 200 }),
         ctx.deps.runs?.servers({ server: `license:${license.id}`, limit: 100 }) ?? [],
         // What trials keep about the license's servers, for admins: the license's copy of it (since 7.0).
         seesPayers(ctx) ? billing.trials.prints.of(license.id, billing.now()) : [],
+        // The licenses whose subscription moved here (since 7.0).
+        billing.licenses.movedFrom(license.id),
       ]);
       return Response.json({
-        license: await licenseView(billing, license, grants, seesPayers(ctx), (await ctx.deps.servers?.list(`license:${license.id}`)) ?? []),
+        license: { ...(await licenseView(billing, license, grants, seesPayers(ctx), (await ctx.deps.servers?.list(`license:${license.id}`)) ?? [])), moved_from: movedFrom },
         grants: grants
           .sort((a, b) => a.starts.getTime() - b.starts.getTime())
           .map((g) => ({
