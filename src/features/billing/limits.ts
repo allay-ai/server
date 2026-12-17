@@ -98,5 +98,7 @@ export const promoLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
 
 /** Links into the server panel (since 7.0): each operator's /allay panel and the bot's /panel, 30 an hour per license. */
 export const panelLinkLimiter = () => new Limiter([{ ms: 3_600_000, max: 30 }]);
+/** Requests to a payer to hand a server over in the bot (since 7.0), 3 a day per license, so nobody floods the payer. */
+export const handoverLimiter = () => new Limiter([{ ms: 86_400_000, max: 3 }]);
 /** New licenses from everyone together, a ceiling for a flood from many addresses. */
 export const licenseTotalLimiter = () => new Limiter([{ ms: 3_600_000, max: 500 }]);

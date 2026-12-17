@@ -8,8 +8,8 @@ export type PaymentMethodId = (typeof PAYMENT_METHODS)[number];
 export const methodOf = (payment: Pick<PaymentRecord, "method">): PaymentMethodId => (payment.method === "card" ? "card" : "stars");
 
 /**
- * What a way of paying does at its provider. The rules about money (one subscription at a time, a takeover stopping the
- * old payer's renewal, blocking and deleting stopping renewals, a payment for a gone license going back) live above
+ * What a way of paying does at its provider. The rules about money (one subscription at a time, a hand-over stopping the
+ * old payer's own Stars renewal, blocking and deleting stopping renewals, a payment for a gone license going back) live above
  * it in `payments.ts`, the same for every method.
  */
 export interface PaymentMethod {

@@ -8,7 +8,7 @@ import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { Net } from "./byok";
 import {
   Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, panelLinkLimiter, transferLimiter,
-  trialLimiter, writesLimiter,
+  trialLimiter, writesLimiter, handoverLimiter,
 } from "./limits";
 import type { Trials } from "./trial/trial";
 import type { PaymentMethod } from "./methods";
@@ -53,6 +53,8 @@ export interface Billing {
     promos: Limiter;
     /** Links into the server panel handed out (since 7.0), per license. */
     panelLinks: Limiter;
+    /** Requests to hand a server over in the bot (since 7.0), per license. */
+    handovers: Limiter;
   };
   /** Servers' fingerprints for trials (since 7.0). */
   trials: Trials;
@@ -82,6 +84,7 @@ export const newLimits = () => ({
   checkouts: checkoutLimiter(),
   promos: promoLimiter(),
   panelLinks: panelLinkLimiter(),
+  handovers: handoverLimiter(),
 });
 
 /** SELFHOSTED (server.selfhosted): billing off, every plugin with PLUGIN_TOKEN on this backend's key. */

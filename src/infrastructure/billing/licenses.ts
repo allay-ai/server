@@ -76,6 +76,8 @@ export interface LicenseStore {
   /** The ids of the licenses whose subscription moved to [id] (since 7.0), for the admin panel. */
   movedFrom(id: string): Promise<string[]>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
+  /** Licenses whose hand-over in the bot was asked for at [before] or earlier (since 7.0), at most 100. */
+  handoversDue(before: Date): Promise<LicenseRecord[]>;
   /** The plans the subscriptions that renew now were bought for (since 7.0): a plan among them must stay known. */
   renewingPlans(): Promise<string[]>;
   grants(license: string): Promise<GrantRecord[]>;
@@ -175,6 +177,9 @@ export const mongoLicenses: LicenseStore = {
   },
   async ofTelegram(userId) {
     return LicenseModel.find({ telegram_user_id: userId }).sort({ created_at: 1 }).lean<LicenseRecord[]>();
+  },
+  async handoversDue(before) {
+    return LicenseModel.find({ "handover.at": { $lte: before } }, { _id: 0, __v: 0 }).sort({ "handover.at": 1 }).limit(100).lean<LicenseRecord[]>();
   },
   async grants(license) {
     return (await GrantModel.find({ license }).lean<GrantRecord[]>()).map(grantRecord);
@@ -330,6 +335,9 @@ export const memoryLicenses = (): LicenseStore => {
     },
     async ofTelegram(userId) {
       return [...licenses.values()].filter((l) => l.telegram_user_id === userId).map((l) => ({ ...l }));
+    },
+    async handoversDue(before) {
+      return [...licenses.values()].filter((l) => l.handover && l.handover.at <= before).map((l) => ({ ...l }));
     },
     async grants(license) {
       return grants.filter((g) => g.license === license).map((g) => ({ ...g }));

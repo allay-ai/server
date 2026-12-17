@@ -49,6 +49,11 @@ export interface LicenseDocument {
   moved_at?: Date;
   /** Since 7.0: the Telegram account that moved it in the bot, for its limit of moves in 30 days. */
   moved_by?: number;
+  /**
+   * Since 7.0 (TASK-10.11): another Telegram account asked the payer to hand the server over. It moves when the payer
+   * agrees or after HANDOVER_DAYS from `at` without an answer; until then the license stays the payer's.
+   */
+  handover?: { to: number; chat: number; language: string; at: Date };
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -78,7 +83,11 @@ const licenseSchema = new Schema<LicenseDocument>({
   moved_to: { type: String, index: { sparse: true } },
   moved_at: Date,
   moved_by: { type: Number, index: { sparse: true } },
+  handover: { type: { to: Number, chat: Number, language: String, at: Date }, default: undefined, _id: false },
 });
+
+// The hourly look for hand-overs nobody answered.
+licenseSchema.index({ "handover.at": 1 }, { partialFilterExpression: { "handover.at": { $exists: true } } });
 
 /** One budget window a payment opened: dollars the server may spend between `starts` and `ends`. */
 export interface GrantDocument {

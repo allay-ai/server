@@ -63,6 +63,22 @@ type Texts = {
   /** To the previous account when someone else claims its server. */
   taken: string;
   taken_paid: string;
+  /**
+   * Since 7.0 (TASK-10.11): another account opened a server's code while its payer's Stars hold it. It sees the server
+   * and asks for it, the payer hands it over or keeps it, and without an answer it moves after HANDOVER_DAYS.
+   */
+  handover_view: string;
+  handover_ask_button: string;
+  handover_asked: string;
+  handover_later: string;
+  handover_request: string;
+  handover_yes_button: string;
+  handover_no_button: string;
+  handover_kept: string;
+  handover_declined: string;
+  handover_given: string;
+  handover_done: string;
+  handover_gone: string;
   /** A payment for a license that's gone, refunded at once. */
   returned: string;
   /** Since 7.0: the tiers' headings in the list of plans. */
@@ -178,6 +194,18 @@ const en: Texts = {
   revoked: "Your payments for {server} were refunded: {stars} ⭐ are back on your balance, and its Allay license is revoked. To use Allay there again, an operator deletes plugins/Allay/license.key and runs /allay link.",
   taken: "Server {server} is now linked to another Telegram account: someone opened a newer link from /allay link. Nothing renews for it on your account any more.",
   taken_paid: "Server {server} is now linked to another Telegram account: someone opened a newer link from /allay link. What you paid keeps Allay active there until {date}, and nothing renews for it on your account any more.",
+  handover_view: "{server} is paid for in Stars from another Telegram account, so it stays linked there. You can ask that account to hand it over: the server moves to you when it agrees, or on {date} if it doesn’t answer. What it paid keeps working until its end, and its subscription stays its own.",
+  handover_ask_button: "🤝 Ask to hand it over",
+  handover_asked: "Request sent. {server} moves to you when the payer agrees, or on {date} if they don’t answer.",
+  handover_later: "This server has had enough requests today. Try again tomorrow.",
+  handover_request: "Someone opened a link from /allay link for {server} with another Telegram account and asks you to hand the server over. If you agree, it moves to them: what you paid keeps Allay active there until {date}, and your subscription stops renewing. Without an answer, it moves on {due}. Don’t know who asked? Keep the server and have an operator run /allay link again: a new link replaces the old one.",
+  handover_yes_button: "✅ Hand it over",
+  handover_no_button: "✋ Keep it",
+  handover_kept: "{server} stays with you. If you don’t know who asked, have an operator run /allay link again: a new link replaces the old one.",
+  handover_declined: "The payer kept {server} linked to their account.",
+  handover_given: "Done: {server} is linked to the other account now. What you paid keeps Allay active there until {date}, and nothing renews for it on your account any more.",
+  handover_done: "{server} is linked to your Telegram account now. What the previous payer paid keeps working until its end.",
+  handover_gone: "This request is no longer open.",
   returned: "This server’s Allay license no longer works, so your {stars} ⭐ are back on your balance. To use Allay there, an operator runs /allay link again.",
   tier_basic: "Basic: quick answers for everyday play",
   tier_advanced: "Advanced: deeper thinking for hard questions",
@@ -284,6 +312,18 @@ const ru: Texts = {
   revoked: "Платежи за {server} возвращены: {stars} ⭐ снова на вашем балансе, а лицензия Allay этого сервера аннулирована. Чтобы Allay снова работал там, оператор удаляет plugins/Allay/license.key и выполняет /allay link.",
   taken: "Сервер {server} теперь привязан к другому аккаунту Telegram: кто-то открыл более новую ссылку из /allay link. С вашего аккаунта за него больше ничего не продлевается.",
   taken_paid: "Сервер {server} теперь привязан к другому аккаунту Telegram: кто-то открыл более новую ссылку из /allay link. Оплаченное вами действует там до {date}, а с вашего аккаунта за него больше ничего не продлевается.",
+  handover_view: "Сервер {server} оплачен звёздами с другого аккаунта Telegram, поэтому остаётся привязан к нему. Можно попросить этот аккаунт передать сервер: он перейдёт к вам, когда плательщик согласится, или {date}, если он не ответит. Оплаченное им действует до конца срока, а подписка остаётся его.",
+  handover_ask_button: "🤝 Попросить передать",
+  handover_asked: "Запрос отправлен. Сервер {server} перейдёт к вам, когда плательщик согласится, или {date}, если он не ответит.",
+  handover_later: "Для этого сервера на сегодня хватит запросов. Попробуйте завтра.",
+  handover_request: "Кто-то открыл ссылку из /allay link для сервера {server} с другого аккаунта Telegram и просит передать ему сервер. Если согласитесь, сервер перейдёт к нему: оплаченное вами действует там до {date}, а подписка перестанет продлеваться. Без ответа сервер перейдёт {due}. Не знаете, кто просит? Оставьте сервер себе и попросите оператора снова выполнить /allay link: новая ссылка заменит старую.",
+  handover_yes_button: "✅ Передать",
+  handover_no_button: "✋ Оставить себе",
+  handover_kept: "Сервер {server} остаётся за вами. Если не знаете, кто просил, попросите оператора снова выполнить /allay link: новая ссылка заменит старую.",
+  handover_declined: "Плательщик оставил сервер {server} за собой.",
+  handover_given: "Готово: сервер {server} теперь привязан к другому аккаунту. Оплаченное вами действует там до {date}, а с вашего аккаунта за него больше ничего не продлевается.",
+  handover_done: "Сервер {server} теперь привязан к вашему аккаунту Telegram. Оплаченное прежним плательщиком действует до конца срока.",
+  handover_gone: "Этот запрос уже закрыт.",
   returned: "Лицензия Allay этого сервера больше не действует, поэтому {stars} ⭐ вернулись на ваш баланс. Чтобы Allay заработал там, оператор снова выполняет /allay link.",
   tier_basic: "Basic — быстрые ответы на каждый день",
   tier_advanced: "Advanced — думает глубже над сложными вопросами",
@@ -390,6 +430,18 @@ const es: Texts = {
   revoked: "Te devolvimos los pagos de {server}: {stars} ⭐ vuelven a tu saldo y su licencia de Allay queda revocada. Para usar Allay allí otra vez, un operador borra plugins/Allay/license.key y ejecuta /allay link.",
   taken: "El servidor {server} ahora está vinculado a otra cuenta de Telegram: alguien abrió un enlace más reciente de /allay link. Ya no se renueva nada para él en tu cuenta.",
   taken_paid: "El servidor {server} ahora está vinculado a otra cuenta de Telegram: alguien abrió un enlace más reciente de /allay link. Lo que pagaste mantiene Allay activo allí hasta el {date}, y ya no se renueva nada para él en tu cuenta.",
+  handover_view: "El servidor {server} está pagado con Stars desde otra cuenta de Telegram, así que sigue vinculado a ella. Puedes pedirle a esa cuenta que te lo pase: el servidor será tuyo cuando acepte, o el {date} si no responde. Lo que pagó sigue funcionando hasta su final, y su suscripción sigue siendo suya.",
+  handover_ask_button: "🤝 Pedir que me lo pase",
+  handover_asked: "Solicitud enviada. El servidor {server} será tuyo cuando quien paga acepte, o el {date} si no responde.",
+  handover_later: "Este servidor ya tuvo bastantes solicitudes hoy. Inténtalo mañana.",
+  handover_request: "Alguien abrió un enlace de /allay link para {server} con otra cuenta de Telegram y te pide que le pases el servidor. Si aceptas, pasa a esa cuenta: lo que pagaste mantiene Allay activo allí hasta el {date}, y tu suscripción deja de renovarse. Sin respuesta, pasa el {due}. ¿No sabes quién lo pide? Quédate con el servidor y pide a un operador que vuelva a ejecutar /allay link: el enlace nuevo reemplaza al anterior.",
+  handover_yes_button: "✅ Pasarlo",
+  handover_no_button: "✋ Quedármelo",
+  handover_kept: "El servidor {server} sigue contigo. Si no sabes quién lo pidió, pide a un operador que vuelva a ejecutar /allay link: el enlace nuevo reemplaza al anterior.",
+  handover_declined: "Quien paga se quedó con el servidor {server}.",
+  handover_given: "Listo: el servidor {server} ahora está vinculado a la otra cuenta. Lo que pagaste mantiene Allay activo allí hasta el {date}, y ya no se renueva nada para él en tu cuenta.",
+  handover_done: "El servidor {server} ahora está vinculado a tu cuenta de Telegram. Lo que pagó la cuenta anterior sigue funcionando hasta su final.",
+  handover_gone: "Esta solicitud ya no está abierta.",
   returned: "La licencia de Allay de este servidor ya no funciona, así que tus {stars} ⭐ vuelven a tu saldo. Para usar Allay allí, un operador ejecuta /allay link otra vez.",
   tier_basic: "Basic: respuestas rápidas para el día a día",
   tier_advanced: "Advanced: piensa más a fondo en las preguntas difíciles",
@@ -496,6 +548,18 @@ const pt: Texts = {
   revoked: "Os pagamentos de {server} foram devolvidos: {stars} ⭐ voltaram para o seu saldo, e a licença do Allay desse servidor foi revogada. Para usar o Allay lá de novo, um operador apaga plugins/Allay/license.key e executa /allay link.",
   taken: "O servidor {server} agora está vinculado a outra conta do Telegram: alguém abriu um link mais recente do /allay link. Nada mais se renova para ele na sua conta.",
   taken_paid: "O servidor {server} agora está vinculado a outra conta do Telegram: alguém abriu um link mais recente do /allay link. O que você pagou mantém o Allay ativo lá até {date}, e nada mais se renova para ele na sua conta.",
+  handover_view: "O servidor {server} é pago com Stars por outra conta do Telegram, então continua vinculado a ela. Você pode pedir que essa conta o passe para você: o servidor vira seu quando ela aceitar, ou em {date} se ela não responder. O que ela pagou continua valendo até o fim, e a assinatura continua sendo dela.",
+  handover_ask_button: "🤝 Pedir o servidor",
+  handover_asked: "Pedido enviado. O servidor {server} vira seu quando quem paga aceitar, ou em {date} se não houver resposta.",
+  handover_later: "Este servidor já recebeu pedidos demais hoje. Tente amanhã.",
+  handover_request: "Alguém abriu um link do /allay link para {server} com outra conta do Telegram e pede que você passe o servidor para ela. Se você aceitar, ele passa para essa conta: o que você pagou mantém o Allay ativo lá até {date}, e sua assinatura deixa de renovar. Sem resposta, ele passa em {due}. Não sabe quem pediu? Fique com o servidor e peça a um operador que rode /allay link de novo: o link novo substitui o antigo.",
+  handover_yes_button: "✅ Passar",
+  handover_no_button: "✋ Ficar com ele",
+  handover_kept: "O servidor {server} continua com você. Se não sabe quem pediu, peça a um operador que rode /allay link de novo: o link novo substitui o antigo.",
+  handover_declined: "Quem paga ficou com o servidor {server}.",
+  handover_given: "Pronto: o servidor {server} agora está vinculado à outra conta. O que você pagou mantém o Allay ativo lá até {date}, e nada mais se renova para ele na sua conta.",
+  handover_done: "O servidor {server} agora está vinculado à sua conta do Telegram. O que a conta anterior pagou continua valendo até o fim.",
+  handover_gone: "Este pedido não está mais aberto.",
   returned: "A licença do Allay deste servidor não funciona mais, então suas {stars} ⭐ voltaram para o seu saldo. Para usar o Allay lá, um operador executa /allay link de novo.",
   tier_basic: "Basic: respostas rápidas para o dia a dia",
   tier_advanced: "Advanced: pensa mais a fundo nas perguntas difíceis",
@@ -602,6 +666,18 @@ const de: Texts = {
   revoked: "Deine Zahlungen für {server} sind zurückerstattet: {stars} ⭐ liegen wieder auf deinem Guthaben, und die Allay-Lizenz des Servers ist widerrufen. Damit Allay dort wieder läuft, löscht ein Operator plugins/Allay/license.key und führt /allay link aus.",
   taken: "Server {server} ist jetzt mit einem anderen Telegram-Konto verknüpft: Jemand hat einen neueren Link aus /allay link geöffnet. Auf deinem Konto verlängert sich dafür nichts mehr.",
   taken_paid: "Server {server} ist jetzt mit einem anderen Telegram-Konto verknüpft: Jemand hat einen neueren Link aus /allay link geöffnet. Was du bezahlt hast, hält Allay dort bis {date} aktiv, und auf deinem Konto verlängert sich dafür nichts mehr.",
+  handover_view: "Server {server} wird von einem anderen Telegram-Konto mit Stars bezahlt und bleibt deshalb dort verknüpft. Du kannst dieses Konto bitten, ihn dir zu übergeben: Der Server geht an dich, sobald es zustimmt, oder am {date}, wenn es nicht antwortet. Was es bezahlt hat, gilt bis zum Ende, und sein Abo bleibt seins.",
+  handover_ask_button: "🤝 Um Übergabe bitten",
+  handover_asked: "Anfrage gesendet. Server {server} geht an dich, sobald die zahlende Person zustimmt, oder am {date}, wenn sie nicht antwortet.",
+  handover_later: "Für diesen Server gab es heute genug Anfragen. Versuch es morgen wieder.",
+  handover_request: "Jemand hat einen Link aus /allay link für {server} mit einem anderen Telegram-Konto geöffnet und bittet dich, den Server zu übergeben. Stimmst du zu, geht er an dieses Konto: Was du bezahlt hast, hält Allay dort bis {date} aktiv, und dein Abo verlängert sich nicht mehr. Ohne Antwort geht er am {due} über. Du weißt nicht, wer fragt? Behalte den Server und lass einen Operator /allay link noch einmal ausführen: Der neue Link ersetzt den alten.",
+  handover_yes_button: "✅ Übergeben",
+  handover_no_button: "✋ Behalten",
+  handover_kept: "Server {server} bleibt bei dir. Wenn du nicht weißt, wer gefragt hat, lass einen Operator /allay link noch einmal ausführen: Der neue Link ersetzt den alten.",
+  handover_declined: "Die zahlende Person behält Server {server}.",
+  handover_given: "Erledigt: Server {server} ist jetzt mit dem anderen Konto verknüpft. Was du bezahlt hast, hält Allay dort bis {date} aktiv, und auf deinem Konto verlängert sich dafür nichts mehr.",
+  handover_done: "Server {server} ist jetzt mit deinem Telegram-Konto verknüpft. Was das vorherige Konto bezahlt hat, gilt bis zum Ende.",
+  handover_gone: "Diese Anfrage ist nicht mehr offen.",
   returned: "Die Allay-Lizenz dieses Servers gilt nicht mehr, deshalb liegen deine {stars} ⭐ wieder auf deinem Guthaben. Damit Allay dort läuft, führt ein Operator noch einmal /allay link aus.",
   tier_basic: "Basic: schnelle Antworten für jeden Tag",
   tier_advanced: "Advanced: denkt bei schwierigen Fragen gründlicher nach",

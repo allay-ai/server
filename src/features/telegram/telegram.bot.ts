@@ -88,7 +88,7 @@ const picking = new Map<number, { code: string; at: number }>();
 
 const fresh = <T extends { at: number }>(entry: T | undefined, now: number) => (entry && now - entry.at < PROMO_TTL ? entry : undefined);
 const prune = (now: number) => {
-  for (const map of [entered, awaiting, picking, restoring] as Array<Map<unknown, { at: number }>>) {
+  for (const map of [entered, awaiting, picking, restoring, asking] as Array<Map<unknown, { at: number }>>) {
     if (map.size > 10_000) for (const [key, value] of map) if (now - value.at >= PROMO_TTL) map.delete(key);
   }
 };
@@ -191,10 +191,22 @@ const claim = async (billing: Billing, api: TelegramApi, chat: number, from: Tel
   // Since 7.0 the code isn't used up here: the site's pay page reads the same one for its 24 hours.
   const license = await billing.licenses.byClaim(sha256(code), billing.now());
   if (!license || license.revoked_at) return say(api, chat, `⌛ ${t.claim_failed}`);
-  // The code came from an operator's /allay link, so whoever opens it may take the server over. The subscription stays
-  // the previous payer's, and only they could stop it: it stops now, and the new account can't resume someone else's.
-  if (license.telegram_user_id !== undefined && license.telegram_user_id !== from.id) await handOver(billing, api, license);
-  await billing.licenses.update(license.id, { telegram_user_id: from.id, telegram_chat_id: chat, language });
+  // The code came from an operator's /allay link: it proves access to the server, not that this account pays for it.
+  // While the previous account's own Stars hold the server, the new one only sees it and may ask for it (TASK-10.11).
+  const previous = license.telegram_user_id;
+  if (previous !== undefined && previous !== from.id) {
+    if (await holds(billing, license, previous)) return viewOnly(billing, api, chat, from, license);
+    await handOver(billing, api, license);
+  }
+  return take(billing, api, chat, from, license, promo);
+};
+
+/** Ties [license] to this account and goes on as a claim does: a promo code, a restore, or the plans. */
+const take = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, license: LicenseRecord, promo = "") => {
+  const language = languageOf(from.language_code);
+  const t = textsOf(language);
+  const moved = license.telegram_user_id !== from.id;
+  await billing.licenses.update(license.id, { telegram_user_id: from.id, telegram_chat_id: chat, language, ...(moved ? { handover: undefined } : {}) });
   logger.info(`License ${license.id} claimed in Telegram`);
   await say(api, chat, `${fill(t.claimed, { server: serverName(license) })}`);
   const claimed = { ...license, telegram_user_id: from.id };
@@ -298,12 +310,12 @@ const restore = async (billing: Billing, api: TelegramApi, chat: number, from: T
   ]);
 };
 
-/** A server goes to another Telegram account: the previous one's renewal stops, and it hears why. */
+/**
+ * A server goes to another Telegram account whose previous one holds nothing of its own there (no Stars window or
+ * subscription of its own): nothing is stopped, since a card subscription doesn't depend on Telegram. It hears why.
+ */
 const handOver = async (billing: Billing, api: TelegramApi, license: LicenseRecord) => {
-  const renewed = license.renews && !!license.subscription_charge_id;
-  await stopRenewal(billing, license);
-  await billing.licenses.update(license.id, { subscription_charge_id: undefined });
-  logger.info(`License ${license.id} moved to another Telegram account${renewed ? "; its renewal stopped" : ""}`);
+  logger.info(`License ${license.id} moved to another Telegram account`);
   if (license.telegram_chat_id === undefined) return;
   const language = license.language ?? "en";
   const quota = await quotaFor(billing, license);
@@ -313,19 +325,164 @@ const handOver = async (billing: Billing, api: TelegramApi, license: LicenseReco
   await say(api, license.telegram_chat_id, `${text}`).catch(() => undefined);
 };
 
-type Card = { license: LicenseRecord; quota: Awaited<ReturnType<typeof quotaFor>> };
+/** The license's subscription when [user] pays it in Stars, or null: only its payer stops or resumes it. */
+const ownSubscription = async (billing: Billing, license: LicenseRecord, user: number) => {
+  if (!license.subscription_charge_id) return null;
+  const payment = await billing.licenses.payment(license.subscription_charge_id);
+  return payment && methodOf(payment) === "stars" && payment.telegram_user_id === user && !payment.refunded_at ? payment : null;
+};
+
+/**
+ * Whether [user]'s own Stars hold [license] (TASK-10.11): its Stars subscription renews it, or a plan's window one of
+ * its payments opened still runs. Trials, top-ups, budgets given by hand, and cards don't count.
+ */
+const holds = async (billing: Billing, license: LicenseRecord, user: number) => {
+  if (license.renews && (await ownSubscription(billing, license, user))) return true;
+  const now = billing.now();
+  const open = new Set((await billing.licenses.grants(license.id)).filter((g) => !g.trial && !g.topup && g.payment && g.ends > now).map((g) => g.payment));
+  if (!open.size) return false;
+  const payments = await billing.licenses.payments({ license: license.id, limit: 1000 });
+  return payments.some((p) => open.has(p.charge_id) && !p.refunded_at && methodOf(p) === "stars" && p.telegram_user_id === user);
+};
+
+/**
+ * Hand-overs (since 7.0, TASK-10.11, decision-10). A fresh claim code from /allay link no longer takes a server from
+ * the account that pays for it in Stars: the new account sees the server and may ask for it. The payer agrees or keeps
+ * it; without an answer in HANDOVER_DAYS it moves anyway. Either way what was paid stays on the license, the payer's
+ * Stars subscription stops renewing (Telegram keeps it to the period's end), and only its payer could resume it.
+ * The button works for the account that opened the code in the last hour, while the code still lasts.
+ */
+const ASK_TTL = 3_600_000;
+const asking = new Map<number, { license: string; at: number }>();
+const DAY = 86_400_000;
+
+const dueOf = (from: Date) => new Date(from.getTime() + settings.get("HANDOVER_DAYS") * DAY);
+
+/** What the new account sees: the server's state and the way to ask for it, or that it asked already. */
+const viewOnly = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, license: LicenseRecord) => {
+  const language = languageOf(from.language_code);
+  const t = textsOf(language);
+  asking.set(from.id, { license: license.id, at: billing.now().getTime() });
+  const view = card(language, { license, quota: (await accountOf(billing, license)).quota, mine: false }, false).text;
+  const mine = license.handover?.to === from.id ? license.handover : undefined;
+  if (mine) return say(api, chat, [view, "", fill(t.handover_asked, { server: serverName(license), date: dateIn(language, dueOf(mine.at)) })].join("\n"));
+  return say(api, chat, [view, "", fill(t.handover_view, { server: serverName(license), date: dateIn(language, dueOf(billing.now())) })].join("\n"), [
+    [{ text: t.handover_ask_button, callback_data: `handask:${license.id}` }],
+  ]);
+};
+
+/** The `handask:<license>` button: asks the payer, who gets the choice; a newer request replaces an older one. */
+const askHandover = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, licenseId: string) => {
+  const language = languageOf(from.language_code);
+  const t = textsOf(language);
+  const now = billing.now();
+  const wanted = asking.get(from.id);
+  const license = wanted && wanted.license === licenseId && now.getTime() - wanted.at < ASK_TTL ? await billing.licenses.get(licenseId) : null;
+  if (!license || license.revoked_at || license.blocked_at || !license.claim_expires || license.claim_expires <= now) return say(api, chat, `⌛ ${t.claim_failed}`);
+  const payer = license.telegram_user_id;
+  // The payer's Stars ran out or it's this account's already: the server is free to take.
+  if (payer === undefined || payer === from.id || !(await holds(billing, license, payer))) {
+    asking.delete(from.id);
+    if (payer !== undefined && payer !== from.id) await handOver(billing, api, license);
+    return take(billing, api, chat, from, license);
+  }
+  if (license.handover?.to === from.id) return say(api, chat, fill(t.handover_asked, { server: serverName(license), date: dateIn(language, dueOf(license.handover.at)) }));
+  const limit = billing.limits.handovers.take(license.id, now.getTime());
+  if (!limit.ok) return say(api, chat, `⚠️ ${t.handover_later}`);
+  limit.release();
+  await billing.licenses.update(license.id, { handover: { to: from.id, chat, language, at: now } });
+  logger.info(`License ${license.id}: another Telegram account asked for it`);
+  if (license.telegram_chat_id !== undefined) {
+    const theirs = license.language ?? "en";
+    const t2 = textsOf(theirs);
+    const quota = await quotaFor(billing, license);
+    const text = fill(t2.handover_request, {
+      server: serverName(license),
+      date: quota.paidUntil ? dateIn(theirs, quota.paidUntil) : "—",
+      due: dateIn(theirs, dueOf(now)),
+    });
+    await say(api, license.telegram_chat_id, text, [
+      [{ text: t2.handover_yes_button, callback_data: `handyes:${license.id}` }],
+      [{ text: t2.handover_no_button, callback_data: `handno:${license.id}` }],
+    ]).catch(() => undefined);
+  }
+  return say(api, chat, fill(t.handover_asked, { server: serverName(license), date: dateIn(language, dueOf(now)) }));
+};
+
+/**
+ * Moves [license] to the account that asked for it, with its payer's consent or after HANDOVER_DAYS without an answer:
+ * the payer's own Stars subscription stops renewing, everything paid stays, and both accounts hear it.
+ */
+const completeHandover = async (billing: Billing, api: TelegramApi, license: LicenseRecord, agreed: boolean) => {
+  const asked = license.handover;
+  if (!asked) return;
+  const payer = license.telegram_user_id;
+  if (payer !== undefined && license.renews && (await ownSubscription(billing, license, payer))) await stopRenewal(billing, license);
+  await billing.licenses.update(license.id, { telegram_user_id: asked.to, telegram_chat_id: asked.chat, language: asked.language, handover: undefined });
+  logger.info(`License ${license.id} moved to another Telegram account ${agreed ? "with its payer's consent" : "after its payer didn't answer"}`);
+  const quota = await quotaFor(billing, license);
+  if (license.telegram_chat_id !== undefined) {
+    const theirs = license.language ?? "en";
+    const t = textsOf(theirs);
+    const date = quota.paidUntil ? dateIn(theirs, quota.paidUntil) : undefined;
+    const text = agreed
+      ? fill(t.handover_given, { server: serverName(license), date: date ?? "—" })
+      : quota.active && date ? fill(t.taken_paid, { server: serverName(license), date }) : fill(t.taken, { server: serverName(license) });
+    await say(api, license.telegram_chat_id, text).catch(() => undefined);
+  }
+  const t = textsOf(asked.language);
+  await say(api, asked.chat, fill(t.handover_done, { server: serverName(license) }), [[{ text: t.servers_button, callback_data: "list" }]]).catch(() => undefined);
+};
+
+/** The payer's `handyes:` and `handno:` buttons. */
+const answerHandover = async (billing: Billing, api: TelegramApi, chat: number, language: string, license: LicenseRecord, agreed: boolean) => {
+  const t = textsOf(language);
+  const asked = license.handover;
+  if (!asked) return say(api, chat, t.handover_gone);
+  if (agreed) return completeHandover(billing, api, license, true);
+  await billing.licenses.update(license.id, { handover: undefined });
+  logger.info(`License ${license.id}: its payer kept it`);
+  await say(api, asked.chat, fill(textsOf(asked.language).handover_declined, { server: serverName(license) })).catch(() => undefined);
+  return say(api, chat, fill(t.handover_kept, { server: serverName(license) }));
+};
+
+/**
+ * Hand-overs nobody answered in HANDOVER_DAYS go through; the backend looks every hour. A revoked license's request
+ * goes away, a blocked one's waits for the block to end.
+ */
+export const finishHandovers = async (billing: Billing) => {
+  const api = billing.bot.api;
+  if (!api) return 0;
+  const due = await billing.licenses.handoversDue(new Date(billing.now().getTime() - settings.get("HANDOVER_DAYS") * DAY));
+  let done = 0;
+  for (const license of due) {
+    if (license.revoked_at) {
+      await billing.licenses.update(license.id, { handover: undefined });
+      continue;
+    }
+    if (license.blocked_at) continue;
+    await completeHandover(billing, api, license, false);
+    done++;
+  }
+  return done;
+};
+
+/** [mine]: the license's subscription is this account's own Stars, which only its payer stops or resumes. */
+type Card = { license: LicenseRecord; quota: Awaited<ReturnType<typeof quotaFor>>; mine: boolean };
 
 const cardsOf = async (billing: Billing, from: TelegramUser): Promise<Card[]> => {
   const licenses = (await billing.licenses.ofTelegram(from.id)).filter((l) => !l.revoked_at);
   // The same account the plugin and the site read (TASK-10.4); the bot sells Stars only, so no country.
-  return Promise.all(licenses.map(async (license) => ({ license, quota: (await accountOf(billing, license)).quota })));
+  return Promise.all(
+    licenses.map(async (license) => ({ license, quota: (await accountOf(billing, license)).quota, mine: !!(await ownSubscription(billing, license, from.id)) })),
+  );
 };
 
 /** 🟢 paid with limit left, 🔴 paid but spent, ⚪️ not paid. */
 const mark = ({ quota }: Card) => (!quota.active || !quota.paidUntil ? "⚪️" : quota.remaining > 0 ? "🟢" : "🔴");
 
 /** One server: its state, its limit, and what can be done with it. */
-const card = (language: string, { license, quota }: Card, back: boolean) => {
+const card = (language: string, { license, quota, mine }: Card, back: boolean) => {
   const t = textsOf(language);
   const lines = [`${serverName(license)}`, ""];
   if (!quota.active || !quota.paidUntil) {
@@ -341,7 +498,7 @@ const card = (language: string, { license, quota }: Card, back: boolean) => {
   }
   if (kindOf(license) === "solo") lines.push(`${license.player ? t.status_solo_bound : t.status_solo_free}`);
   const buttons: Button[][] = [[{ text: t.renew_button, callback_data: `plans:${license.id}` }]];
-  if (license.subscription_charge_id && quota.active) {
+  if (mine && quota.active) {
     buttons.push([
       license.renews
         ? { text: `⏸ ${t.stop_button}`, callback_data: `stop:${license.id}` }
@@ -427,6 +584,11 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
     if (action === "list") return status(billing, api, chat, query.from, query.message?.message_id);
     return onboarding(api, chat, language, true);
   }
+  // Since 7.0 (TASK-10.11): an account that opened a server's code asks its payer for it; the server isn't its yet.
+  if (action === "handask") {
+    await api.call("answerCallbackQuery", { callback_query_id: query.id });
+    return askHandover(billing, api, chat, query.from, a ?? "");
+  }
   const licenseId = action === "buy" ? b : a;
   const license = licenseId ? await billing.licenses.get(licenseId) : null;
   if (!license || license.revoked_at || license.telegram_user_id !== query.from.id) {
@@ -435,7 +597,7 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
   await api.call("answerCallbackQuery", { callback_query_id: query.id });
 
   if (action === "server") {
-    const one = card(language, { license, quota: (await accountOf(billing, license)).quota }, true);
+    const one = card(language, { license, quota: (await accountOf(billing, license)).quota, mine: !!(await ownSubscription(billing, license, query.from.id)) }, true);
     return show(api, chat, query.message?.message_id, one.text, one.buttons);
   }
   if (action === "plans") return showPlans(billing, api, chat, language, license, query.from.id);
@@ -467,10 +629,12 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
   }
   if (action === "release") return release(billing, api, chat, language, license);
   if (action === "restore") return restore(billing, api, chat, query.from, license);
+  if (action === "handyes" || action === "handno") return answerHandover(billing, api, chat, language, license, action === "handyes");
   if (action === "stop" || action === "resume") {
-    const payment = license.subscription_charge_id ? await billing.licenses.payment(license.subscription_charge_id) : null;
-    // A card subscription stops in the card provider's portal, never here.
-    if (!payment || methodOf(payment) !== "stars") return say(api, chat, `⚠️ ${t.unavailable}`);
+    // Only its payer's own Stars subscription: a card one stops in the card provider's portal, and an account that got
+    // the server from someone else can't stop or resume their subscription (TASK-10.11).
+    const payment = await ownSubscription(billing, license, query.from.id);
+    if (!payment) return say(api, chat, `⚠️ ${t.unavailable}`);
     await api.call("editUserStarSubscription", {
       user_id: payment.telegram_user_id,
       telegram_payment_charge_id: payment.charge_id,

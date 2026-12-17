@@ -12,7 +12,8 @@ import { closeSwitched, switchOf } from "./switch";
 /**
  * The rules about money that hold however a server pays (the billing audit of 6.18.4, lifted above Stars in 7.0):
  * a payment counts once, a payment for a license that's gone goes back, one subscription renews a license at a time,
- * a takeover stops the old payer's renewal, and blocking or deleting a license stops its renewal. Each method only
+ * a hand-over in the bot stops only the old payer's own Stars renewal (since 7.0, `telegram.bot.ts`), and blocking or
+ * deleting a license stops its renewal. Each method only
  * talks to its provider (`methods.ts`).
  */
 

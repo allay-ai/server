@@ -423,6 +423,13 @@
               "type": "string",
               "description": "Who to contact for more than the plans give, like @name or an email; the bot shows it under the plans. Environment: SUPPORT_CONTACT"
             },
+            "handover_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "default": 7,
+              "description": "Days a server's payer in Stars has to answer another account's request to hand it over in the bot; without an answer it moves (since 7.0). Environment: HANDOVER_DAYS"
+            },
             "polling": {
               "type": "boolean",
               "default": false,
@@ -2206,6 +2213,13 @@
                   "support": {
                     "type": "string",
                     "description": "Who to contact for more than the plans give, like @name or an email; the bot shows it under the plans. Environment: SUPPORT_CONTACT"
+                  },
+                  "handover_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60,
+                    "default": 7,
+                    "description": "Days a server's payer in Stars has to answer another account's request to hand it over in the bot; without an answer it moves (since 7.0). Environment: HANDOVER_DAYS"
                   },
                   "polling": {
                     "type": "boolean",

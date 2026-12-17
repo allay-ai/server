@@ -12,14 +12,14 @@ import { Limiter } from "../src/features/billing/limits";
 import { allocate, planOf, quotaOf, windowsFor } from "../src/features/billing/plans";
 import { handleChat, handleToolResult } from "../src/features/chat/chat.controller";
 import { handleHealth } from "../src/features/health/health.controller";
-import { handleUpdate } from "../src/features/telegram/telegram.bot";
-import { refundLicense } from "../src/features/billing/payments";
+import { finishHandovers, handleUpdate } from "../src/features/telegram/telegram.bot";
+import { book, refundLicense } from "../src/features/billing/payments";
 import type { TelegramApi } from "../src/features/telegram/telegram.client";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { dateIn, fill, textsOf } from "../src/features/telegram/telegram.texts";
 import { handleConsent, handleMemories, handleMemory, handleSession, handleUser } from "../src/features/users/users.controller";
 import { type GrantRecord, type LicenseStore, memoryLicenses, mongoLicenses } from "../src/infrastructure/billing/licenses";
-import { GrantModel } from "../src/entities/license/license.model";
+import { GrantModel, LicenseModel } from "../src/entities/license/license.model";
 import { EMPTY_CONFIG, loadConfig } from "../src/features/settings/config";
 import { settings } from "../src/features/settings/settings";
 import { AUTH, fakeNet, finish, readSse, scripted, testBilling, testDeps, text, toolCall } from "./helpers";
@@ -173,6 +173,34 @@ describe("plans and quotas", () => {
       try {
         await GrantModel.syncIndexes();
         await countsApart(mongoLicenses);
+      } finally {
+        await mongoose.connection.dropDatabase();
+        await mongoose.disconnect();
+      }
+    });
+  }
+
+  /** A hand-over waits on the license until it's due, and clearing it takes it off the list (TASK-10.11). */
+  const keepsHandovers = async (store: LicenseStore) => {
+    await store.create({ id: "h1", secret_hash: "x", created_at: T0, renews: false, telegram_user_id: 7 });
+    await store.create({ id: "h2", secret_hash: "x", created_at: T0, renews: false });
+    await store.update("h1", { handover: { to: 8, chat: 8, language: "ru", at: T0 } });
+    expect(await store.handoversDue(new Date(T0.getTime() - 1))).toEqual([]);
+    const due = await store.handoversDue(T0);
+    expect(due.map((l) => [l.id, l.handover])).toEqual([["h1", { to: 8, chat: 8, language: "ru", at: T0 }]]);
+    await store.update("h1", { telegram_user_id: 8, handover: undefined });
+    expect(await store.handoversDue(new Date(T0.getTime() + DAY))).toEqual([]);
+    expect(await store.get("h1")).toMatchObject({ telegram_user_id: 8 });
+    expect((await store.get("h1"))!.handover).toBeUndefined();
+  };
+
+  test("the store keeps a hand-over until it's cleared", () => keepsHandovers(memoryLicenses()));
+  if (MONGODB) {
+    test("MongoDB keeps a hand-over until it's cleared", async () => {
+      await mongoose.connect(MONGODB);
+      try {
+        await LicenseModel.syncIndexes();
+        await keepsHandovers(mongoLicenses);
       } finally {
         await mongoose.connection.dropDatabase();
         await mongoose.disconnect();
@@ -778,26 +806,157 @@ describe("the Telegram bot", () => {
     expect(offered).not.toContain(`buy:advanced_month:${id}`);
   });
 
-  test("another account claims the server: the previous payer's renewal stops, and they hear it", async () => {
-    const h = await hosted();
-    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
-    await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
-    const again = await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: h.auth }));
-    const code = again.claim_code;
+  describe("another account opens a fresh code (TASK-10.11)", () => {
+    /** A server paid by subscription from account 7; account 8 opens a newer code from /allay link. */
+    const paidBy7 = async () => {
+      const h = await hosted();
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+      await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
+      const again = await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: h.auth }));
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${again.claim_code}`, user(8)) as any);
+      const id: string = h.created.license_id;
+      const press = (data: string, from = user(8)) =>
+        handleUpdate(h.billing, h.telegram.api, { update_id: 5, callback_query: { id: "cb", from, message: { chat: { id: from.id } }, data } } as any);
+      const to = (chat: number) => h.telegram.calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === chat).map((c) => c.params);
+      return { ...h, id, press, to };
+    };
 
-    await handleUpdate(h.billing, h.telegram.api, message(`/start ${code}`, user(8)) as any);
-    expect(h.telegram.last("editUserStarSubscription")).toEqual({ user_id: 7, telegram_payment_charge_id: "charge-1", is_canceled: true });
-    const told = h.telegram.calls.find((c) => c.method === "sendMessage" && c.params.chat_id === 7 && c.params.text.includes("another Telegram account"));
-    expect(told?.params.text).toContain("active there until");
-    const license = (await h.billing.licenses.get(h.created.license_id))!;
-    expect(license).toMatchObject({ telegram_user_id: 8, renews: false });
-    expect(license.subscription_charge_id).toBeUndefined();
+    test("it only sees the server and may ask; nothing of the payer's stops", async () => {
+      const h = await paidBy7();
+      const seen = h.to(8).at(-1)!;
+      expect(seen.text).toContain("Moonlands SMP");
+      expect(seen.text).toContain("paid for in Stars from another Telegram account");
+      expect(seen.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`handask:${h.id}`]);
+      expect(h.telegram.calls.some((c) => c.method === "editUserStarSubscription")).toBe(false);
+      expect(await h.billing.licenses.get(h.id)).toMatchObject({ telegram_user_id: 7, renews: true, subscription_charge_id: "charge-1" });
+      expect(h.to(7).some((m) => m.text.includes("another Telegram account"))).toBe(false);
+      // The server isn't the new account's: no card, no stopping, no resuming.
+      await h.press(`stop:${h.id}`);
+      expect(h.telegram.last("answerCallbackQuery")).toMatchObject({ text: "This server is linked to another Telegram account.", show_alert: true });
+      expect(h.telegram.calls.some((c) => c.method === "editUserStarSubscription")).toBe(false);
+    });
 
-    // The new account can't resume someone else's subscription, and may start its own.
-    await handleUpdate(h.billing, h.telegram.api, message("/status", user(8)) as any);
-    const buttons = h.telegram.last("sendMessage").reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
-    expect(buttons).not.toContain(`resume:${license.id}`);
-    expect(h.telegram.calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === 8).at(0)).toBeDefined();
+    test("the payer agrees: the server moves, what was paid stays, and only the payer's renewal stops", async () => {
+      const h = await paidBy7();
+      const [window] = await h.billing.licenses.grants(h.id);
+      await h.press(`handask:${h.id}`);
+      const request = h.to(7).at(-1)!;
+      expect(request.text).toContain("asks you to hand the server over");
+      expect(request.text).toContain("November 13, 2026");
+      expect(request.text).toContain("October 21, 2026");
+      expect(request.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`handyes:${h.id}`, `handno:${h.id}`]);
+      expect(h.to(8).at(-1)!.text).toContain("Request sent");
+      // Asking again tells the date and doesn't bother the payer twice.
+      await h.press(`handask:${h.id}`);
+      expect(h.to(7).filter((m) => m.text.includes("asks you to hand")).length).toBe(1);
+      expect(h.to(8).at(-1)!.text).toContain("October 21, 2026");
+      // Nobody else answers for the payer.
+      await h.press(`handyes:${h.id}`);
+      expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(7);
+
+      await h.press(`handyes:${h.id}`, user(7));
+      expect(h.telegram.last("editUserStarSubscription")).toEqual({ user_id: 7, telegram_payment_charge_id: "charge-1", is_canceled: true });
+      const license = (await h.billing.licenses.get(h.id))!;
+      expect(license).toMatchObject({ telegram_user_id: 8, telegram_chat_id: 8, renews: false, subscription_charge_id: "charge-1" });
+      expect(license.handover).toBeUndefined();
+      expect(await h.billing.licenses.grants(h.id)).toEqual([window!]);
+      expect(h.to(7).at(-1)!.text).toContain("is linked to the other account now");
+      expect(h.to(7).at(-1)!.text).toContain("November 13, 2026");
+      expect(h.to(8).at(-1)!.text).toContain("is linked to your Telegram account now");
+
+      // The new account manages the server, but the previous payer's subscription stays theirs.
+      await handleUpdate(h.billing, h.telegram.api, message("/status", user(8)) as any);
+      const buttons = h.telegram.last("sendMessage").reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
+      expect(buttons).toContain(`plans:${h.id}`);
+      expect(buttons).not.toContain(`resume:${h.id}`);
+      const stops = h.telegram.calls.filter((c) => c.method === "editUserStarSubscription").length;
+      await h.press(`resume:${h.id}`);
+      expect(h.telegram.calls.filter((c) => c.method === "editUserStarSubscription").length).toBe(stops);
+      expect(h.to(8).at(-1)!.text).toContain("can’t be paid right now");
+      expect((await h.billing.licenses.get(h.id))!.renews).toBe(false);
+    });
+
+    test("the payer keeps the server, and the one who asked hears it", async () => {
+      const h = await paidBy7();
+      await h.press(`handask:${h.id}`);
+      await h.press(`handno:${h.id}`, user(7));
+      const license = (await h.billing.licenses.get(h.id))!;
+      expect(license).toMatchObject({ telegram_user_id: 7, renews: true });
+      expect(license.handover).toBeUndefined();
+      expect(h.to(7).at(-1)!.text).toContain("stays with you");
+      expect(h.to(8).at(-1)!.text).toContain("The payer kept");
+      // Nothing waits any more: the time runs out with nothing to hand over.
+      h.tick(30 * DAY);
+      expect(await finishHandovers(h.billing)).toBe(0);
+      expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(7);
+      await h.press(`handyes:${h.id}`, user(7));
+      expect(h.to(7).at(-1)!.text).toContain("no longer open");
+    });
+
+    test("without an answer in HANDOVER_DAYS the server moves, and what was paid stays", async () => {
+      const h = await paidBy7();
+      await h.press(`handask:${h.id}`);
+      h.tick(6 * DAY);
+      expect(await finishHandovers(h.billing)).toBe(0);
+      expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(7);
+      h.tick(DAY);
+      expect(await finishHandovers(h.billing)).toBe(1);
+      expect(h.telegram.last("editUserStarSubscription")).toEqual({ user_id: 7, telegram_payment_charge_id: "charge-1", is_canceled: true });
+      const license = (await h.billing.licenses.get(h.id))!;
+      expect(license).toMatchObject({ telegram_user_id: 8, renews: false });
+      expect(h.to(7).at(-1)!.text).toContain("active there until November 13, 2026");
+      expect(h.to(8).at(-1)!.text).toContain("is linked to your Telegram account now");
+      const status = await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }));
+      expect(status.paid_until).toBe("2026-11-13T10:00:00.000Z");
+      expect(await finishHandovers(h.billing)).toBe(0);
+    });
+
+    test("the button needs the code opened in the last hour, and a payer hears at most 3 requests a day", async () => {
+      const h = await paidBy7();
+      // An account that never opened the code can't ask by forging the button.
+      await h.press(`handask:${h.id}`, user(20));
+      expect(h.to(20).at(-1)!.text).toContain("expired");
+      expect(h.to(7).some((m) => m.text.includes("asks you to hand"))).toBe(false);
+      const fresh = (await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: h.auth }))).claim_code;
+      for (const account of [8, 9, 10, 11]) {
+        if (account !== 8) await handleUpdate(h.billing, h.telegram.api, message(`/start ${fresh}`, user(account)) as any);
+        await h.press(`handask:${h.id}`, user(account));
+      }
+      // A newer request replaces the older one; the fourth in a day waits.
+      expect(h.to(7).filter((m) => m.text.includes("asks you to hand")).length).toBe(3);
+      expect(h.to(11).at(-1)!.text).toContain("enough requests today");
+      expect((await h.billing.licenses.get(h.id))!.handover).toMatchObject({ to: 10 });
+    });
+
+    test("an account whose Stars hold nothing there loses the server at once, and a card subscription keeps renewing", async () => {
+      const h = await hosted();
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+      const id: string = h.created.license_id;
+      await book(h.billing, { method: "card", charge_id: "order-1", license: id, plan: "month", stars: 0, amount: 700, currency: "EUR", subscription: "sub-1", recurring: true, first: true, owner: true });
+      expect(await h.billing.licenses.get(id)).toMatchObject({ renews: true, subscription_charge_id: "order-1" });
+      const again = await body(fetch(`${h.base}/api/v2/license`, { method: "POST", headers: h.auth }));
+      await handleUpdate(h.billing, h.telegram.api, message(`/start ${again.claim_code}`, user(8)) as any);
+      expect(await h.billing.licenses.get(id)).toMatchObject({ telegram_user_id: 8, renews: true, subscription_charge_id: "order-1" });
+      expect(h.telegram.calls.some((c) => c.method === "editUserStarSubscription")).toBe(false);
+      const told = h.telegram.calls.find((c) => c.method === "sendMessage" && c.params.chat_id === 7 && c.params.text.includes("another Telegram account"));
+      expect(told?.params.text).toContain("active there until");
+      // Neither account stops a card subscription in the bot.
+      await handleUpdate(h.billing, h.telegram.api, message("/status", user(8)) as any);
+      const buttons = h.telegram.last("sendMessage").reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
+      expect(buttons).not.toContain(`stop:${id}`);
+    });
+
+    test("every language has the hand-over's texts", () => {
+      for (const language of ["en", "ru", "es", "pt", "de"]) {
+        const t = textsOf(language);
+        const request = fill(t.handover_request, { server: "Moonlands", date: dateIn(language, T0), due: dateIn(language, T0) });
+        expect(request).not.toMatch(/\{\w+\}/);
+        expect(request).toContain("/allay link");
+        for (const key of ["handover_view", "handover_asked", "handover_given", "handover_done", "handover_kept", "handover_declined"] as const) {
+          expect(fill(t[key], { server: "Moonlands", date: dateIn(language, T0) })).not.toMatch(/\{\w+\}|\.\.$/);
+        }
+      }
+    });
   });
 
   test("a renewal for a license that's gone goes back with its subscription", async () => {
