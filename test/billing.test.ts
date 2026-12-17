@@ -843,13 +843,13 @@ describe("the Telegram bot", () => {
       const request = h.to(7).at(-1)!;
       expect(request.text).toContain("asks you to hand the server over");
       expect(request.text).toContain("November 13, 2026");
-      expect(request.text).toContain("October 21, 2026");
+      expect(request.text).toContain("October 17, 2026");
       expect(request.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`handyes:${h.id}`, `handno:${h.id}`]);
       expect(h.to(8).at(-1)!.text).toContain("Request sent");
       // Asking again tells the date and doesn't bother the payer twice.
       await h.press(`handask:${h.id}`);
       expect(h.to(7).filter((m) => m.text.includes("asks you to hand")).length).toBe(1);
-      expect(h.to(8).at(-1)!.text).toContain("October 21, 2026");
+      expect(h.to(8).at(-1)!.text).toContain("October 17, 2026");
       // Nobody else answers for the payer.
       await h.press(`handyes:${h.id}`);
       expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(7);
@@ -896,7 +896,7 @@ describe("the Telegram bot", () => {
     test("without an answer in HANDOVER_DAYS the server moves, and what was paid stays", async () => {
       const h = await paidBy7();
       await h.press(`handask:${h.id}`);
-      h.tick(6 * DAY);
+      h.tick(2 * DAY);
       expect(await finishHandovers(h.billing)).toBe(0);
       expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(7);
       h.tick(DAY);

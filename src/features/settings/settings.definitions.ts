@@ -485,7 +485,7 @@ export const DEFINITIONS = {
     path: "payments.stars.handover_days",
     type: "int",
     group: "telegram",
-    default: 7,
+    default: 3,
     min: 1,
     max: 60,
     description: "Days a server's payer in Stars has to answer another account's request to hand it over in the bot; without an answer it moves (since 7.0)",

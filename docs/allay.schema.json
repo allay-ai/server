@@ -427,7 +427,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 60,
-              "default": 7,
+              "default": 3,
               "description": "Days a server's payer in Stars has to answer another account's request to hand it over in the bot; without an answer it moves (since 7.0). Environment: HANDOVER_DAYS"
             },
             "polling": {
@@ -2218,7 +2218,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 60,
-                    "default": 7,
+                    "default": 3,
                     "description": "Days a server's payer in Stars has to answer another account's request to hand it over in the bot; without an answer it moves (since 7.0). Environment: HANDOVER_DAYS"
                   },
                   "polling": {
