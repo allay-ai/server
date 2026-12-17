@@ -111,9 +111,16 @@ describe("the pay page by claim code", () => {
     expect(page.body.server).toEqual({ name: "Creative", kind: "server" });
     expect(page.body.status).toMatchObject({ active: false, blocked: false, plan: null, renews: false, method: null, trial: null, trial_busy: null });
     expect(page.body.plans).toEqual([
-      { id: "week", days: 7, stars: 150, eur: null, stars_renews: false, card_renews: true },
-      { id: "month", days: 30, stars: 500, eur: 7, stars_renews: true, card_renews: true },
-      { id: "year", days: 365, stars: 5000, eur: 70, stars_renews: false, card_renews: true },
+      { id: "week", tier: "basic", days: 7, stars: 150, eur: null, stars_renews: false, card_renews: true },
+      { id: "month", tier: "basic", days: 30, stars: 500, eur: 7, stars_renews: true, card_renews: true },
+      { id: "year", tier: "basic", days: 365, stars: 5000, eur: 70, stars_renews: false, card_renews: true },
+      // Since 6.37 (decision-9): Advanced, whose Polar products the backend makes at the first checkout.
+      { id: "advanced_month", tier: "advanced", days: 30, stars: 1200, eur: 19, stars_renews: true, card_renews: true },
+      { id: "advanced_year", tier: "advanced", days: 365, stars: 10000, eur: 190, stars_renews: false, card_renews: true },
+    ]);
+    expect(page.body.tiers).toEqual([
+      { id: "basic", rank: 0, name: { en: "Basic" } },
+      { id: "advanced", rank: 10, name: { en: "Advanced" } },
     ]);
     expect(page.body.servers).toHaveLength(3);
     expect(page.body.servers.find((x: any) => x.name === "Creative")).toEqual({ name: "Creative", software: "Purpur", version: "26.3", loader: null, last_seen: T0.toISOString() });
@@ -162,7 +169,7 @@ describe("the pay page by claim code", () => {
     expect((await s.deliver(await fixture("order.paid.json", s.made.license_id))).status).toBe(202);
     const page = await s.pay(code);
     expect(page.body.status).toMatchObject({ active: true, plan: "month", renews: true, method: "card", manage_url: "https://sandbox.polar.sh/allay-sandbox/portal" });
-    expect(page.body.plans.map((p: any) => [p.id, p.stars, p.eur])).toEqual([["week", 150, null], ["month", null, null], ["year", 5000, null]]);
+    expect(page.body.plans.map((p: any) => [p.id, p.stars, p.eur])).toEqual([["week", 150, null], ["month", null, null], ["year", 5000, null], ["advanced_month", null, null], ["advanced_year", 10000, null]]);
     expect(page.body.card).toBe(false);
     expect((await s.pay(code, "checkout", { plan: "year" })).status).toBe(409);
   });
@@ -181,7 +188,7 @@ describe("the pay page by claim code", () => {
     try {
       const s = await setup({ kind: "solo" });
       const code = s.made.claim_code;
-      expect((await s.pay(code)).body.plans.map((p: any) => p.id)).toEqual(["solo_week", "solo_month", "solo_year"]);
+      expect((await s.pay(code)).body.plans.map((p: any) => p.id)).toEqual(["solo_week", "solo_month", "solo_year", "solo_advanced_month", "solo_advanced_year"]);
       expect(await s.billing.licenses.bind(s.made.license_id, "p_1", s.now())).toBe(true);
       expect((await s.pay(code)).body.solo).toEqual({ bound: true, release_at: null });
       expect(await s.pay(code, "release")).toMatchObject({ status: 200, body: { released: true } });
@@ -428,8 +435,8 @@ polar = { price = 35, product = "${PRO}" }
   test("shows it with its names and questions beside the built-in ones", async () => {
     const s = await setup();
     const page = await s.pay(s.made.claim_code);
-    expect(page.body.plans.map((p: any) => p.id)).toEqual(["week", "month", "year", "pro_month"]);
-    expect(page.body.plans.at(-1)).toEqual({ id: "pro_month", days: 30, stars: 2500, eur: 35, stars_renews: true, card_renews: true, name: { en: "Pro month", de: "Pro-Monat" }, questions: 3000 });
+    expect(page.body.plans.map((p: any) => p.id)).toEqual(["week", "month", "year", "advanced_month", "advanced_year", "pro_month"]);
+    expect(page.body.plans.at(-1)).toEqual({ id: "pro_month", tier: "basic", days: 30, stars: 2500, eur: 35, stars_renews: true, card_renews: true, name: { en: "Pro month", de: "Pro-Monat" }, questions: 3000 });
   });
 
   test("sells it by card through its own product, and books the order by that product", async () => {

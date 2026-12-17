@@ -49,6 +49,7 @@ const planSchema = (): Json => {
     budget: { type: "number", minimum: 0.01, description: "What its runs may cost in all, in US dollars" },
     cap: { type: "number", minimum: 0.01, description: "At most this many dollars in each 30 days from the purchase" },
     renews: { type: "boolean", default: false, description: "Renews by itself: every 30 days in Stars (only a 30-day plan), as its Polar product says by card" },
+    tier: { type: "string", default: "basic", description: "The tier it buys: basic, advanced, or one of [tiers]" },
   };
   for (const [part, fields] of Object.entries(PLAN_PARTS)) {
     properties[part] = {
@@ -68,7 +69,9 @@ const PLAN_LEAVES = Object.keys(PLAN_KEYS);
 
 export const configSchema = (): Json => {
   const root: Json = { type: "object", additionalProperties: false };
-  for (const [key, definition] of Object.entries(DEFINITIONS) as Array<[string, SettingDefinition]>) if (!definition.path.startsWith("plans.")) put(root, definition.path, leaf(definition, key));
+  for (const [key, definition] of Object.entries(DEFINITIONS) as Array<[string, SettingDefinition]>) {
+    if (!definition.path.startsWith("plans.") && !definition.path.startsWith("tiers.")) put(root, definition.path, leaf(definition, key));
+  }
   for (const [key, definition] of Object.entries(STARTUP) as Array<[string, StartupDefinition]>) put(root, definition.path, leaf(definition, key));
   const plans: Json = { type: "object", patternProperties: { "^[a-z][a-z0-9_]{1,31}$": planSchema() }, additionalProperties: false, properties: {} };
   // A built-in plan takes what its settings hold, plus sale, name, questions, and description.
@@ -80,6 +83,31 @@ export const configSchema = (): Json => {
     (plans.properties as Record<string, Json>)[id] = plan;
   }
   put(root, "plans", plans);
+  // Tiers (since 6.37): Basic and Advanced take a name, Advanced its models' settings; one of your own all its keys.
+  const tierName = { type: "object", patternProperties: { "^[a-z]{2}$": { type: "string", maxLength: 64 } }, additionalProperties: false, description: "Its name by language, en at least" };
+  const tierOwn: Json = {
+    type: "object",
+    additionalProperties: false,
+    required: ["model", "rank"],
+    properties: {
+      model: { type: "string", maxLength: 200, description: "The model its questions run on; it must support tool calling" },
+      search_model: { type: "string", maxLength: 200, description: "Its search model without a Perplexity key; absent takes SEARCH_MODEL" },
+      reasoning: { type: "string", enum: ["unset", "low", "medium", "high"], description: "How hard its model thinks; absent takes OPENROUTER_REASONING_EFFORT" },
+      name: tierName,
+      rank: { type: "integer", minimum: -1000, maximum: 1000, description: "Its place: Basic is 0, Advanced 10; a question runs on the highest tier with money left" },
+    },
+  };
+  const advanced: Json = { type: "object", additionalProperties: false, properties: { name: tierName } };
+  for (const [key, definition] of Object.entries(DEFINITIONS) as Array<[string, SettingDefinition]>) {
+    if (definition.path.startsWith("tiers.advanced.")) put(advanced, definition.path.slice("tiers.advanced.".length), leaf(definition, key));
+  }
+  put(root, "tiers", {
+    type: "object",
+    additionalProperties: false,
+    patternProperties: { "^[a-z][a-z0-9_]{1,31}$": tierOwn },
+    properties: { basic: { type: "object", additionalProperties: false, properties: { name: tierName } }, advanced },
+    description: "Which models a plan buys (since 6.37)",
+  });
   const body = { ...root, properties: { ...(root.properties as Json) } };
   const profile = { ...body, properties: { ...(body.properties as Json), extends: { type: "string", description: "Another profile this one builds on" } } };
   return {

@@ -16,6 +16,8 @@ export interface GrantRecord {
   cap?: number;
   period?: number;
   period_spent?: number;
+  /** Since 6.37: the tier this window buys; absent is the default tier (`tiers.ts`). */
+  tier?: string;
 }
 
 export interface PaymentRecord {
@@ -78,7 +80,7 @@ export interface LicenseStore {
   /** Newest first. */
   payments(options: { license?: string; from?: Date; before?: Date; limit: number }): Promise<PaymentRecord[]>;
   /** A budget window an admin gave by hand, or a trial, without a payment. */
-  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends" | "trial" | "cap">): Promise<GrantRecord>;
+  grant(license: string, window: Pick<GrantRecord, "budget" | "starts" | "ends" | "trial" | "cap" | "tier">): Promise<GrantRecord>;
   moveEnd(grantId: string, ends: Date): Promise<void>;
   /** How many licenses stopped renewal since a time. */
   stoppedSince(from: Date): Promise<number>;
@@ -110,6 +112,7 @@ const grantRecord = (g: GrantRecord): GrantRecord => ({
   starts: g.starts,
   ends: g.ends,
   ...(g.trial ? { trial: true } : {}),
+  ...(g.tier ? { tier: g.tier } : {}),
   ...(g.cap !== undefined && g.cap !== null ? { cap: g.cap, period: g.period ?? 0, period_spent: g.period_spent ?? 0 } : {}),
 });
 

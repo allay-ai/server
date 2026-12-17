@@ -4,6 +4,7 @@ import type { QuotaNote, RunPayer } from "../../agent/allay";
 import { type Billing, charge, refusal, trialOf } from "./billing";
 import { windowsOf } from "../../infrastructure/billing/licenses";
 import { quotaOf } from "./plans";
+import { type TierModels, modelsOf, runningTier } from "./tiers";
 import { type Origin, mayStartTrial, startTrial } from "./trial/trial";
 import { checkUrl, guardedFetch, preflight } from "./byok";
 import type { Caller } from "../auth/caller";
@@ -21,6 +22,8 @@ export interface Admission {
   provider?: ByokProvider;
   /** The plugin's model on the backend's own key: honored only with billing off. */
   model?: string;
+  /** Since 6.37: the tier a license's money buys now; the run takes its models and pays from its windows. */
+  tier?: TierModels;
   spend?: (usd: number) => void;
   /** A hosted license's limit once the run's costs landed (since 6.37). */
   quota?: () => Promise<QuotaNote>;
@@ -126,6 +129,8 @@ export const admit = async (
     ...(trial ? [() => billing.limits.trial.take("all", now.getTime())] : []),
   ]);
   if (!took.ok) return took;
+  // The best tier with money left: an Advanced month runs on its model until it's spent, then on Basic money if any.
+  const tier = runningTier(grants, now);
   // Charges land one after another, so the limit `done` reports counts every one of them.
   let charged: Promise<unknown> = Promise.resolve();
   return {
@@ -133,8 +138,9 @@ export const admit = async (
     admission: {
       release: took.release,
       payer: { kind: "license", id: paying.id },
+      tier: modelsOf(tier),
       spend: (usd) => {
-        if (usd > 0) charged = charged.then(() => charge(billing, paying, usd));
+        if (usd > 0) charged = charged.then(() => charge(billing, paying, usd, tier.id));
       },
       quota: async () => {
         await charged;

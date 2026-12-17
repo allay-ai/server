@@ -7,6 +7,7 @@ import { githubCatalog } from "../infrastructure/schematics/catalog";
 import { mongoLicenses } from "../infrastructure/billing/licenses";
 import { mongoPrints } from "../infrastructure/billing/prints";
 import { mongoWebhooks } from "../infrastructure/billing/webhooks";
+import { mongoCommerce } from "../infrastructure/billing/commerce";
 import { polarFromSettings } from "../features/billing/card/polar.client";
 import { polarMethod } from "../features/billing/card/polar.method";
 import { trialsWith } from "../features/billing/trial/trial";
@@ -93,6 +94,7 @@ export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayD
         return api ? polarMethod(api) : undefined;
       },
       webhooks: mongoWebhooks,
+      commerce: mongoCommerce,
       now: () => new Date(),
     },
     admin: {

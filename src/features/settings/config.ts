@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { DEFINITIONS, PLAN_KEYS, PLAN_PARTS, STARTUP, type SettingDefinition, type StartupDefinition } from "./settings.definitions";
+import { DEFINITIONS, PLAN_KEYS, PLAN_PARTS, STARTUP, TIER_KEYS, type SettingDefinition, type StartupDefinition } from "./settings.definitions";
 
 /**
  * allay.toml (since 6.37): one file for every setting, with profiles under any name its owner picks. The file sits
@@ -102,11 +102,46 @@ const scalarOf = (definition: SettingDefinition | StartupDefinition, value: unkn
 export const BUILT_IN_PLANS = [...new Set([...SETTING_PATHS.keys()].filter((path) => path.startsWith("plans.")).map((path) => path.split(".")[1]!))];
 
 /** What a built-in plan's code fixes, which the file can't change. */
-const FIXED = ["kind", "days", "renews", "budget", "cap"];
+const FIXED = ["kind", "days", "renews", "budget", "cap", "tier"];
+
+/** The tiers the code knows (since 6.37): Basic takes its models from [model] and [search], Advanced from its settings. */
+export const BUILT_IN_TIERS = ["basic", "advanced"];
+const REASONING = ["unset", "low", "medium", "high"];
+
+const names = (value: unknown, at: string) => {
+  if (!isTable(value) || Object.entries(value).some(([lang, text]) => !LANGUAGE.test(lang) || typeof text !== "string" || !text.trim() || text.length > 64)) {
+    throw typeError(at, "a table of languages, like { en = \"Pro month\", ru = \"Pro на месяц\" }, each up to 64 characters");
+  }
+};
+
+const checkTier = (id: string, tier: unknown, where: string) => {
+  if (!PLAN_ID.test(id)) throw new ConfigError(`${where}: a tier's id is 2–32 lower-case letters, digits, and _, starting with a letter`);
+  if (!isTable(tier)) throw typeError(where, "a table");
+  const builtIn = BUILT_IN_TIERS.includes(id);
+  if (!builtIn && (typeof tier.model !== "string" || !tier.model.trim())) throw new ConfigError(`${where}.model: a tier of your own needs its model`);
+  if (!builtIn && (typeof tier.rank !== "number" || !Number.isInteger(tier.rank) || tier.rank < -1000 || tier.rank > 1000)) {
+    throw new ConfigError(`${where}.rank: a tier of your own needs a whole number from -1000 to 1000; Basic is 0 and Advanced 10, higher is better`);
+  }
+  for (const [key, value] of Object.entries(tier)) {
+    const at = `${where}.${key}`;
+    if (builtIn && SETTING_PATHS.has(at)) {
+      scalarOf(SETTING_PATHS.get(at)!, value, at);
+      continue;
+    }
+    const kind = TIER_KEYS[key as keyof typeof TIER_KEYS];
+    if (!kind) throw new ConfigError(`${at}: unknown key`);
+    if (builtIn && key !== "name") {
+      throw new ConfigError(id === "basic" ? `${at}: Basic's models are [model] and [search]; its rank is fixed` : `${at}: a built-in tier's ${key} is fixed`);
+    }
+    if (kind === "names") names(value, at);
+    if (kind === "string" && (typeof value !== "string" || value.length > 200)) throw typeError(at, "a model's id up to 200 characters");
+    if (kind === "reasoning" && (typeof value !== "string" || !REASONING.includes(value))) throw typeError(at, REASONING.join(", "));
+  }
+};
 
 const RANGES: Record<string, [number, number, boolean]> = { days: [1, 3_650, true], budget: [0.01, 100_000, false], cap: [0.01, 100_000, false], questions: [0, 10_000_000, true] };
 
-const checkPlan = (id: string, plan: unknown, where: string) => {
+const checkPlan = (id: string, plan: unknown, where: string, tiers: string[]) => {
   if (!PLAN_ID.test(id) || id === "infinity") throw new ConfigError(`${where}: a plan's id is 2–32 lower-case letters, digits, and _, starting with a letter, and not infinity`);
   if (!isTable(plan)) throw typeError(where, "a table");
   const builtIn = BUILT_IN_PLANS.includes(id);
@@ -135,11 +170,8 @@ const checkPlan = (id: string, plan: unknown, where: string) => {
     const kind = PLAN_KEYS[key as keyof typeof PLAN_KEYS];
     if (!kind) throw new ConfigError(`${at}: unknown key`);
     if (builtIn && FIXED.includes(key)) throw new ConfigError(`${at}: a built-in plan's ${key} is fixed; declare a plan of your own instead`);
-    if (kind === "names") {
-      if (!isTable(value) || Object.entries(value).some(([lang, text]) => !LANGUAGE.test(lang) || typeof text !== "string" || !text.trim() || text.length > 64)) {
-        throw typeError(at, "a table of languages, like { en = \"Pro month\", ru = \"Pro на месяц\" }, each up to 64 characters");
-      }
-    }
+    if (kind === "names") names(value, at);
+    if (kind === "tier" && (typeof value !== "string" || !tiers.includes(value))) throw typeError(at, `a tier: ${tiers.join(", ")}`);
   }
 };
 
@@ -149,7 +181,13 @@ const check = (tree: Tree, where = "") => {
     const path = where ? `${where}.${key}` : key;
     if (path === "plans") {
       if (!isTable(value)) throw typeError(path, "a table of plans");
-      for (const [id, plan] of Object.entries(value)) checkPlan(id, plan, `plans.${id}`);
+      const tiers = [...BUILT_IN_TIERS, ...(isTable(tree.tiers) ? Object.keys(tree.tiers) : [])];
+      for (const [id, plan] of Object.entries(value)) checkPlan(id, plan, `plans.${id}`, [...new Set(tiers)]);
+      continue;
+    }
+    if (path === "tiers") {
+      if (!isTable(value)) throw typeError(path, "a table of tiers");
+      for (const [id, tier] of Object.entries(value)) checkTier(id, tier, `tiers.${id}`);
       continue;
     }
     if (SETTING_PATHS.has(path)) {
@@ -192,6 +230,16 @@ const plansTyped = (tree: Tree): Tree => {
 };
 
 /** `ALLAY__MODEL__NAME=…` as { model: { name: … } }; the text stays text, as any variable's does. */
+/** A tier's rank from ALLAY__TIERS__… is text too. */
+const tiersTyped = (tree: Tree): Tree => {
+  if (!isTable(tree.tiers)) return tree;
+  const tiers: Tree = {};
+  for (const [id, tier] of Object.entries(tree.tiers)) {
+    tiers[id] = isTable(tier) && typeof tier.rank === "string" && /^-?\d+$/.test(tier.rank.trim()) ? { ...tier, rank: Number(tier.rank) } : tier;
+  }
+  return { ...tree, tiers };
+};
+
 export const envTreeOf = (env: Record<string, string | undefined>): Tree => {
   let tree: Tree = {};
   for (const [name, value] of Object.entries(env)) {
@@ -251,7 +299,7 @@ export const loadConfig = (env: Record<string, string | undefined>, files: Files
       }
     }
   }
-  const envTree = plansTyped(envTreeOf(env));
+  const envTree = tiersTyped(plansTyped(envTreeOf(env)));
   const profile = env.ALLAY_PROFILE?.trim() || undefined;
   if (text === undefined) {
     if (profile) throw new ConfigError(`ALLAY_PROFILE is ${profile}, but there's no allay.toml (ALLAY_CONFIG, ALLAY_CONFIG_TOML, or ${DEFAULT_PATHS.join(", ")})`);

@@ -57,6 +57,7 @@ export const handleAskX = (deps: AllayDeps) => async (req: Request): Promise<Res
         message: action,
         tools: [],
         provider: admission.provider,
+        tier: admission.tier,
       },
       deps,
       { runId: crypto.randomUUID(), emit: silent, signal: req.signal, spend: admission.spend, payer: admission.payer },

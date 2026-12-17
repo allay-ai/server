@@ -252,9 +252,9 @@ describe("plans in allay.toml", () => {
     const pro = planOf("pro_month")!;
     expect(pro).toMatchObject({ kind: "server", days: 30, budget: 15, stars: 2500, eur: 35, subscription: true, custom: true, sale: true, questions: 3000 });
     expect(pro.names).toEqual({ en: "Pro month", ru: "Pro на месяц" });
-    expect(plans("server").map((p) => p.id)).toEqual(["week", "year", "pro_month", "pro_quarter"]);
-    expect(starPlans("server").map((p) => p.id)).toEqual(["week", "year", "pro_month", "pro_quarter"]);
-    expect(cardPlans("server").map((p) => p.id)).toEqual(["year", "pro_month"]);
+    expect(plans("server").map((p) => p.id)).toEqual(["week", "year", "advanced_month", "advanced_year", "pro_month", "pro_quarter"]);
+    expect(starPlans("server").map((p) => p.id)).toEqual(["week", "year", "advanced_month", "advanced_year", "pro_month", "pro_quarter"]);
+    expect(cardPlans("server").map((p) => p.id)).toEqual(["year", "advanced_month", "advanced_year", "pro_month"]);
     expect(cardPlans("solo").map((p) => p.id)).toContain("solo_plus");
     expect(planOfProduct("44444444-4444-4444-8444-444444444444")).toBe("pro_month");
     expect(planOfProduct("22222222-2222-4222-8222-222222222222")).toBe("year");

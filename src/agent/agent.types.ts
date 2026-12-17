@@ -1,4 +1,5 @@
 import type { ExpansionInfo, ExpansionTool } from "../features/tools/expansion.tools";
+import type { TierModels } from "../features/billing/tiers";
 import type { ByokProvider } from "../infrastructure/providers/openrouter/openrouter.client";
 
 /** ask answers a question, askx turns a request into commands, task is one wake of an automation agent (since 5.5). */
@@ -119,6 +120,8 @@ export interface RunContext {
   provider?: ByokProvider;
   /** A model for the backend's own key, from the plugin; only a backend with billing off honors it. */
   model?: string;
+  /** Since 6.37: the tier a license's money buys now, whose models the run takes on the backend's key. */
+  tier?: TierModels;
   /** Task mode: the automation agent this run wakes. */
   task?: TaskInfo;
   /** Ask mode: the asker's running automations, so answers to them can be passed on. */

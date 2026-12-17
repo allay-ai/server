@@ -84,7 +84,7 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
   // Runs outlast Bun's idle timeout while the model thinks; pings keep proxies happy instead.
   server?.timeout(req, 0);
   const runId = crypto.randomUUID();
-  const context = { ...parsed.context, provider: admission.provider, model: admission.model };
+  const context = { ...parsed.context, provider: admission.provider, model: admission.model, tier: admission.tier };
   // Who asked stays out of the log: the run id ties it to the statistics, which know the player only by pseudonym.
   logger.info(`Run ${runId}: ${context.mode}${context.task ? ` ${context.task.id}` : ""} on ${caller.tenant}, tools: ${context.tools.length}, on ${payer(admission)}`);
 

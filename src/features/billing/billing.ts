@@ -6,14 +6,15 @@ import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { Net } from "./byok";
 import {
-  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, transferLimiter, trialLimiter,
-  writesLimiter,
+  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, transferLimiter,
+  trialLimiter, writesLimiter,
 } from "./limits";
 import type { Trials } from "./trial/trial";
 import type { PaymentMethod } from "./methods";
 import type { PolarApi } from "./card/polar.client";
 import { portalUrl } from "./card/polar.client";
 import type { WebhookLog } from "../../infrastructure/billing/webhooks";
+import type { CommerceStore } from "../../infrastructure/billing/commerce";
 import { type LicenseKind, type Quota, allocate, kindOf, quotaOf } from "./plans";
 import { settings } from "../settings/settings";
 
@@ -47,6 +48,8 @@ export interface Billing {
     trial: Limiter;
     transfers: Limiter;
     checkouts: Limiter;
+    /** Promo codes tried (since 6.37), per license, address, or Telegram account. */
+    promos: Limiter;
   };
   /** Servers' fingerprints for trials (since 6.37). */
   trials: Trials;
@@ -56,6 +59,8 @@ export interface Billing {
   polar?: PolarApi;
   /** Webhook deliveries already handled, so a redelivery does nothing twice. */
   webhooks: WebhookLog;
+  /** Personal offers, promo codes, and the Polar products the backend made (since 6.37). */
+  commerce: CommerceStore;
   now: () => Date;
 }
 
@@ -70,6 +75,7 @@ export const newLimits = () => ({
   trial: trialLimiter(),
   transfers: transferLimiter(),
   checkouts: checkoutLimiter(),
+  promos: promoLimiter(),
 });
 
 /** SELFHOSTED (server.selfhosted): billing off, every plugin with PLUGIN_TOKEN on this backend's key. */
@@ -203,11 +209,11 @@ export const refusal = (quota: Quota, trial: "active" | "ended" | null = null): 
   return undefined;
 };
 
-/** Charges what a run cost to the license's open windows, a shared trial among them. */
-export const charge = async (billing: Billing, license: Pick<LicenseRecord, "id" | "trial_grant">, usd: number) => {
+/** Charges what a run cost to the license's open windows, a shared trial among them; a run on a [tier] to that tier's (since 6.37). */
+export const charge = async (billing: Billing, license: Pick<LicenseRecord, "id" | "trial_grant">, usd: number, tier?: string) => {
   try {
     const grants = await windowsOf(billing.licenses, license);
-    for (const part of allocate(grants, usd, billing.now())) await billing.licenses.charge(part.grant, part.usd, part.period);
+    for (const part of allocate(grants, usd, billing.now(), tier)) await billing.licenses.charge(part.grant, part.usd, part.period);
   } catch (error) {
     logger.error(`Couldn't charge license ${license.id} $${usd}: ${String(error)}`);
   }

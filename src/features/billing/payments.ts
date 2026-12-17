@@ -4,7 +4,8 @@ import { logger } from "../../shared/logging/logger";
 import { starsMethod } from "../telegram/telegram.method";
 import { type Billing, quotaFor } from "./billing";
 import { type PaymentMethod, type PaymentMethodId, methodOf } from "./methods";
-import { type Plan, planOf, windowsFor } from "./plans";
+import { type Plan, windowsFor } from "./plans";
+import { resolvePlan } from "./offers";
 
 /**
  * The rules about money that hold however a server pays (the billing audit of 6.18.4, lifted above Stars in 6.37):
@@ -107,7 +108,8 @@ const giveBack = async (billing: Billing, booking: Booking) => {
 
 /** Books a payment once per charge id, and opens the windows it bought; providers may deliver a payment twice. */
 export const book = async (billing: Billing, booking: Booking): Promise<Booked> => {
-  const plan = planOf(booking.plan);
+  // A personal offer is a plan too (since 6.37), kept in MongoDB rather than the settings.
+  const plan = booking.plan ? await resolvePlan(billing, booking.plan) : undefined;
   const license = await billing.licenses.get(booking.license);
   if (!plan || !license || license.revoked_at) {
     await giveBack(billing, booking);

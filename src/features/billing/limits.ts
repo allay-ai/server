@@ -93,5 +93,7 @@ export const licenseLimiter = () =>
 export const transferLimiter = () => new Limiter([{ ms: 3_600_000, max: 5 }]);
 /** Card checkouts per license (since 6.37): each one is a call to Polar. */
 export const checkoutLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
+/** Promo codes tried (since 6.37), per license, per address, and per Telegram account: codes aren't guessed one by one. */
+export const promoLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
 /** New licenses from everyone together, a ceiling for a flood from many addresses. */
 export const licenseTotalLimiter = () => new Limiter([{ ms: 3_600_000, max: 500 }]);

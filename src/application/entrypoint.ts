@@ -31,6 +31,7 @@ import { routes } from "./routes";
 import { loadStartup, startupVault } from "./startup";
 import { providerProblems } from "../features/billing/providers";
 import { planOf } from "../features/billing/plans";
+import { isOfferPlan } from "../features/billing/offers";
 import { guardAborts } from "./aborts";
 import mongoose from "mongoose";
 import { startTelemetry } from "../infrastructure/telemetry/telemetry";
@@ -65,7 +66,8 @@ setInterval(prune, 86_400_000).unref();
 if (deps.billing.enabled) {
   for (const problem of providerProblems()) logger.warn(problem);
   // A plan someone's subscription renews must stay in allay.toml: a renewal for an unknown plan would go back as a refund.
-  const lost = (await deps.billing.licenses.renewingPlans()).filter((id) => !planOf(id));
+  // Personal offers live in MongoDB and are never deleted while their license is, so only the file's plans can go.
+  const lost = (await deps.billing.licenses.renewingPlans()).filter((id) => !isOfferPlan(id) && !planOf(id));
   if (lost.length) {
     logger.fatal(`Subscriptions renew plans allay.toml no longer has: ${lost.join(", ")}. Put them back with sale = false to stop selling them`);
     process.exit(1);

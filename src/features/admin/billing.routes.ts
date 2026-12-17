@@ -9,6 +9,7 @@ import { type Context, type Route, body, error } from "./admin.http";
 import { serversView } from "./insight.routes";
 import { grantTrial, trialPressure } from "../billing/trial/trial";
 import type { KnownServer } from "../../infrastructure/servers/servers";
+import { DEFAULT_TIER, isTier, tiers } from "../billing/tiers";
 
 const DAY = 86_400_000;
 
@@ -224,7 +225,11 @@ const retryAfter = (failure: unknown) => Number(/retry after (\d+)/i.exec(String
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const grantSchema = z.union([z.object({ plan: z.literal("infinity") }), z.object({ usd: z.number().positive().max(1_000), days: z.number().int().min(1).max(366) })]);
+// Since 6.37 a hand-given budget may run on a tier above Basic.
+const grantSchema = z.union([
+  z.object({ plan: z.literal("infinity"), tier: z.string().max(32).optional() }),
+  z.object({ usd: z.number().positive().max(1_000), days: z.number().int().min(1).max(366), tier: z.string().max(32).optional() }),
+]);
 const extendSchema = z.object({ days: z.number().int().min(1).max(366) });
 const deleteSchema = z.object({ force: z.boolean().optional() });
 // The license's own name for the panel, and the language the bot writes in: Telegram's code, like ru or pt-br.
@@ -291,6 +296,7 @@ export const billingRoutes: Route[] = [
             ends: iso(g.ends),
             trial: !!g.trial,
             shared: g.license !== license.id,
+            tier: g.tier ?? DEFAULT_TIER,
             // A year's pool (6.37): at most `cap` per 30 days from its start, `cap_spent` in the current 30 days.
             cap: g.cap !== undefined ? usd(g.cap) : null,
             cap_spent: g.cap !== undefined ? usd(periodOf(g, ctx.deps.billing.now()) === (g.period ?? 0) ? (g.period_spent ?? 0) : 0) : null,
@@ -305,6 +311,8 @@ export const billingRoutes: Route[] = [
         })),
         payments: payments.map((p) => paymentView(p, seesPayers(ctx))),
         servers: await serversView(ctx, servers, `license:${license.id}`),
+        // The tiers a hand-given budget or an offer may run on (since 6.37).
+        tiers: tiers().map((tier) => ({ id: tier.id, name: tier.names.en ?? tier.id })),
       });
     }),
   },
@@ -372,6 +380,8 @@ export const billingRoutes: Route[] = [
       const input = grantSchema.safeParse(await body(ctx.req));
       if (!input.success) return error(400, "BAD_REQUEST", "Give usd (up to 1000) and days (1–366), or plan infinity");
       const infinity = "plan" in input.data;
+      const tier = input.data.tier ?? DEFAULT_TIER;
+      if (!isTier(tier)) return error(400, "UNKNOWN_TIER", "No such tier");
       // Infinity's budget is the owner's to give, by name or by numbers.
       const asLarge = "plan" in input.data || input.data.usd >= infinityBudget();
       if (asLarge && !allows(ctx.me!.role, "owner")) return error(403, "FORBIDDEN", "Only an owner grants Infinity or a budget as large");
@@ -381,7 +391,7 @@ export const billingRoutes: Route[] = [
       // The budget is there at once and lasts the given days, or to the end of what's paid, whichever is later.
       const quota = await quotaFor(ctx.deps.billing, license);
       const ends = new Date(Math.max(now.getTime() + days * DAY, quota.active && quota.paidUntil ? quota.paidUntil.getTime() : 0));
-      const grant = await ctx.deps.billing.licenses.grant(license.id, { budget: usd, starts: now, ends });
+      const grant = await ctx.deps.billing.licenses.grant(license.id, { budget: usd, starts: now, ends, ...(tier !== DEFAULT_TIER ? { tier } : {}) });
       if (infinity) await ctx.deps.billing.licenses.update(license.id, { plan: "infinity" });
       await record(ctx.admin, {
         actor: ctx.me!.username,
@@ -389,7 +399,7 @@ export const billingRoutes: Route[] = [
         target: license.id,
         changes: [
           ...(infinity ? [{ field: "plan", old: license.plan ?? "", new: "infinity" }] : []),
-          { field: "budget", old: "", new: `+$${usd} until ${day(ends)}` },
+          { field: "budget", old: "", new: `+$${usd} until ${day(ends)}${tier !== DEFAULT_TIER ? ` on ${tier}` : ""}` },
         ],
         ip: ctx.ip,
       });
@@ -591,6 +601,8 @@ export const billingRoutes: Route[] = [
       await billing.licenses.remove(license.id);
       // The servers' fingerprints go with it; a trial another license shares is gone for it too.
       await billing.trials.prints.remove(license.id);
+      // Its personal offers and the uses of promo codes go too (since 6.37).
+      await billing.commerce.forget(license.id);
       await record(ctx.admin, {
         actor: ctx.me!.username,
         action: "license.delete",

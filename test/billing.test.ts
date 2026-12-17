@@ -543,7 +543,7 @@ describe("Solo licenses", () => {
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${code}`) as any);
     const id = h.made.license_id;
     expect(h.telegram.last("sendMessage").reply_markup.inline_keyboard.map((row: any) => row[0].callback_data)).toEqual([
-      `buy:solo_week:${id}`, `buy:solo_month:${id}`, `buy:solo_year:${id}`,
+      `buy:solo_week:${id}`, `buy:solo_month:${id}`, `buy:solo_year:${id}`, `buy:solo_advanced_month:${id}`, `buy:solo_advanced_year:${id}`, `promo:${id}`,
     ]);
     const callback = (data: string) =>
       handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(), message: { chat: { id: 7 } }, data } } as any);
@@ -589,7 +589,7 @@ describe("the Telegram bot", () => {
     const sent = h.telegram.calls.filter((c) => c.method === "sendMessage");
     expect(sent[0].params.text).toContain("Moonlands SMP");
     expect(sent[1].params.reply_markup.inline_keyboard.map((row: any) => row[0].callback_data)).toEqual([
-      `buy:week:${license.id}`, `buy:month:${license.id}`, `buy:year:${license.id}`,
+      `buy:week:${license.id}`, `buy:month:${license.id}`, `buy:year:${license.id}`, `buy:advanced_month:${license.id}`, `buy:advanced_year:${license.id}`, `promo:${license.id}`,
     ]);
     // Since 6.37 opening it doesn't use it up: the site's pay page reads the same code, and the same account may come back.
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
@@ -724,7 +724,7 @@ describe("the Telegram bot", () => {
 
     await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
     await press(`plans:${id}`);
-    expect(offered()).toEqual([`buy:week:${id}`, `buy:year:${id}`]);
+    expect(offered()).toEqual([`buy:week:${id}`, `buy:year:${id}`, `buy:advanced_year:${id}`, `promo:${id}`]);
     const invoices = h.telegram.calls.filter((c) => c.method === "createInvoiceLink").length;
     await press(`buy:month:${id}`);
     expect(h.telegram.calls.filter((c) => c.method === "createInvoiceLink")).toHaveLength(invoices);
@@ -733,7 +733,7 @@ describe("the Telegram bot", () => {
     // Once renewal stops, a new subscription is for sale again.
     await press(`stop:${id}`);
     await press(`plans:${id}`);
-    expect(offered()).toEqual([`buy:week:${id}`, `buy:month:${id}`, `buy:year:${id}`]);
+    expect(offered()).toEqual([`buy:week:${id}`, `buy:month:${id}`, `buy:year:${id}`, `buy:advanced_month:${id}`, `buy:advanced_year:${id}`, `promo:${id}`]);
   });
 
   test("another account claims the server: the previous payer's renewal stops, and they hear it", async () => {
@@ -881,7 +881,8 @@ description = "Three months of Allay, our biggest pool."
     expect(list.text).toContain("Pro на месяц — 2500 ⭐");
     // A plan off sale isn't offered.
     const buttons = list.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
-    expect(buttons).toEqual([`buy:week:${h.created.license_id}`, `buy:year:${h.created.license_id}`, `buy:pro_month:${h.created.license_id}`, `buy:pro_quarter:${h.created.license_id}`]);
+    const id = h.created.license_id;
+    expect(buttons).toEqual([`buy:week:${id}`, `buy:year:${id}`, `buy:advanced_month:${id}`, `buy:advanced_year:${id}`, `buy:pro_month:${id}`, `buy:pro_quarter:${id}`, `promo:${id}`]);
 
     await callback(`buy:pro_month:${h.created.license_id}`);
     const invoice = h.telegram.last("createInvoiceLink");

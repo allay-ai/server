@@ -8,6 +8,7 @@ import { type ByokProvider, type ModelFactory, costOf } from "../../infrastructu
 import { redact } from "../../shared/lib/redact";
 import { logger } from "../../shared/logging/logger";
 import { type Emit, type Summary, summaryFields } from "../chat/chat.events";
+import type { TierModels } from "../billing/tiers";
 
 const SEARCH_INSTRUCTIONS =
   "Search the web and answer the query for a Minecraft Java Edition assistant. Prefer minecraft.wiki and official sources. " +
@@ -28,6 +29,8 @@ const SNIPPET_CHARS = 1600;
 
 interface SearchOptions {
   provider?: ByokProvider;
+  /** Since 6.37: a license's tier, whose search model a search without Perplexity takes. */
+  tier?: TierModels;
   platform: string;
   emit: Emit;
   spend?: (usd: number) => void;
@@ -58,7 +61,7 @@ const searchPerplexity = async (perplexity: PerplexitySearch, input: { query: st
 
 const searchModel = async (models: ModelFactory, options: SearchOptions, query: string, signal?: AbortSignal) => {
   const result = await generateText({
-    model: models({ provider: options.provider, platform: options.platform, search: true }),
+    model: models({ provider: options.provider, platform: options.platform, search: true, tier: options.tier }),
     system: SEARCH_INSTRUCTIONS,
     prompt: query,
     abortSignal: signal,

@@ -2,6 +2,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { openrouterEnv } from "./openrouter.env";
+import type { TierModels } from "../../../features/billing/tiers";
 
 /** A server's own key and models (BYOK), used for one run and never stored. */
 export interface ByokProvider {
@@ -19,7 +20,7 @@ export interface ByokProvider {
  * Without a provider, the run goes on the backend's own key and models: a subscription, or a self-hosted backend.
  * `model` replaces the backend's main model on its own key; the gate passes one only when billing is off.
  */
-export type ModelFactory = (options: { provider?: ByokProvider; platform: string; search?: boolean; model?: string }) => LanguageModelV4;
+export type ModelFactory = (options: { provider?: ByokProvider; platform: string; search?: boolean; model?: string; tier?: TierModels }) => LanguageModelV4;
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 
@@ -75,23 +76,26 @@ const byokModel = (provider: ByokProvider, platform: string, search: boolean): L
 };
 
 /** The models for a run: the server's own key when it brought one, the backend's otherwise. */
-export const openrouterModels: ModelFactory = ({ provider, platform, search, model }) => {
+export const openrouterModels: ModelFactory = ({ provider, platform, search, model, tier }) => {
   if (provider) return byokModel(provider, platform, !!search);
   const env = openrouterEnv();
   if (!env.apiKey) throw new Error("OPENROUTER_API_KEY is not set");
   const client = createOpenRouter({ apiKey: env.apiKey, baseURL: env.baseURL, headers: headers(platform) });
+  // A license's tier (since 6.37) picks the models; what it leaves out is the backend's own.
+  const main = model || tier?.model || env.model;
+  const effort = tier?.reasoning ? (tier.reasoning === "unset" ? undefined : tier.reasoning) : env.reasoningEffort;
   if (search) {
-    return client.chat(env.searchModel, {
+    return client.chat(tier?.searchModel || env.searchModel, {
       usage: { include: true },
       ...routing(),
       extraBody: { web_search_options: { search_context_size: env.searchContext } },
     });
   }
-  return client.chat(model || env.model, {
+  return client.chat(main, {
     usage: { include: true },
     ...routing(),
-    ...cachingOf(model || env.model),
-    ...(env.reasoningEffort ? { reasoning: { effort: env.reasoningEffort } } : {}),
+    ...cachingOf(main),
+    ...(effort ? { reasoning: { effort } } : {}),
   });
 };
 

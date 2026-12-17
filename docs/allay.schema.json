@@ -841,6 +841,11 @@
               "default": false,
               "description": "Renews by itself: every 30 days in Stars (only a 30-day plan), as its Polar product says by card"
             },
+            "tier": {
+              "type": "string",
+              "default": "basic",
+              "description": "The tier it buys: basic, advanced, or one of [tiers]"
+            },
             "stars": {
               "type": "object",
               "additionalProperties": false,
@@ -1278,8 +1283,413 @@
               "description": "What a Solo week's runs may cost, in US dollars. Environment: PLAN_SOLO_WEEK_BUDGET"
             }
           }
+        },
+        "advanced_month": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 1200,
+                  "description": "Price of an Advanced month in Stars, a subscription that renews every 30 days. Environment: PLAN_ADVANCED_MONTH_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 8,
+              "description": "What an Advanced month's runs may cost, in US dollars. Environment: PLAN_ADVANCED_MONTH_BUDGET"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "default": 19,
+                  "description": "Price of an Advanced month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_ADVANCED_MONTH_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for an Advanced month; empty: the backend makes one at PLAN_ADVANCED_MONTH_EUR. Environment: POLAR_PRODUCT_ADVANCED_MONTH"
+                }
+              }
+            }
+          }
+        },
+        "advanced_year": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 10000,
+                  "description": "Price of an Advanced year in Stars; 10 000 is Telegram's cap. Environment: PLAN_ADVANCED_YEAR_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 96,
+              "description": "What an Advanced year's runs may cost in all, in US dollars, open from the first day. Environment: PLAN_ADVANCED_YEAR_TOTAL"
+            },
+            "cap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 16,
+              "description": "What an Advanced year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_ADVANCED_YEAR_BUDGET"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "default": 190,
+                  "description": "Price of an Advanced year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_ADVANCED_YEAR_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for an Advanced year; empty: the backend makes one at PLAN_ADVANCED_YEAR_EUR. Environment: POLAR_PRODUCT_ADVANCED_YEAR"
+                }
+              }
+            }
+          }
+        },
+        "solo_advanced_month": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 400,
+                  "description": "Price of a Solo Advanced month in Stars, a subscription that renews every 30 days. Environment: PLAN_SOLO_ADVANCED_MONTH_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 2.7,
+              "description": "What a Solo Advanced month's runs may cost, in US dollars. Environment: PLAN_SOLO_ADVANCED_MONTH_BUDGET"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "default": 7,
+                  "description": "Price of a Solo Advanced month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_SOLO_ADVANCED_MONTH_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for a Solo Advanced month; empty: the backend makes one. Environment: POLAR_PRODUCT_SOLO_ADVANCED_MONTH"
+                }
+              }
+            }
+          }
+        },
+        "solo_advanced_year": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sale": {
+              "type": "boolean",
+              "default": true,
+              "description": "false stops selling it; what was bought renews and reads as before"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least: the bot and the pay page show it"
+            },
+            "questions": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "About how many questions it buys, for the pay page"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The invoice's text in Stars instead of the stock one"
+            },
+            "stars": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "default": 4000,
+                  "description": "Price of a Solo Advanced year in Stars. Environment: PLAN_SOLO_ADVANCED_YEAR_STARS"
+                }
+              }
+            },
+            "budget": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 32,
+              "description": "What a Solo Advanced year's runs may cost in all, in US dollars, open from the first day. Environment: PLAN_SOLO_ADVANCED_YEAR_TOTAL"
+            },
+            "cap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 5.4,
+              "description": "What a Solo Advanced year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_SOLO_ADVANCED_YEAR_BUDGET"
+            },
+            "polar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "price": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "default": 65,
+                  "description": "Price of a Solo Advanced year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_SOLO_ADVANCED_YEAR_EUR"
+                },
+                "product": {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                  "description": "Polar's product for a Solo Advanced year; empty: the backend makes one. Environment: POLAR_PRODUCT_SOLO_ADVANCED_YEAR"
+                }
+              }
+            }
+          }
         }
       }
+    },
+    "tiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{1,31}$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model",
+            "rank"
+          ],
+          "properties": {
+            "model": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The model its questions run on; it must support tool calling"
+            },
+            "search_model": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Its search model without a Perplexity key; absent takes SEARCH_MODEL"
+            },
+            "reasoning": {
+              "type": "string",
+              "enum": [
+                "unset",
+                "low",
+                "medium",
+                "high"
+              ],
+              "description": "How hard its model thinks; absent takes OPENROUTER_REASONING_EFFORT"
+            },
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least"
+            },
+            "rank": {
+              "type": "integer",
+              "minimum": -1000,
+              "maximum": 1000,
+              "description": "Its place: Basic is 0, Advanced 10; a question runs on the highest tier with money left"
+            }
+          }
+        }
+      },
+      "properties": {
+        "basic": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least"
+            }
+          }
+        },
+        "advanced": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "object",
+              "patternProperties": {
+                "^[a-z]{2}$": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false,
+              "description": "Its name by language, en at least"
+            },
+            "model": {
+              "type": "string",
+              "default": "~anthropic/claude-sonnet-latest",
+              "description": "The Advanced tier's model, for plans that buy it (since 6.37); Basic is OPENROUTER_API_MODEL. It must support tool calling. Environment: TIER_ADVANCED_MODEL"
+            },
+            "search_model": {
+              "type": "string",
+              "description": "The Advanced tier's search model without a Perplexity key; empty takes SEARCH_MODEL. Environment: TIER_ADVANCED_SEARCH_MODEL"
+            },
+            "reasoning": {
+              "type": "string",
+              "enum": [
+                "inherit",
+                "unset",
+                "low",
+                "medium",
+                "high"
+              ],
+              "default": "inherit",
+              "description": "How hard the Advanced tier's model thinks; inherit takes OPENROUTER_REASONING_EFFORT. Environment: TIER_ADVANCED_REASONING"
+            }
+          }
+        }
+      },
+      "description": "Which models a plan buys (since 6.37)"
     },
     "profiles": {
       "type": "object",
@@ -2123,6 +2533,11 @@
                     "default": false,
                     "description": "Renews by itself: every 30 days in Stars (only a 30-day plan), as its Polar product says by card"
                   },
+                  "tier": {
+                    "type": "string",
+                    "default": "basic",
+                    "description": "The tier it buys: basic, advanced, or one of [tiers]"
+                  },
                   "stars": {
                     "type": "object",
                     "additionalProperties": false,
@@ -2560,8 +2975,413 @@
                     "description": "What a Solo week's runs may cost, in US dollars. Environment: PLAN_SOLO_WEEK_BUDGET"
                   }
                 }
+              },
+              "advanced_month": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 1200,
+                        "description": "Price of an Advanced month in Stars, a subscription that renews every 30 days. Environment: PLAN_ADVANCED_MONTH_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 8,
+                    "description": "What an Advanced month's runs may cost, in US dollars. Environment: PLAN_ADVANCED_MONTH_BUDGET"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "default": 19,
+                        "description": "Price of an Advanced month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_ADVANCED_MONTH_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for an Advanced month; empty: the backend makes one at PLAN_ADVANCED_MONTH_EUR. Environment: POLAR_PRODUCT_ADVANCED_MONTH"
+                      }
+                    }
+                  }
+                }
+              },
+              "advanced_year": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 10000,
+                        "description": "Price of an Advanced year in Stars; 10 000 is Telegram's cap. Environment: PLAN_ADVANCED_YEAR_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "default": 96,
+                    "description": "What an Advanced year's runs may cost in all, in US dollars, open from the first day. Environment: PLAN_ADVANCED_YEAR_TOTAL"
+                  },
+                  "cap": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 16,
+                    "description": "What an Advanced year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_ADVANCED_YEAR_BUDGET"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "default": 190,
+                        "description": "Price of an Advanced year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_ADVANCED_YEAR_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for an Advanced year; empty: the backend makes one at PLAN_ADVANCED_YEAR_EUR. Environment: POLAR_PRODUCT_ADVANCED_YEAR"
+                      }
+                    }
+                  }
+                }
+              },
+              "solo_advanced_month": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 400,
+                        "description": "Price of a Solo Advanced month in Stars, a subscription that renews every 30 days. Environment: PLAN_SOLO_ADVANCED_MONTH_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 2.7,
+                    "description": "What a Solo Advanced month's runs may cost, in US dollars. Environment: PLAN_SOLO_ADVANCED_MONTH_BUDGET"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "default": 7,
+                        "description": "Price of a Solo Advanced month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card. Environment: PLAN_SOLO_ADVANCED_MONTH_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for a Solo Advanced month; empty: the backend makes one. Environment: POLAR_PRODUCT_SOLO_ADVANCED_MONTH"
+                      }
+                    }
+                  }
+                }
+              },
+              "solo_advanced_year": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sale": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "false stops selling it; what was bought renews and reads as before"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least: the bot and the pay page show it"
+                  },
+                  "questions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "About how many questions it buys, for the pay page"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The invoice's text in Stars instead of the stock one"
+                  },
+                  "stars": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "default": 4000,
+                        "description": "Price of a Solo Advanced year in Stars. Environment: PLAN_SOLO_ADVANCED_YEAR_STARS"
+                      }
+                    }
+                  },
+                  "budget": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "default": 32,
+                    "description": "What a Solo Advanced year's runs may cost in all, in US dollars, open from the first day. Environment: PLAN_SOLO_ADVANCED_YEAR_TOTAL"
+                  },
+                  "cap": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 5.4,
+                    "description": "What a Solo Advanced year's runs may cost per 30 days from the purchase, in US dollars. Environment: PLAN_SOLO_ADVANCED_YEAR_BUDGET"
+                  },
+                  "polar": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "default": 65,
+                        "description": "Price of a Solo Advanced year by card in euros, VAT included; 0 doesn't sell it by card. Environment: PLAN_SOLO_ADVANCED_YEAR_EUR"
+                      },
+                      "product": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+                        "description": "Polar's product for a Solo Advanced year; empty: the backend makes one. Environment: POLAR_PRODUCT_SOLO_ADVANCED_YEAR"
+                      }
+                    }
+                  }
+                }
               }
             }
+          },
+          "tiers": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{1,31}$": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "rank"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The model its questions run on; it must support tool calling"
+                  },
+                  "search_model": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Its search model without a Perplexity key; absent takes SEARCH_MODEL"
+                  },
+                  "reasoning": {
+                    "type": "string",
+                    "enum": [
+                      "unset",
+                      "low",
+                      "medium",
+                      "high"
+                    ],
+                    "description": "How hard its model thinks; absent takes OPENROUTER_REASONING_EFFORT"
+                  },
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least"
+                  },
+                  "rank": {
+                    "type": "integer",
+                    "minimum": -1000,
+                    "maximum": 1000,
+                    "description": "Its place: Basic is 0, Advanced 10; a question runs on the highest tier with money left"
+                  }
+                }
+              }
+            },
+            "properties": {
+              "basic": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least"
+                  }
+                }
+              },
+              "advanced": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^[a-z]{2}$": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Its name by language, en at least"
+                  },
+                  "model": {
+                    "type": "string",
+                    "default": "~anthropic/claude-sonnet-latest",
+                    "description": "The Advanced tier's model, for plans that buy it (since 6.37); Basic is OPENROUTER_API_MODEL. It must support tool calling. Environment: TIER_ADVANCED_MODEL"
+                  },
+                  "search_model": {
+                    "type": "string",
+                    "description": "The Advanced tier's search model without a Perplexity key; empty takes SEARCH_MODEL. Environment: TIER_ADVANCED_SEARCH_MODEL"
+                  },
+                  "reasoning": {
+                    "type": "string",
+                    "enum": [
+                      "inherit",
+                      "unset",
+                      "low",
+                      "medium",
+                      "high"
+                    ],
+                    "default": "inherit",
+                    "description": "How hard the Advanced tier's model thinks; inherit takes OPENROUTER_REASONING_EFFORT. Environment: TIER_ADVANCED_REASONING"
+                  }
+                }
+              }
+            },
+            "description": "Which models a plan buys (since 6.37)"
           },
           "extends": {
             "type": "string",
@@ -2581,6 +3401,7 @@
     "days",
     "budget",
     "cap",
-    "renews"
+    "renews",
+    "tier"
   ]
 }

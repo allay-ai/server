@@ -168,12 +168,12 @@ describe("two ways of paying together", () => {
     expect(priceOf(planOf("year")!, "stars")).toBe(5000);
     expect(priceOf(planOf("solo_year")!, "stars")).toBe(1500);
     expect(planOf("week")!.eur).toBeNull();
-    expect(cardPlans("server").map((p) => p.id)).toEqual(["month", "year"]);
-    expect(cardPlans("solo").map((p) => p.id)).toEqual(["solo_month", "solo_year"]);
+    expect(cardPlans("server").map((p) => p.id)).toEqual(["month", "year", "advanced_month", "advanced_year"]);
+    expect(cardPlans("solo").map((p) => p.id)).toEqual(["solo_month", "solo_year", "solo_advanced_month", "solo_advanced_year"]);
     // A price of 0 takes a plan off the card.
     process.env.PLAN_YEAR_EUR = "0";
     try {
-      expect(cardPlans("server").map((p) => p.id)).toEqual(["month"]);
+      expect(cardPlans("server").map((p) => p.id)).toEqual(["month", "advanced_month", "advanced_year"]);
     } finally {
       delete process.env.PLAN_YEAR_EUR;
     }

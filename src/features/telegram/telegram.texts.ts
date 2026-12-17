@@ -6,6 +6,8 @@ type Texts = {
   short_about: string;
   command_status: string;
   command_start: string;
+  /** Since 6.37. */
+  command_promo: string;
   /** The onboarding: what Allay is and the three steps to a linked server; /start, and any message from an account without one. */
   welcome: string;
   download_button: string;
@@ -59,6 +61,22 @@ type Texts = {
   taken_paid: string;
   /** A payment for a license that's gone, refunded at once. */
   returned: string;
+  /** Since 6.37: the tiers' headings in the list of plans. */
+  tier_basic: string;
+  tier_advanced: string;
+  /** Since 6.37: a personal offer an admin made for this license. */
+  offer_line: string;
+  offer_button: string;
+  offer_title: string;
+  offer_description: string;
+  /** Since 6.37: promo codes, entered with the button or /promo <code>. */
+  promo_button: string;
+  promo_ask: string;
+  promo_pick: string;
+  promo_bad: string;
+  promo_applied: string;
+  promo_gift: string;
+  price_promo: string;
 };
 
 const en: Texts = {
@@ -67,6 +85,7 @@ const en: Texts = {
   short_about: "Payments for Allay, the AI helper for Minecraft servers, in Telegram Stars.",
   command_status: "Your servers, their limits, and payment",
   command_start: "How to link a server",
+  command_promo: "Enter a promo code",
   welcome:
     "Here you pay for Allay, the AI helper for Minecraft, with Telegram Stars.\n\nHow to start:\n1. Install Allay: the plugin on Paper or Spigot, or the mod on Fabric or NeoForge.\n\n2. In the game, run /allay link: as an operator, or in your own world.\n\n3. Open the link Allay shows: the pay page on allay.chat. Pay by card there, or pick Stars, and it brings you back here: pick a plan, pay, and Allay answers right away.\n\nThis bot only takes Stars. With your own AI key, Allay costs nothing.",
   download_button: "Download Allay",
@@ -86,10 +105,14 @@ const en: Texts = {
     solo_week: "Solo week: 7 days for you alone, in your own game",
     solo_month: "Solo month: 30 days for you alone, renews by itself every month",
     solo_year: "Solo year: 365 days for you alone for the price of 10 months, the whole year’s limit from day one, up to two months' worth in each 30 days",
+    advanced_month: "Advanced month: 30 days on a stronger model, renews by itself every month",
+    advanced_year: "Advanced year: 365 days on a stronger model for the price of 10 months, the whole year’s limit from day one, up to two months' worth in each 30 days",
+    solo_advanced_month: "Solo Advanced month: 30 days on a stronger model for you alone, renews by itself every month",
+    solo_advanced_year: "Solo Advanced year: 365 days on a stronger model for you alone for the price of 10 months, the whole year’s limit from day one, up to two months' worth in each 30 days",
   },
   plan_button: "{plan} · {stars} ⭐",
   pay_button: "Pay {stars} ⭐",
-  invoice_title: { week: "Allay for a week", month: "Allay for a month", year: "Allay for a year", solo_week: "Allay Solo for a week", solo_month: "Allay Solo for a month", solo_year: "Allay Solo for a year" },
+  invoice_title: { week: "Allay for a week", month: "Allay for a month", year: "Allay for a year", solo_week: "Allay Solo for a week", solo_month: "Allay Solo for a month", solo_year: "Allay Solo for a year", advanced_month: "Allay Advanced for a month", advanced_year: "Allay Advanced for a year", solo_advanced_month: "Allay Solo Advanced, a month", solo_advanced_year: "Allay Solo Advanced, a year" },
   invoice_description: {
     week: "Allay answers your players' questions on server {server} for 7 days.",
     month: "Allay answers your players' questions on server {server}. Renews every 30 days. You can stop it any time.",
@@ -97,6 +120,10 @@ const en: Texts = {
     solo_week: "Allay answers your own questions in your game for 7 days.",
     solo_month: "Allay answers your own questions in your game. Renews every 30 days. You can stop it any time.",
     solo_year: "Allay answers your own questions in your game for 365 days. The whole year’s limit is there from day one, up to two months' worth in each 30 days.",
+    advanced_month: "Allay answers your players' questions on server {server} on a stronger model. Renews every 30 days. You can stop it any time.",
+    advanced_year: "Allay answers your players' questions on server {server} on a stronger model for 365 days. The whole year’s limit is there from day one, up to two months' worth in each 30 days.",
+    solo_advanced_month: "Allay answers your own questions in your game on a stronger model. Renews every 30 days. You can stop it any time.",
+    solo_advanced_year: "Allay answers your own questions in your game on a stronger model for 365 days. The whole year’s limit is there from day one, up to two months' worth in each 30 days.",
   },
   custom_server: "Allay answers your players' questions on server {server} for {days} days.",
   custom_solo: "Allay answers your own questions in your game for {days} days.",
@@ -127,7 +154,19 @@ const en: Texts = {
   taken: "Server {server} is now linked to another Telegram account: someone opened a newer link from /allay link. Nothing renews for it on your account any more.",
   taken_paid: "Server {server} is now linked to another Telegram account: someone opened a newer link from /allay link. What you paid keeps Allay active there until {date}, and nothing renews for it on your account any more.",
   returned: "This server’s Allay license no longer works, so your {stars} ⭐ are back on your balance. To use Allay there, an operator runs /allay link again.",
-
+  tier_basic: "Basic: the standard model",
+  tier_advanced: "Advanced: a stronger model with deeper answers",
+  offer_line: "🎁 Personal offer: {tier}, {days} days — {stars} ⭐",
+  offer_button: "🎁 Personal offer · {stars} ⭐",
+  offer_title: "Allay: a personal offer",
+  offer_description: "A personal offer: Allay answers on server {server} for {days} days on {tier}.",
+  promo_button: "🏷 Enter a promo code",
+  promo_ask: "Send the promo code as a message.",
+  promo_pick: "Which server is code {code} for?",
+  promo_bad: "This code doesn’t work here: it’s unknown, used up, expired, or not for these plans.",
+  promo_applied: "Code {code} is applied: the prices below include it, and it stays on every renewal in Stars.",
+  promo_gift: "Code {code} added {days} days of Allay {tier} to {server}.",
+  price_promo: "{stars} ⭐ instead of {old} ⭐",
 };
 
 const ru: Texts = {
@@ -136,6 +175,7 @@ const ru: Texts = {
   short_about: "Оплата Allay, ИИ-помощника для серверов Minecraft, звёздами Telegram.",
   command_status: "Ваши серверы, их лимиты и оплата",
   command_start: "Как привязать сервер",
+  command_promo: "Ввести промокод",
   welcome:
     "Здесь оплачивают Allay — ИИ-помощника для Minecraft — звёздами Telegram.\n\nКак начать:\n1. Установите Allay: плагин на Paper или Spigot либо мод на Fabric или NeoForge.\n\n2. В игре выполните /allay link — от имени оператора или в своём мире.\n\n3. Откройте ссылку, которую покажет Allay, — страницу оплаты на allay.chat. Там можно оплатить картой или выбрать звёзды: тогда ссылка вернёт вас сюда. Выберите тариф, оплатите, и Allay сразу начнёт отвечать.\n\nЭтот бот принимает только звёзды. Со своим ключом ИИ Allay бесплатен.",
   download_button: "Скачать Allay",
@@ -155,10 +195,14 @@ const ru: Texts = {
     solo_week: "Solo-неделя — 7 дней только для вас, в вашей собственной игре",
     solo_month: "Solo-месяц — 30 дней только для вас, продлевается сам каждый месяц",
     solo_year: "Solo-год — 365 дней только для вас по цене 10 месяцев: весь годовой лимит сразу, до двух месячных за каждые 30 дней",
+    advanced_month: "Advanced на месяц — 30 дней на более сильной модели, продлевается сам каждый месяц",
+    advanced_year: "Advanced на год — 365 дней на более сильной модели по цене 10 месяцев: весь годовой лимит сразу, до двух месячных за каждые 30 дней",
+    solo_advanced_month: "Solo Advanced на месяц — 30 дней на более сильной модели только для вас, продлевается сам каждый месяц",
+    solo_advanced_year: "Solo Advanced на год — 365 дней на более сильной модели только для вас по цене 10 месяцев: весь годовой лимит сразу, до двух месячных за каждые 30 дней",
   },
   plan_button: "{plan} · {stars} ⭐",
   pay_button: "Оплатить {stars} ⭐",
-  invoice_title: { week: "Allay на неделю", month: "Allay на месяц", year: "Allay на год", solo_week: "Allay Solo на неделю", solo_month: "Allay Solo на месяц", solo_year: "Allay Solo на год" },
+  invoice_title: { week: "Allay на неделю", month: "Allay на месяц", year: "Allay на год", solo_week: "Allay Solo на неделю", solo_month: "Allay Solo на месяц", solo_year: "Allay Solo на год", advanced_month: "Allay Advanced на месяц", advanced_year: "Allay Advanced на год", solo_advanced_month: "Allay Solo Advanced на месяц", solo_advanced_year: "Allay Solo Advanced на год" },
   invoice_description: {
     week: "Allay отвечает на вопросы игроков на сервере {server} 7 дней.",
     month: "Allay отвечает на вопросы игроков на сервере {server}. Продлевается каждые 30 дней, отключить можно в любой момент.",
@@ -166,6 +210,10 @@ const ru: Texts = {
     solo_week: "Allay отвечает на ваши вопросы в вашей игре 7 дней.",
     solo_month: "Allay отвечает на ваши вопросы в вашей игре. Продлевается каждые 30 дней, отключить можно в любой момент.",
     solo_year: "Allay отвечает на ваши вопросы в вашей игре 365 дней. Весь годовой лимит доступен сразу, до двух месячных за каждые 30 дней.",
+    advanced_month: "Allay отвечает на вопросы игроков на сервере {server} на более сильной модели. Продлевается каждые 30 дней, отключить можно в любой момент.",
+    advanced_year: "Allay отвечает на вопросы игроков на сервере {server} на более сильной модели 365 дней. Весь годовой лимит доступен сразу, до двух месячных за каждые 30 дней.",
+    solo_advanced_month: "Allay отвечает на ваши вопросы в вашей игре на более сильной модели. Продлевается каждые 30 дней, отключить можно в любой момент.",
+    solo_advanced_year: "Allay отвечает на ваши вопросы в вашей игре на более сильной модели 365 дней. Весь годовой лимит доступен сразу, до двух месячных за каждые 30 дней.",
   },
   custom_server: "Allay отвечает на вопросы игроков на сервере {server}. Срок — {days} дн.",
   custom_solo: "Allay отвечает на ваши вопросы в вашей игре. Срок — {days} дн.",
@@ -196,7 +244,19 @@ const ru: Texts = {
   taken: "Сервер {server} теперь привязан к другому аккаунту Telegram: кто-то открыл более новую ссылку из /allay link. С вашего аккаунта за него больше ничего не продлевается.",
   taken_paid: "Сервер {server} теперь привязан к другому аккаунту Telegram: кто-то открыл более новую ссылку из /allay link. Оплаченное вами действует там до {date}, а с вашего аккаунта за него больше ничего не продлевается.",
   returned: "Лицензия Allay этого сервера больше не действует, поэтому {stars} ⭐ вернулись на ваш баланс. Чтобы Allay заработал там, оператор снова выполняет /allay link.",
-
+  tier_basic: "Basic — стандартная модель",
+  tier_advanced: "Advanced — более сильная модель, глубже ответы",
+  offer_line: "🎁 Персональное предложение: {tier}, {days} дн. — {stars} ⭐",
+  offer_button: "🎁 Персональное предложение · {stars} ⭐",
+  offer_title: "Allay: персональное предложение",
+  offer_description: "Персональное предложение: Allay отвечает на сервере {server} {days} дн. на тарифе {tier}.",
+  promo_button: "🏷 Ввести промокод",
+  promo_ask: "Отправьте промокод сообщением.",
+  promo_pick: "Для какого сервера код {code}?",
+  promo_bad: "Этот код здесь не действует: он неизвестен, исчерпан, истёк или не подходит к этим тарифам.",
+  promo_applied: "Код {code} применён: цены ниже уже со скидкой, и в звёздах она сохраняется при каждом продлении.",
+  promo_gift: "Код {code} добавил серверу {server} {days} дн. Allay {tier}.",
+  price_promo: "{stars} ⭐ вместо {old} ⭐",
 };
 
 const es: Texts = {
@@ -205,6 +265,7 @@ const es: Texts = {
   short_about: "Pagos de Allay, el asistente de IA para servidores de Minecraft, en Telegram Stars.",
   command_status: "Tus servidores, sus límites y el pago",
   command_start: "Cómo vincular un servidor",
+  command_promo: "Introducir un código promocional",
   welcome:
     "Aquí se paga Allay, el asistente de IA para Minecraft, con Telegram Stars.\n\nCómo empezar:\n1. Instala Allay: el plugin en Paper o Spigot, o el mod en Fabric o NeoForge.\n\n2. En el juego, ejecuta /allay link: como operador o en tu propio mundo.\n\n3. Abre el enlace que muestra Allay: la página de pago en allay.chat. Paga allí con tarjeta, o elige Stars y te trae de vuelta aquí: elige un plan, paga y Allay responde al momento.\n\nEste bot solo acepta Stars. Con tu propia clave de IA, Allay no cuesta nada.",
   download_button: "Descargar Allay",
@@ -224,10 +285,14 @@ const es: Texts = {
     solo_week: "Semana Solo: 7 días solo para ti, en tu propio juego",
     solo_month: "Mes Solo: 30 días solo para ti, se renueva solo cada mes",
     solo_year: "Año Solo: 365 días solo para ti por el precio de 10 meses, todo el límite del año desde el primer día, hasta dos meses en cada 30 días",
+    advanced_month: "Mes Advanced: 30 días con un modelo más potente, se renueva solo cada mes",
+    advanced_year: "Año Advanced: 365 días con un modelo más potente por el precio de 10 meses, todo el límite del año desde el primer día, hasta dos meses en cada 30 días",
+    solo_advanced_month: "Mes Solo Advanced: 30 días con un modelo más potente solo para ti, se renueva solo cada mes",
+    solo_advanced_year: "Año Solo Advanced: 365 días con un modelo más potente solo para ti por el precio de 10 meses, todo el límite del año desde el primer día, hasta dos meses en cada 30 días",
   },
   plan_button: "{plan} · {stars} ⭐",
   pay_button: "Pagar {stars} ⭐",
-  invoice_title: { week: "Allay por una semana", month: "Allay por un mes", year: "Allay por un año", solo_week: "Allay Solo por una semana", solo_month: "Allay Solo por un mes", solo_year: "Allay Solo por un año" },
+  invoice_title: { week: "Allay por una semana", month: "Allay por un mes", year: "Allay por un año", solo_week: "Allay Solo por una semana", solo_month: "Allay Solo por un mes", solo_year: "Allay Solo por un año", advanced_month: "Allay Advanced por un mes", advanced_year: "Allay Advanced por un año", solo_advanced_month: "Allay Solo Advanced por un mes", solo_advanced_year: "Allay Solo Advanced por un año" },
   invoice_description: {
     week: "Allay responde a las preguntas de tus jugadores en el servidor {server} durante 7 días.",
     month: "Allay responde a las preguntas de tus jugadores en el servidor {server}. Se renueva cada 30 días. Puedes detenerlo cuando quieras.",
@@ -235,6 +300,10 @@ const es: Texts = {
     solo_week: "Allay responde a tus preguntas en tu juego durante 7 días.",
     solo_month: "Allay responde a tus preguntas en tu juego. Se renueva cada 30 días. Puedes detenerlo cuando quieras.",
     solo_year: "Allay responde a tus preguntas en tu juego durante 365 días. Todo el límite del año está ahí desde el primer día, hasta dos meses en cada 30 días.",
+    advanced_month: "Allay responde a las preguntas de tus jugadores en el servidor {server} con un modelo más potente. Se renueva cada 30 días. Puedes detenerlo cuando quieras.",
+    advanced_year: "Allay responde a las preguntas de tus jugadores en el servidor {server} con un modelo más potente durante 365 días. Todo el límite del año está ahí desde el primer día, hasta dos meses en cada 30 días.",
+    solo_advanced_month: "Allay responde a tus preguntas en tu juego con un modelo más potente. Se renueva cada 30 días. Puedes detenerlo cuando quieras.",
+    solo_advanced_year: "Allay responde a tus preguntas en tu juego con un modelo más potente durante 365 días. Todo el límite del año está ahí desde el primer día, hasta dos meses en cada 30 días.",
   },
   custom_server: "Allay responde a las preguntas de tus jugadores en el servidor {server} durante {days} días.",
   custom_solo: "Allay responde a tus preguntas en tu juego durante {days} días.",
@@ -265,7 +334,19 @@ const es: Texts = {
   taken: "El servidor {server} ahora está vinculado a otra cuenta de Telegram: alguien abrió un enlace más reciente de /allay link. Ya no se renueva nada para él en tu cuenta.",
   taken_paid: "El servidor {server} ahora está vinculado a otra cuenta de Telegram: alguien abrió un enlace más reciente de /allay link. Lo que pagaste mantiene Allay activo allí hasta el {date}, y ya no se renueva nada para él en tu cuenta.",
   returned: "La licencia de Allay de este servidor ya no funciona, así que tus {stars} ⭐ vuelven a tu saldo. Para usar Allay allí, un operador ejecuta /allay link otra vez.",
-
+  tier_basic: "Basic: el modelo estándar",
+  tier_advanced: "Advanced: un modelo más potente, respuestas más profundas",
+  offer_line: "🎁 Oferta personal: {tier}, {days} días: {stars} ⭐",
+  offer_button: "🎁 Oferta personal · {stars} ⭐",
+  offer_title: "Allay: una oferta personal",
+  offer_description: "Una oferta personal: Allay responde en el servidor {server} durante {days} días con {tier}.",
+  promo_button: "🏷 Introducir un código",
+  promo_ask: "Envía el código promocional en un mensaje.",
+  promo_pick: "¿Para qué servidor es el código {code}?",
+  promo_bad: "Este código no sirve aquí: es desconocido, se agotó, caducó o no es para estos planes.",
+  promo_applied: "El código {code} está aplicado: los precios de abajo ya lo incluyen, y en Stars se mantiene en cada renovación.",
+  promo_gift: "El código {code} añadió {days} días de Allay {tier} a {server}.",
+  price_promo: "{stars} ⭐ en vez de {old} ⭐",
 };
 
 const pt: Texts = {
@@ -274,6 +355,7 @@ const pt: Texts = {
   short_about: "Pagamentos do Allay, o assistente de IA para servidores de Minecraft, em Telegram Stars.",
   command_status: "Seus servidores, os limites e o pagamento",
   command_start: "Como vincular um servidor",
+  command_promo: "Inserir um cupom",
   welcome:
     "Aqui você paga o Allay, o assistente de IA para Minecraft, com Telegram Stars.\n\nComo começar:\n1. Instale o Allay: o plugin no Paper ou Spigot, ou o mod no Fabric ou NeoForge.\n\n2. No jogo, execute /allay link: como operador ou no seu próprio mundo.\n\n3. Abra o link que o Allay mostrar: a página de pagamento no allay.chat. Pague lá com cartão, ou escolha Stars e ele traz você de volta aqui: escolha um plano, pague e o Allay responde na hora.\n\nEste bot só aceita Stars. Com a sua própria chave de IA, o Allay não custa nada.",
   download_button: "Baixar o Allay",
@@ -293,10 +375,14 @@ const pt: Texts = {
     solo_week: "Semana Solo: 7 dias só para você, no seu próprio jogo",
     solo_month: "Mês Solo: 30 dias só para você, renova sozinho todo mês",
     solo_year: "Ano Solo: 365 dias só para você pelo preço de 10 meses, todo o limite do ano desde o primeiro dia, até dois meses a cada 30 dias",
+    advanced_month: "Mês Advanced: 30 dias com um modelo mais forte, renova sozinho todo mês",
+    advanced_year: "Ano Advanced: 365 dias com um modelo mais forte pelo preço de 10 meses, todo o limite do ano desde o primeiro dia, até dois meses a cada 30 dias",
+    solo_advanced_month: "Mês Solo Advanced: 30 dias com um modelo mais forte só para você, renova sozinho todo mês",
+    solo_advanced_year: "Ano Solo Advanced: 365 dias com um modelo mais forte só para você pelo preço de 10 meses, todo o limite do ano desde o primeiro dia, até dois meses a cada 30 dias",
   },
   plan_button: "{plan} · {stars} ⭐",
   pay_button: "Pagar {stars} ⭐",
-  invoice_title: { week: "Allay por uma semana", month: "Allay por um mês", year: "Allay por um ano", solo_week: "Allay Solo por uma semana", solo_month: "Allay Solo por um mês", solo_year: "Allay Solo por um ano" },
+  invoice_title: { week: "Allay por uma semana", month: "Allay por um mês", year: "Allay por um ano", solo_week: "Allay Solo por uma semana", solo_month: "Allay Solo por um mês", solo_year: "Allay Solo por um ano", advanced_month: "Allay Advanced por um mês", advanced_year: "Allay Advanced por um ano", solo_advanced_month: "Allay Solo Advanced por um mês", solo_advanced_year: "Allay Solo Advanced por um ano" },
   invoice_description: {
     week: "O Allay responde às perguntas dos seus jogadores no servidor {server} por 7 dias.",
     month: "O Allay responde às perguntas dos seus jogadores no servidor {server}. Renova a cada 30 dias. Você pode parar quando quiser.",
@@ -304,6 +390,10 @@ const pt: Texts = {
     solo_week: "O Allay responde às suas perguntas no seu jogo por 7 dias.",
     solo_month: "O Allay responde às suas perguntas no seu jogo. Renova a cada 30 dias. Você pode parar quando quiser.",
     solo_year: "O Allay responde às suas perguntas no seu jogo por 365 dias. Todo o limite do ano está lá desde o primeiro dia, até dois meses a cada 30 dias.",
+    advanced_month: "O Allay responde às perguntas dos seus jogadores no servidor {server} com um modelo mais forte. Renova a cada 30 dias. Você pode parar quando quiser.",
+    advanced_year: "O Allay responde às perguntas dos seus jogadores no servidor {server} com um modelo mais forte por 365 dias. Todo o limite do ano está lá desde o primeiro dia, até dois meses a cada 30 dias.",
+    solo_advanced_month: "O Allay responde às suas perguntas no seu jogo com um modelo mais forte. Renova a cada 30 dias. Você pode parar quando quiser.",
+    solo_advanced_year: "O Allay responde às suas perguntas no seu jogo com um modelo mais forte por 365 dias. Todo o limite do ano está lá desde o primeiro dia, até dois meses a cada 30 dias.",
   },
   custom_server: "O Allay responde às perguntas dos seus jogadores no servidor {server} por {days} dias.",
   custom_solo: "O Allay responde às suas perguntas no seu jogo por {days} dias.",
@@ -334,7 +424,19 @@ const pt: Texts = {
   taken: "O servidor {server} agora está vinculado a outra conta do Telegram: alguém abriu um link mais recente do /allay link. Nada mais se renova para ele na sua conta.",
   taken_paid: "O servidor {server} agora está vinculado a outra conta do Telegram: alguém abriu um link mais recente do /allay link. O que você pagou mantém o Allay ativo lá até {date}, e nada mais se renova para ele na sua conta.",
   returned: "A licença do Allay deste servidor não funciona mais, então suas {stars} ⭐ voltaram para o seu saldo. Para usar o Allay lá, um operador executa /allay link de novo.",
-
+  tier_basic: "Basic: o modelo padrão",
+  tier_advanced: "Advanced: um modelo mais forte, respostas mais profundas",
+  offer_line: "🎁 Oferta pessoal: {tier}, {days} dias: {stars} ⭐",
+  offer_button: "🎁 Oferta pessoal · {stars} ⭐",
+  offer_title: "Allay: uma oferta pessoal",
+  offer_description: "Uma oferta pessoal: o Allay responde no servidor {server} por {days} dias com {tier}.",
+  promo_button: "🏷 Inserir um cupom",
+  promo_ask: "Envie o cupom em uma mensagem.",
+  promo_pick: "Para qual servidor é o cupom {code}?",
+  promo_bad: "Este cupom não vale aqui: é desconhecido, esgotou, expirou ou não é para estes planos.",
+  promo_applied: "O cupom {code} foi aplicado: os preços abaixo já o incluem, e em Stars ele continua em cada renovação.",
+  promo_gift: "O cupom {code} adicionou {days} dias de Allay {tier} a {server}.",
+  price_promo: "{stars} ⭐ em vez de {old} ⭐",
 };
 
 const de: Texts = {
@@ -343,6 +445,7 @@ const de: Texts = {
   short_about: "Zahlungen für Allay, den KI-Helfer für Minecraft-Server, in Telegram Stars.",
   command_status: "Deine Server, ihre Limits und Bezahlen",
   command_start: "Wie du einen Server verknüpfst",
+  command_promo: "Gutscheincode eingeben",
   welcome:
     "Hier bezahlst du Allay, den KI-Helfer für Minecraft, mit Telegram Stars.\n\nSo fängst du an:\n1. Installier Allay: das Plugin auf Paper oder Spigot oder den Mod auf Fabric oder NeoForge.\n\n2. Führ im Spiel /allay link aus – als Operator oder in deiner eigenen Welt.\n\n3. Öffne den Link, den Allay zeigt: die Bezahlseite auf allay.chat. Zahl dort mit Karte, oder wähl Stars, dann bringt er dich hierher zurück: Tarif wählen, bezahlen, und Allay antwortet sofort.\n\nDieser Bot nimmt nur Stars. Mit deinem eigenen KI-Schlüssel kostet Allay nichts.",
   download_button: "Allay herunterladen",
@@ -362,10 +465,14 @@ const de: Texts = {
     solo_week: "Solo-Woche: 7 Tage nur für dich, in deinem eigenen Spiel",
     solo_month: "Solo-Monat: 30 Tage nur für dich, verlängert sich jeden Monat von selbst",
     solo_year: "Solo-Jahr: 365 Tage nur für dich zum Preis von 10 Monaten, das ganze Jahreslimit ab dem ersten Tag, bis zu zwei Monate je 30 Tage",
+    advanced_month: "Advanced-Monat: 30 Tage mit einem stärkeren Modell, verlängert sich jeden Monat von selbst",
+    advanced_year: "Advanced-Jahr: 365 Tage mit einem stärkeren Modell zum Preis von 10 Monaten, das ganze Jahreslimit ab dem ersten Tag, bis zu zwei Monate je 30 Tage",
+    solo_advanced_month: "Solo-Advanced-Monat: 30 Tage mit einem stärkeren Modell nur für dich, verlängert sich jeden Monat von selbst",
+    solo_advanced_year: "Solo-Advanced-Jahr: 365 Tage mit einem stärkeren Modell nur für dich zum Preis von 10 Monaten, das ganze Jahreslimit ab dem ersten Tag, bis zu zwei Monate je 30 Tage",
   },
   plan_button: "{plan} · {stars} ⭐",
   pay_button: "{stars} ⭐ bezahlen",
-  invoice_title: { week: "Allay für eine Woche", month: "Allay für einen Monat", year: "Allay für ein Jahr", solo_week: "Allay Solo für eine Woche", solo_month: "Allay Solo für einen Monat", solo_year: "Allay Solo für ein Jahr" },
+  invoice_title: { week: "Allay für eine Woche", month: "Allay für einen Monat", year: "Allay für ein Jahr", solo_week: "Allay Solo für eine Woche", solo_month: "Allay Solo für einen Monat", solo_year: "Allay Solo für ein Jahr", advanced_month: "Allay Advanced für einen Monat", advanced_year: "Allay Advanced für ein Jahr", solo_advanced_month: "Allay Solo Advanced: ein Monat", solo_advanced_year: "Allay Solo Advanced: ein Jahr" },
   invoice_description: {
     week: "Allay beantwortet 7 Tage lang die Fragen deiner Spieler auf Server {server}.",
     month: "Allay beantwortet die Fragen deiner Spieler auf Server {server}. Verlängert sich alle 30 Tage, du kannst es jederzeit stoppen.",
@@ -373,6 +480,10 @@ const de: Texts = {
     solo_week: "Allay beantwortet 7 Tage lang deine Fragen in deinem Spiel.",
     solo_month: "Allay beantwortet deine Fragen in deinem Spiel. Verlängert sich alle 30 Tage, du kannst es jederzeit stoppen.",
     solo_year: "Allay beantwortet 365 Tage lang deine Fragen in deinem Spiel. Das ganze Jahreslimit steht ab dem ersten Tag bereit, bis zu zwei Monate je 30 Tage.",
+    advanced_month: "Allay beantwortet die Fragen deiner Spieler auf Server {server} mit einem stärkeren Modell. Verlängert sich alle 30 Tage, du kannst es jederzeit stoppen.",
+    advanced_year: "Allay beantwortet 365 Tage lang die Fragen deiner Spieler auf Server {server} mit einem stärkeren Modell. Das ganze Jahreslimit steht ab dem ersten Tag bereit, bis zu zwei Monate je 30 Tage.",
+    solo_advanced_month: "Allay beantwortet deine Fragen in deinem Spiel mit einem stärkeren Modell. Verlängert sich alle 30 Tage, du kannst es jederzeit stoppen.",
+    solo_advanced_year: "Allay beantwortet 365 Tage lang deine Fragen in deinem Spiel mit einem stärkeren Modell. Das ganze Jahreslimit steht ab dem ersten Tag bereit, bis zu zwei Monate je 30 Tage.",
   },
   custom_server: "Allay beantwortet {days} Tage lang die Fragen deiner Spieler auf Server {server}.",
   custom_solo: "Allay beantwortet {days} Tage lang deine Fragen in deinem Spiel.",
@@ -403,7 +514,19 @@ const de: Texts = {
   taken: "Server {server} ist jetzt mit einem anderen Telegram-Konto verknüpft: Jemand hat einen neueren Link aus /allay link geöffnet. Auf deinem Konto verlängert sich dafür nichts mehr.",
   taken_paid: "Server {server} ist jetzt mit einem anderen Telegram-Konto verknüpft: Jemand hat einen neueren Link aus /allay link geöffnet. Was du bezahlt hast, hält Allay dort bis {date} aktiv, und auf deinem Konto verlängert sich dafür nichts mehr.",
   returned: "Die Allay-Lizenz dieses Servers gilt nicht mehr, deshalb liegen deine {stars} ⭐ wieder auf deinem Guthaben. Damit Allay dort läuft, führt ein Operator noch einmal /allay link aus.",
-
+  tier_basic: "Basic: das Standardmodell",
+  tier_advanced: "Advanced: ein stärkeres Modell mit gründlicheren Antworten",
+  offer_line: "🎁 Persönliches Angebot: {tier}, {days} Tage: {stars} ⭐",
+  offer_button: "🎁 Persönliches Angebot · {stars} ⭐",
+  offer_title: "Allay: persönliches Angebot",
+  offer_description: "Ein persönliches Angebot: Allay antwortet {days} Tage lang auf Server {server} mit {tier}.",
+  promo_button: "🏷 Gutscheincode eingeben",
+  promo_ask: "Schick mir den Gutscheincode als Nachricht.",
+  promo_pick: "Für welchen Server ist der Code {code}?",
+  promo_bad: "Dieser Code gilt hier nicht: Er ist unbekannt, aufgebraucht, abgelaufen oder nicht für diese Tarife.",
+  promo_applied: "Code {code} ist eingelöst: Die Preise unten enthalten ihn schon, und in Stars bleibt er bei jeder Verlängerung.",
+  promo_gift: "Code {code} hat {server} {days} Tage Allay {tier} gutgeschrieben.",
+  price_promo: "{stars} ⭐ statt {old} ⭐",
 };
 
 const LANGUAGES: Record<string, Texts> = { en, ru, es, pt, de };
@@ -411,11 +534,11 @@ const LANGUAGES: Record<string, Texts> = { en, ru, es, pt, de };
 export const LANGUAGE_CODES = Object.keys(LANGUAGES);
 
 export const PLAN_NAMES: Record<string, Record<BuiltInPlan, string>> = {
-  en: { week: "Week", month: "Month", year: "Year", solo_week: "Solo week", solo_month: "Solo month", solo_year: "Solo year" },
-  ru: { week: "Неделя", month: "Месяц", year: "Год", solo_week: "Solo-неделя", solo_month: "Solo-месяц", solo_year: "Solo-год" },
-  es: { week: "Semana", month: "Mes", year: "Año", solo_week: "Semana Solo", solo_month: "Mes Solo", solo_year: "Año Solo" },
-  pt: { week: "Semana", month: "Mês", year: "Ano", solo_week: "Semana Solo", solo_month: "Mês Solo", solo_year: "Ano Solo" },
-  de: { week: "Woche", month: "Monat", year: "Jahr", solo_week: "Solo-Woche", solo_month: "Solo-Monat", solo_year: "Solo-Jahr" },
+  en: { week: "Week", month: "Month", year: "Year", solo_week: "Solo week", solo_month: "Solo month", solo_year: "Solo year", advanced_month: "Advanced month", advanced_year: "Advanced year", solo_advanced_month: "Solo Advanced month", solo_advanced_year: "Solo Advanced year" },
+  ru: { week: "Неделя", month: "Месяц", year: "Год", solo_week: "Solo-неделя", solo_month: "Solo-месяц", solo_year: "Solo-год", advanced_month: "Advanced-месяц", advanced_year: "Advanced-год", solo_advanced_month: "Solo Advanced-месяц", solo_advanced_year: "Solo Advanced-год" },
+  es: { week: "Semana", month: "Mes", year: "Año", solo_week: "Semana Solo", solo_month: "Mes Solo", solo_year: "Año Solo", advanced_month: "Mes Advanced", advanced_year: "Año Advanced", solo_advanced_month: "Mes Solo Advanced", solo_advanced_year: "Año Solo Advanced" },
+  pt: { week: "Semana", month: "Mês", year: "Ano", solo_week: "Semana Solo", solo_month: "Mês Solo", solo_year: "Ano Solo", advanced_month: "Mês Advanced", advanced_year: "Ano Advanced", solo_advanced_month: "Mês Solo Advanced", solo_advanced_year: "Ano Solo Advanced" },
+  de: { week: "Woche", month: "Monat", year: "Jahr", solo_week: "Solo-Woche", solo_month: "Solo-Monat", solo_year: "Solo-Jahr", advanced_month: "Advanced-Monat", advanced_year: "Advanced-Jahr", solo_advanced_month: "Solo-Advanced-Monat", solo_advanced_year: "Solo-Advanced-Jahr" },
 };
 
 /** Telegram's language code, cut to the languages the bot speaks; English otherwise. */

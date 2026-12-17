@@ -4,6 +4,7 @@ import type { Billing } from "../billing";
 import { book, subscriptionOf, unbook } from "../payments";
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";
+import { countUse } from "../promos";
 
 /** The parts of Polar's Order the backend reads. Amounts are in cents. */
 export interface PolarOrder {
@@ -83,6 +84,9 @@ const paid = async (billing: Billing, order: PolarOrder) => {
     owner: known ? known.license === license : fromCheckout === license,
   });
   if (booked.kind !== "booked") return;
+  // A promo code (since 6.37) counts once, on the payment it first lowered; Polar keeps the discount on renewals itself.
+  const promo = text(metadata.promo);
+  if (promo && !known && order.billing_reason !== "subscription_cycle") await countUse(billing, promo, booked.license.id, order.id, "card", booked.plan.id);
   // decision-7: the payer's email stays with the license, to move the subscription to a new license and for notices
   // the terms or a breach require. It goes when the license does.
   const email = emailOf(order.customer?.email);

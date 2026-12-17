@@ -93,6 +93,29 @@ export const DEFINITIONS = {
     default: "medium",
     description: "How hard a model that reasons thinks before it answers. unset sends nothing: OpenRouter then leaves it to the model, and Claude models don't reason at all",
   },
+  TIER_ADVANCED_MODEL: {
+    path: "tiers.advanced.model",
+    type: "string",
+    group: "model",
+    default: "~anthropic/claude-sonnet-latest",
+    max: 200,
+    description: "The Advanced tier's model, for plans that buy it (since 6.37); Basic is OPENROUTER_API_MODEL. It must support tool calling",
+  },
+  TIER_ADVANCED_SEARCH_MODEL: {
+    path: "tiers.advanced.search_model",
+    type: "string",
+    group: "model",
+    max: 200,
+    description: "The Advanced tier's search model without a Perplexity key; empty takes SEARCH_MODEL",
+  },
+  TIER_ADVANCED_REASONING: {
+    path: "tiers.advanced.reasoning",
+    type: "enum",
+    group: "model",
+    options: ["inherit", "unset", "low", "medium", "high"],
+    default: "inherit",
+    description: "How hard the Advanced tier's model thinks; inherit takes OPENROUTER_REASONING_EFFORT",
+  },
   OPENROUTER_PROMPT_CACHE: {
     path: "model.prompt_cache",
     type: "enum",
@@ -190,6 +213,21 @@ export const DEFINITIONS = {
   PLAN_SOLO_YEAR_STARS: { path: "plans.solo_year.stars.price", type: "int", group: "billing", default: 1_500, min: 1, max: 10_000, description: "Price of a Solo year in Stars, about ten months" },
   PLAN_SOLO_YEAR_TOTAL: { path: "plans.solo_year.budget", type: "number", group: "billing", default: 12, min: 0, max: 10_000, description: "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 6.37)" },
   PLAN_SOLO_YEAR_BUDGET: { path: "plans.solo_year.cap", type: "number", group: "billing", default: 2, min: 0, max: 1_000, description: "What a Solo year's runs may cost per 30 days from the purchase, in US dollars" },
+  // The Advanced tier's plans (since 6.37, decision-9): the same periods on a stronger model, about as many questions.
+  PLAN_ADVANCED_MONTH_STARS: { path: "plans.advanced_month.stars.price", type: "int", group: "billing", default: 1_200, min: 1, max: 10_000, description: "Price of an Advanced month in Stars, a subscription that renews every 30 days" },
+  PLAN_ADVANCED_MONTH_BUDGET: { path: "plans.advanced_month.budget", type: "number", group: "billing", default: 8, min: 0, max: 1_000, description: "What an Advanced month's runs may cost, in US dollars" },
+  PLAN_ADVANCED_MONTH_EUR: { path: "plans.advanced_month.polar.price", type: "number", group: "billing", default: 19, min: 0, max: 1_000, description: "Price of an Advanced month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card" },
+  PLAN_ADVANCED_YEAR_STARS: { path: "plans.advanced_year.stars.price", type: "int", group: "billing", default: 10_000, min: 1, max: 10_000, description: "Price of an Advanced year in Stars; 10 000 is Telegram's cap" },
+  PLAN_ADVANCED_YEAR_TOTAL: { path: "plans.advanced_year.budget", type: "number", group: "billing", default: 96, min: 0, max: 10_000, description: "What an Advanced year's runs may cost in all, in US dollars, open from the first day" },
+  PLAN_ADVANCED_YEAR_BUDGET: { path: "plans.advanced_year.cap", type: "number", group: "billing", default: 16, min: 0, max: 1_000, description: "What an Advanced year's runs may cost per 30 days from the purchase, in US dollars" },
+  PLAN_ADVANCED_YEAR_EUR: { path: "plans.advanced_year.polar.price", type: "number", group: "billing", default: 190, min: 0, max: 10_000, description: "Price of an Advanced year by card in euros, VAT included; 0 doesn't sell it by card" },
+  PLAN_SOLO_ADVANCED_MONTH_STARS: { path: "plans.solo_advanced_month.stars.price", type: "int", group: "billing", default: 400, min: 1, max: 10_000, description: "Price of a Solo Advanced month in Stars, a subscription that renews every 30 days" },
+  PLAN_SOLO_ADVANCED_MONTH_BUDGET: { path: "plans.solo_advanced_month.budget", type: "number", group: "billing", default: 2.7, min: 0, max: 1_000, description: "What a Solo Advanced month's runs may cost, in US dollars" },
+  PLAN_SOLO_ADVANCED_MONTH_EUR: { path: "plans.solo_advanced_month.polar.price", type: "number", group: "billing", default: 7, min: 0, max: 1_000, description: "Price of a Solo Advanced month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card" },
+  PLAN_SOLO_ADVANCED_YEAR_STARS: { path: "plans.solo_advanced_year.stars.price", type: "int", group: "billing", default: 4_000, min: 1, max: 10_000, description: "Price of a Solo Advanced year in Stars" },
+  PLAN_SOLO_ADVANCED_YEAR_TOTAL: { path: "plans.solo_advanced_year.budget", type: "number", group: "billing", default: 32, min: 0, max: 10_000, description: "What a Solo Advanced year's runs may cost in all, in US dollars, open from the first day" },
+  PLAN_SOLO_ADVANCED_YEAR_BUDGET: { path: "plans.solo_advanced_year.cap", type: "number", group: "billing", default: 5.4, min: 0, max: 1_000, description: "What a Solo Advanced year's runs may cost per 30 days from the purchase, in US dollars" },
+  PLAN_SOLO_ADVANCED_YEAR_EUR: { path: "plans.solo_advanced_year.polar.price", type: "number", group: "billing", default: 65, min: 0, max: 10_000, description: "Price of a Solo Advanced year by card in euros, VAT included; 0 doesn't sell it by card" },
   SOLO_RELEASE_DAYS: {
     path: "billing.solo_release_days",
     type: "int",
@@ -383,6 +421,10 @@ export const DEFINITIONS = {
   POLAR_PRODUCT_YEAR: { path: "plans.year.polar.product", type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a year, a subscription every year at PLAN_YEAR_EUR" },
   POLAR_PRODUCT_SOLO_MONTH: { path: "plans.solo_month.polar.product", type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a Solo month at PLAN_SOLO_MONTH_EUR" },
   POLAR_PRODUCT_SOLO_YEAR: { path: "plans.solo_year.polar.product", type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a Solo year at PLAN_SOLO_YEAR_EUR" },
+  POLAR_PRODUCT_ADVANCED_MONTH: { path: "plans.advanced_month.polar.product", type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for an Advanced month; empty: the backend makes one at PLAN_ADVANCED_MONTH_EUR" },
+  POLAR_PRODUCT_ADVANCED_YEAR: { path: "plans.advanced_year.polar.product", type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for an Advanced year; empty: the backend makes one at PLAN_ADVANCED_YEAR_EUR" },
+  POLAR_PRODUCT_SOLO_ADVANCED_MONTH: { path: "plans.solo_advanced_month.polar.product", type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a Solo Advanced month; empty: the backend makes one" },
+  POLAR_PRODUCT_SOLO_ADVANCED_YEAR: { path: "plans.solo_advanced_year.polar.product", type: "string", group: "card", pattern: UUID, max: 36, description: "Polar's product for a Solo Advanced year; empty: the backend makes one" },
 
   TELEGRAM_BOT_TOKEN: { path: "payments.stars.bot_token", type: "secret", group: "telegram", description: "The payment bot's token; without it there are no payment links" },
   TELEGRAM_ADMIN_IDS: {
@@ -504,6 +546,16 @@ export const PLAN_KEYS = {
   budget: "number",
   cap: "number",
   renews: "bool",
+  tier: "tier",
+} as const;
+
+/** A tier's keys in allay.toml, `[tiers.<id>]` (since 6.37): its models, and its place among the others. */
+export const TIER_KEYS = {
+  model: "string",
+  search_model: "string",
+  reasoning: "reasoning",
+  name: "names",
+  rank: "int",
 } as const;
 
 /** Each way of paying's part of a plan, `[plans.<plan>.<provider>]`: a plan is sold by the providers whose part it has. */

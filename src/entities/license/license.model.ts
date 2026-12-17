@@ -84,6 +84,8 @@ export interface GrantDocument {
   cap?: number;
   period?: number;
   period_spent?: number;
+  /** Since 6.37: the tier it buys (`tiers.ts`); absent is the default tier, Basic. */
+  tier?: string;
 }
 
 const grantSchema = new Schema<GrantDocument>({
@@ -98,6 +100,7 @@ const grantSchema = new Schema<GrantDocument>({
   cap: { type: Number, min: 0 },
   period: Number,
   period_spent: Number,
+  tier: String,
 });
 
 // The trials' windows read every trial of the last 30 days.

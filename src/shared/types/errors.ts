@@ -10,6 +10,8 @@ export interface ApiError {
   retry_at?: string;
   /** The limit used up was a trial's (QUOTA_EXCEEDED, since 6.37). */
   trial?: boolean;
+  /** Why a promo code doesn't work (PROMO_INVALID, since 6.37): unknown, disabled, not_started, expired, used_up, used, plan, kind. */
+  problem?: string;
 }
 
 export const API_ERRORS = {

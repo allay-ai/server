@@ -281,7 +281,7 @@ const compact = async (context: RunContext, deps: AllayDeps, spend?: (usd: numbe
     telemetry.end({ result, errorCode, inputTokens: usage.input, outputTokens: usage.output, reasoningTokens: 0, cost, steps: 1, tools: [] });
   };
   try {
-    const model = deps.models({ provider: context.provider, platform: context.platform, model: context.model });
+    const model = deps.models({ provider: context.provider, platform: context.platform, model: context.model, tier: context.tier });
     telemetry.model(model.modelId);
     const folded = await deps.history.compact(thread(context), summarizeWith(model, charge, (u) => (usage = u)), foldAt);
     if (folded) {
@@ -373,7 +373,7 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
   let inStep = false;
   let askx: "accepted" | "rechecked" = "accepted";
   try {
-    const model = deps.models({ provider: context.provider, platform: context.platform, model: context.model });
+    const model = deps.models({ provider: context.provider, platform: context.platform, model: context.model, tier: context.tier });
     modelId = model.modelId;
     telemetry.model(modelId);
     const offered = offeredTools(context.tools, context.player?.op === true, context.mode, context.visibility, context.task?.depth ?? 0, context.task?.kind);
@@ -425,6 +425,7 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
               web: {
                 search_web: searchWebTool(deps.models, {
                   provider: context.provider,
+                  tier: context.tier,
                   platform: context.platform,
                   emit,
                   spend: (usd) => {

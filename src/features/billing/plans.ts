@@ -1,8 +1,11 @@
 import type { GrantRecord } from "../../infrastructure/billing/licenses";
 import { settings } from "../settings/settings";
 
+/** The tier a plan or a window without one buys (tiers.ts holds the rest; it reads this module, so the name lives here). */
+export const DEFAULT_TIER = "basic";
+
 /** The plans the code sells by itself; allay.toml may add its own under any id (since 6.37). */
-export const BUILT_IN = ["week", "month", "year", "solo_week", "solo_month", "solo_year"] as const;
+export const BUILT_IN = ["week", "month", "year", "solo_week", "solo_month", "solo_year", "advanced_month", "advanced_year", "solo_advanced_month", "solo_advanced_year"] as const;
 export type BuiltInPlan = (typeof BUILT_IN)[number];
 export type PlanId = string;
 
@@ -23,6 +26,8 @@ export const kindOf = (license: { kind?: string }): LicenseKind => (license.kind
 export interface Plan {
   id: PlanId;
   kind: LicenseKind;
+  /** Since 6.37: the tier it buys (`tiers.ts`), which says the models its questions run on. */
+  tier: string;
   /** The price in Stars; null where the bot doesn't sell it (a plan of your own without `[plans.<id>.stars]`). */
   stars: number | null;
   days: number;
@@ -42,6 +47,8 @@ export interface Plan {
   product?: string;
   /** Since 6.37: false keeps it off sale while what was bought renews and reads as before. */
   sale: boolean;
+  /** Since 6.37: false for a personal offer a card buys once; every other plan by card is a subscription. */
+  cardRenews?: boolean;
   /** A plan of your own, from allay.toml: its names by language (`en` at least, or its id), a note, and how many questions it buys about. */
   custom: boolean;
   names?: Record<string, string>;
@@ -55,7 +62,17 @@ const num = (value: unknown) => (typeof value === "number" ? value : typeof valu
 const flag = (value: unknown) => (typeof value === "boolean" ? value : typeof value === "string" ? ["1", "true", "yes", "on"].includes(value.trim().toLowerCase()) : undefined);
 
 /** A card price setting of 0 means the plan isn't sold by card. */
-const eur = (key: "PLAN_MONTH_EUR" | "PLAN_YEAR_EUR" | "PLAN_SOLO_MONTH_EUR" | "PLAN_SOLO_YEAR_EUR") => settings.get(key) || null;
+const eur = (
+  key:
+    | "PLAN_MONTH_EUR"
+    | "PLAN_YEAR_EUR"
+    | "PLAN_SOLO_MONTH_EUR"
+    | "PLAN_SOLO_YEAR_EUR"
+    | "PLAN_ADVANCED_MONTH_EUR"
+    | "PLAN_ADVANCED_YEAR_EUR"
+    | "PLAN_SOLO_ADVANCED_MONTH_EUR"
+    | "PLAN_SOLO_ADVANCED_YEAR_EUR",
+) => settings.get(key) || null;
 
 /** What allay.toml adds to a built-in plan: off sale, its names, its note, its questions. */
 const extras = (raw: Tree) => ({
@@ -70,7 +87,7 @@ const extras = (raw: Tree) => ({
  * paid. Solo plans are the same three for one player; the bot sells them only with SOLO_PLANS on.
  */
 const builtIn = (section: Tree): Plan[] => {
-  const plan = (id: BuiltInPlan, fields: Omit<Plan, "id" | "sale" | "custom" | "windows">): Plan => ({ id, windows: 1, custom: false, ...fields, ...extras(table(section[id])) });
+  const plan = (id: BuiltInPlan, fields: Omit<Plan, "id" | "sale" | "custom" | "windows" | "tier">, tier = DEFAULT_TIER): Plan => ({ id, tier, windows: 1, custom: false, ...fields, ...extras(table(section[id])) });
   return [
     plan("week", { kind: "server", stars: settings.get("PLAN_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_WEEK_BUDGET"), subscription: false }),
     plan("month", { kind: "server", stars: settings.get("PLAN_MONTH_STARS"), eur: eur("PLAN_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_MONTH"), days: 30, budget: settings.get("PLAN_MONTH_BUDGET"), subscription: true }),
@@ -79,6 +96,11 @@ const builtIn = (section: Tree): Plan[] => {
     plan("solo_week", { kind: "solo", stars: settings.get("PLAN_SOLO_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_SOLO_WEEK_BUDGET"), subscription: false }),
     plan("solo_month", { kind: "solo", stars: settings.get("PLAN_SOLO_MONTH_STARS"), eur: eur("PLAN_SOLO_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_MONTH"), days: 30, budget: settings.get("PLAN_SOLO_MONTH_BUDGET"), subscription: true }),
     plan("solo_year", { kind: "solo", stars: settings.get("PLAN_SOLO_YEAR_STARS"), eur: eur("PLAN_SOLO_YEAR_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_YEAR"), days: 365, budget: settings.get("PLAN_SOLO_YEAR_TOTAL"), cap: settings.get("PLAN_SOLO_YEAR_BUDGET"), subscription: false }),
+    // Since 6.37 (decision-9): the same month and year on the Advanced tier's model. No week: a stronger model needs more than a week's money to try.
+    plan("advanced_month", { kind: "server", stars: settings.get("PLAN_ADVANCED_MONTH_STARS"), eur: eur("PLAN_ADVANCED_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_ADVANCED_MONTH"), days: 30, budget: settings.get("PLAN_ADVANCED_MONTH_BUDGET"), subscription: true }, "advanced"),
+    plan("advanced_year", { kind: "server", stars: settings.get("PLAN_ADVANCED_YEAR_STARS"), eur: eur("PLAN_ADVANCED_YEAR_EUR"), product: settings.get("POLAR_PRODUCT_ADVANCED_YEAR"), days: 365, budget: settings.get("PLAN_ADVANCED_YEAR_TOTAL"), cap: settings.get("PLAN_ADVANCED_YEAR_BUDGET"), subscription: false }, "advanced"),
+    plan("solo_advanced_month", { kind: "solo", stars: settings.get("PLAN_SOLO_ADVANCED_MONTH_STARS"), eur: eur("PLAN_SOLO_ADVANCED_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_ADVANCED_MONTH"), days: 30, budget: settings.get("PLAN_SOLO_ADVANCED_MONTH_BUDGET"), subscription: true }, "advanced"),
+    plan("solo_advanced_year", { kind: "solo", stars: settings.get("PLAN_SOLO_ADVANCED_YEAR_STARS"), eur: eur("PLAN_SOLO_ADVANCED_YEAR_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_ADVANCED_YEAR"), days: 365, budget: settings.get("PLAN_SOLO_ADVANCED_YEAR_TOTAL"), cap: settings.get("PLAN_SOLO_ADVANCED_YEAR_BUDGET"), subscription: false }, "advanced"),
   ];
 };
 
@@ -97,6 +119,7 @@ const custom = (section: Tree): Plan[] =>
       return {
         id,
         kind: raw.kind === "solo" ? "solo" : "server",
+        tier: typeof raw.tier === "string" ? raw.tier : DEFAULT_TIER,
         stars: num(stars.price) ?? null,
         eur: num(polar.price) ?? null,
         ...(typeof polar.product === "string" ? { product: polar.product } : {}),
@@ -150,14 +173,16 @@ const DAY = 86_400_000;
  * The budget windows a payment adds. Its money is there at once, and the period ends that many days
  * after the current one would have; a year refills every twelfth of the year instead.
  */
-export const windowsFor = (plan: Plan, now: Date, paidUntil: Date | null): Array<Pick<GrantRecord, "budget" | "starts" | "ends" | "cap">> => {
+export const windowsFor = (plan: Plan, now: Date, paidUntil: Date | null): Array<Pick<GrantRecord, "budget" | "starts" | "ends" | "cap" | "tier">> => {
   const end = Math.max(now.getTime(), paidUntil?.getTime() ?? 0) + plan.days * DAY;
-  if (plan.windows === 1) return [{ budget: plan.budget, starts: now, ends: new Date(end), ...(plan.cap ? { cap: plan.cap } : {}) }];
+  const tier = plan.tier && plan.tier !== DEFAULT_TIER ? { tier: plan.tier } : {};
+  if (plan.windows === 1) return [{ budget: plan.budget, starts: now, ends: new Date(end), ...(plan.cap ? { cap: plan.cap } : {}), ...tier }];
   const step = (plan.days * DAY) / plan.windows;
   return Array.from({ length: plan.windows }, (_, i) => ({
     budget: plan.budget,
     starts: new Date(now.getTime() + i * step),
     ends: new Date(i === plan.windows - 1 ? end : now.getTime() + (i + 1) * step),
+    ...tier,
   }));
 };
 
@@ -226,10 +251,14 @@ export const quotaOf = (grants: GrantRecord[], now: Date): Quota => {
 
 /**
  * Splits a cost over the open windows that still have money, the soonest to end first. Whatever is
- * left lands on the soonest window anyway: a run is charged after it ran, so it may overshoot a little.
+ * left lands on the soonest window anyway: a run is charged after it ran, so it may overshoot a little. A run on a
+ * [tier] (since 6.37) pays from that tier's windows, so Basic money never pays for an Advanced model; only when none
+ * of them is open any more does the cost land on the others.
  */
-export const allocate = (grants: GrantRecord[], usd: number, now: Date): Array<{ grant: string; usd: number; period?: number }> => {
-  const current = grants.filter((g) => open(g, now)).sort((a, b) => a.ends.getTime() - b.ends.getTime());
+export const allocate = (grants: GrantRecord[], usd: number, now: Date, tier?: string): Array<{ grant: string; usd: number; period?: number }> => {
+  const open_ = grants.filter((g) => open(g, now));
+  const mine = tier === undefined ? open_ : open_.filter((g) => (g.tier ?? DEFAULT_TIER) === tier);
+  const current = (mine.length ? mine : open_).sort((a, b) => a.ends.getTime() - b.ends.getTime());
   if (!current.length || usd <= 0) return [];
   // A capped window's charge says which 30 days it lands in, so its count starts over in new ones.
   const part = (grant: GrantRecord, take: number) => ({ grant: grant.id, usd: take, ...(grant.cap !== undefined ? { period: periodOf(grant, now) } : {}) });

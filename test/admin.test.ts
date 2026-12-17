@@ -1035,3 +1035,62 @@ describe("players in the panel", () => {
     expect((await call("POST", "/api/admin/players/erase", { server: "self", user_id: "uuid-steve" })).status).toBe(403);
   });
 });
+
+describe("offers and promo codes in the panel (since 6.37)", () => {
+  test("an admin makes a code or a batch, sees its uses, and disables it; viewers only read", async () => {
+    const { call, audit, deps } = await withOwner({ selfHosted: false, billing: true });
+    const one = await call("POST", "/api/admin/promos", { code: "winter-25", kind: "percent", percent: 25, plans: ["month", "advanced_month"], renewals: true, max_uses: 100 });
+    expect(one.status).toBe(200);
+    expect(one.body.promos[0]).toMatchObject({ code: "WINTER25", kind: "percent", percent: 25, renewals: true, max_uses: 100, per_license: 1, uses: 0, state: "active", polar: { live: false, sandbox: false } });
+    expect((await call("POST", "/api/admin/promos", { code: "WINTER25", kind: "percent", percent: 10 })).body.error.code).toBe("CODE_TAKEN");
+    expect((await call("POST", "/api/admin/promos", { code: "X1", kind: "percent", percent: 10 })).body.error.code).toBe("BAD_CODE");
+    expect((await call("POST", "/api/admin/promos", { kind: "percent" })).body.error.code).toBe("NO_VALUE");
+    expect((await call("POST", "/api/admin/promos", { kind: "percent", percent: 5, plans: ["nope"] })).body.error.code).toBe("UNKNOWN_PLAN");
+    expect((await call("POST", "/api/admin/promos", { kind: "gift", gift: { days: 7, usd: 1, tier: "gold" } })).body.error.code).toBe("UNKNOWN_TIER");
+
+    const batch = await call("POST", "/api/admin/promos", { prefix: "ny", count: 20, kind: "gift", gift: { days: 7, usd: 1, tier: "advanced" }, max_uses: 1 });
+    expect(batch.body.promos).toHaveLength(20);
+    expect(batch.body.batch).toEqual(expect.any(String));
+    for (const p of batch.body.promos) expect(p).toMatchObject({ code: expect.stringMatching(/^NY[A-Z2-9]{8}$/), gift: { days: 7, budget: 1, tier: "advanced" } });
+    const listed = await call("GET", "/api/admin/promos?search=ny");
+    expect(listed.body.total).toBe(20);
+    // The audit log names the batch, never its codes, handed out one by one.
+    const made = audit.entries.filter((e) => e.action === "promo.create");
+    expect(made).toHaveLength(2);
+    const first: string = batch.body.promos[0].code;
+    expect(JSON.stringify(made).includes(first)).toBe(false);
+
+    await deps.billing.commerce.use({ code: "WINTER25", license: "lic1", at: deps.billing.now(), method: "stars", charge_id: "tg-charge-77", plan: "month" });
+    const detail = await call("GET", "/api/admin/promos/winter25");
+    expect(detail.body).toMatchObject({ promo: { uses: 1 }, uses: [{ license: "lic1", method: "stars", plan: "month" }] });
+    expect(JSON.stringify(detail.body).includes("tg-charge-77")).toBe(false);
+    const off = await call("PATCH", "/api/admin/promos/WINTER25", { disabled: true });
+    expect(off.body.promo).toMatchObject({ state: "disabled", disabled_at: expect.any(String) });
+    expect(audit.entries.at(-1)).toMatchObject({ action: "promo.edit", target: "WINTER25" });
+  });
+
+  test("an admin makes a personal offer for a license, withdraws it, and a deleted license takes them along", async () => {
+    const { call, audit, deps } = await withOwner({ selfHosted: false, billing: true });
+    const { billing } = deps;
+    await billing.licenses.create({ id: "lic1", secret_hash: "x", name: "Moonlands", created_at: billing.now(), renews: false });
+    expect((await call("POST", "/api/admin/licenses/lic1/offers", { days: 30, usd: 20 })).body.error.code).toBe("NO_PRICE");
+    expect((await call("POST", "/api/admin/licenses/lic1/offers", { days: 45, usd: 20, stars: 100, renews: true })).body.error.code).toBe("RENEWS_PERIOD");
+    expect((await call("POST", "/api/admin/licenses/lic1/offers", { days: 30, usd: 20, stars: 100, tier: "gold" })).body.error.code).toBe("UNKNOWN_TIER");
+    const made = await call("POST", "/api/admin/licenses/lic1/offers", { tier: "advanced", days: 30, usd: 20, stars: 2500, eur: 40, renews: true, names: { en: "Moonlands Pro", ru: "Moonlands Про" } });
+    expect(made.status).toBe(200);
+    expect(made.body.offer).toMatchObject({ plan: expect.stringMatching(/^offer_[a-z0-9]{10}$/), kind: "server", tier: "advanced", open: true, names: { en: "Moonlands Pro" } });
+    expect(audit.entries.at(-1)).toMatchObject({ action: "offer.create", target: "lic1" });
+    const id = made.body.offer.id;
+    expect((await call("GET", "/api/admin/licenses/lic1/offers")).body.offers).toHaveLength(1);
+    expect((await call("POST", `/api/admin/licenses/other/offers/${id}/withdraw`)).status).toBe(404);
+    expect((await call("POST", `/api/admin/licenses/lic1/offers/${id}/withdraw`)).body.offer).toMatchObject({ open: false, withdrawn_at: expect.any(String) });
+
+    // A hand-given budget may run on a tier above Basic.
+    expect((await call("POST", "/api/admin/licenses/lic1/grant", { usd: 2, days: 10, tier: "gold" })).body.error.code).toBe("UNKNOWN_TIER");
+    expect((await call("POST", "/api/admin/licenses/lic1/grant", { usd: 2, days: 10, tier: "advanced" })).body.grant).toMatchObject({ tier: "advanced" });
+    expect((await call("GET", "/api/admin/licenses/lic1")).body.grants.at(-1)).toMatchObject({ tier: "advanced" });
+
+    expect((await call("DELETE", "/api/admin/licenses/lic1", {})).status).toBe(200);
+    expect(await billing.commerce.offers("lic1")).toEqual([]);
+  });
+});
