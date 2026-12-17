@@ -6,7 +6,7 @@ import { POLAR_VERSION, type PolarApi, PolarFailure, polarApi } from "../src/fea
 import { handlePolar } from "../src/features/billing/card/polar.controller";
 import { polarMethod } from "../src/features/billing/card/polar.method";
 import { signWebhook } from "../src/features/billing/card/signature";
-import { book } from "../src/features/billing/payments";
+import { book, refundLicense } from "../src/features/billing/payments";
 import { testBilling } from "./helpers";
 
 const DAY = 86_400_000;
@@ -251,6 +251,20 @@ describe("money going back and subscriptions stopping", () => {
     await method.refund(payment);
     await method.stopRenewal(payment);
     expect(s.polar.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET /v1/orders/${ORDER}`, "POST /v1/refunds/", `PATCH /v1/subscriptions/${SUBSCRIPTION}`]);
+  });
+
+  test("refunding and revoking a license ends its card subscription at once", async () => {
+    const s = await setup();
+    await s.deliver(await fixture("order.paid.json", s.license));
+    const done = await refundLicense(s.billing, (await s.billing.licenses.get(s.license))!);
+    expect(done.payments).toBe(1);
+    expect(s.polar.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `GET /v1/orders/${ORDER}`,
+      "POST /v1/refunds/",
+      `PATCH /v1/subscriptions/${SUBSCRIPTION}`,
+      `DELETE /v1/subscriptions/${SUBSCRIPTION}`,
+    ]);
+    expect((await s.billing.licenses.get(s.license))!.revoked_at).toEqual(T0);
   });
 
   test("a subscription that's over already, or an order refunded already, is fine", async () => {

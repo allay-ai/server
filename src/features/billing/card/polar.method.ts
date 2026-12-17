@@ -18,6 +18,17 @@ export const polarMethod = (api: PolarApi): PaymentMethod => ({
       throw error;
     }
   },
+  async end(payment) {
+    if (!payment.subscription) return;
+    try {
+      // Revokes it: the subscription ends now, and Polar sends subscription.revoked.
+      await api.call("DELETE", `/v1/subscriptions/${encodeURIComponent(payment.subscription)}`);
+    } catch (error) {
+      // AlreadyCanceledSubscription or a subscription that ended already.
+      if (error instanceof PolarFailure && error.status === 403) return;
+      throw error;
+    }
+  },
   async refund(payment) {
     // Polar wants an amount; what's still refundable is the whole order unless someone refunded part of it in Polar.
     const order = await api.call<{ refundable_amount?: number }>("GET", `/v1/orders/${encodeURIComponent(payment.charge_id)}`);

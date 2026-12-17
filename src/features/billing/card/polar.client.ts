@@ -5,7 +5,7 @@ import { settings } from "../../settings/settings";
  * stops subscriptions, refunds orders, and reads orders, with an organization access token.
  */
 export interface PolarApi {
-  call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T>;
+  call<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T>;
 }
 
 /** Polar refused a call: its status and error type, never the token or the body we sent. */
@@ -28,7 +28,7 @@ export const POLAR_VERSION = "2026-10";
 export const POLAR_SANDBOX_API = "https://sandbox-api.polar.sh";
 
 export const polarApi = (token: string, sandbox: boolean, fetcher: (url: string, init?: RequestInit) => Promise<Response>): PolarApi => ({
-  async call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown) {
+  async call<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
     const response = await fetcher(`${sandbox ? POLAR_SANDBOX_API : POLAR_API}${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Polar-Version": POLAR_VERSION, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },

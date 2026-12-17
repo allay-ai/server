@@ -196,6 +196,13 @@ export const refundLicense = async (billing: Billing, license: LicenseRecord) =>
     const subscription = await subscriptionOf(billing, now);
     if (subscription) await methodFor(billing, methodOf(subscription))?.stopRenewal(subscription).catch(() => undefined);
   }
+  // Its money went back, so a card subscription ends now instead of showing as running until its period is over.
+  const ended = new Set<string>();
+  for (const payment of returned) {
+    if (!payment.subscription || ended.has(payment.subscription)) continue;
+    ended.add(payment.subscription);
+    await methodFor(billing, methodOf(payment))?.end?.(payment).catch((error: Error) => logger.warn(`Couldn't end subscription of payment ${payment.charge_id}: ${error.message}`));
+  }
   await billing.licenses.update(license.id, { revoked_at: billing.now(), renews: false, claim_hash: undefined, claim_expires: undefined });
   logger.info(`License ${license.id} revoked after refunding ${returned.length} payments`);
   for (const id of ["stars", "card"] as const) {

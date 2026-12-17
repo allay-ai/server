@@ -16,6 +16,11 @@ export interface PaymentMethod {
   id: PaymentMethodId;
   /** Stops the subscription [payment] started from renewing; a subscription that's over already is fine. */
   stopRenewal(payment: PaymentRecord): Promise<void>;
+  /**
+   * Ends the subscription [payment] belongs to at once, not at the end of its period: a license refunded and revoked
+   * keeps nothing to serve, so the payer's portal shouldn't show it running. Stars subscriptions have no such step.
+   */
+  end?(payment: PaymentRecord): Promise<void>;
   /** Returns [payment]'s money to whoever paid it. */
   refund(payment: PaymentRecord): Promise<void>;
   /** Tells a payer what went back when a license was refunded and revoked, where this method can reach them. */
