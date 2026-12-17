@@ -22,12 +22,12 @@ const secureOf = (req: Request) => httpsOf(req) || /^(localhost|127\.0\.0\.1|\[:
 export const sessionCookie = (req: Request, value: string, maxAge = SESSION_TTL) =>
   [`${COOKIE}=${value}`, `Path=${prefixOf(req) || "/"}`, "HttpOnly", "SameSite=Strict", `Max-Age=${maxAge}`, ...(secureOf(req) ? ["Secure"] : [])].join("; ");
 
-export const cookieOf = (req: Request): string | undefined =>
+export const cookieOf = (req: Request, cookie = COOKIE): string | undefined =>
   req.headers
     .get("Cookie")
     ?.split(";")
     .map((part) => part.trim().split("="))
-    .find(([name]) => name === COOKIE)?.[1];
+    .find(([name]) => name === cookie)?.[1];
 
 /**
  * A state-changing request must come from the panel's own page: its Origin is the address the browser used,

@@ -730,6 +730,12 @@
           "type": "string",
           "description": "Where people reach this backend in a browser, with any path prefix; the setup link starts with it. API_URL when empty. Environment: PUBLIC_URL"
         },
+        "panel_url": {
+          "type": "string",
+          "pattern": "^https://[^\\s?#]+/$",
+          "default": "https://allay.chat/panel/",
+          "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after # (since 7.0). Environment: PANEL_URL"
+        },
         "port": {
           "type": "integer",
           "minimum": 1,
@@ -2507,6 +2513,12 @@
               "public_url": {
                 "type": "string",
                 "description": "Where people reach this backend in a browser, with any path prefix; the setup link starts with it. API_URL when empty. Environment: PUBLIC_URL"
+              },
+              "panel_url": {
+                "type": "string",
+                "pattern": "^https://[^\\s?#]+/$",
+                "default": "https://allay.chat/panel/",
+                "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after # (since 7.0). Environment: PANEL_URL"
               },
               "port": {
                 "type": "integer",

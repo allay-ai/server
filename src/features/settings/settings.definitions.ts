@@ -493,6 +493,15 @@ export const DEFINITIONS = {
     default: (get: Getter) => String(get("API_URL")),
     description: "Where people reach this backend in a browser, with any path prefix; the setup link starts with it. API_URL when empty",
   },
+  PANEL_URL: {
+    path: "server.panel_url",
+    type: "string",
+    group: "address",
+    default: "https://allay.chat/panel/",
+    pattern: "^https://[^\\s?#]+/$",
+    max: 200,
+    description: "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after # (since 7.0)",
+  },
 
   PLUGIN_TOKEN: {
     path: "access.plugin_token",

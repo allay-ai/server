@@ -7,12 +7,14 @@ import { handleAdminInit } from "../src/features/admin/init.controller";
 import { handleAsk } from "../src/features/ask/ask.controller";
 import { handleAskX } from "../src/features/askx/askx.controller";
 import { createLicense } from "../src/features/billing/billing";
+import { hashPassword } from "../src/features/admin/admin";
 import { handleLicense } from "../src/features/billing/license.controller";
 import { handleChat, handleRun, handleRunEvents, handleToolResult } from "../src/features/chat/chat.controller";
 import { handleHealth } from "../src/features/health/health.controller";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { handlePolar } from "../src/features/billing/card/polar.controller";
 import { handlePay } from "../src/features/billing/pay.controller";
+import { PANEL_ROUTES, handlePanel, handlePanelLink } from "../src/features/panel/panel.controller";
 import {
   handleWorkState, handleConsent, handleDeaths, handleExport, handleExportDownload, handleMemories, handleMemory, handlePrivacy, handleSession, handleState, handleUser,
 } from "../src/features/users/users.controller";
@@ -22,7 +24,7 @@ import { AUTH, finish, owner, readSse, scripted, testAdmin, testBilling, testDep
 
 const handlers = {
   handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handlePrivacy, handleServer, handleMemories, handleMemory, handleLicense, handleTelegram, handlePolar, handlePay,
-  handleAdminInit, handleAdmin, handleChatHistory, handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
+  handleAdminInit, handleAdmin, handlePanel, handlePanelLink, handleChatHistory, handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
 };
 let servers: Array<Server<undefined>> = [];
 
@@ -56,18 +58,25 @@ const PUBLIC = new Set([
   ...["checkout", "release", "transfer", "redeem"].map((action) => `POST /api/v2/pay/${"x".repeat(16)}/${action}`),
   // The panel's sign-in, setup, and recovery: a password or a one-time code, behind the login limiter.
   ...ADMIN_ROUTES.filter((r) => r.access === "public").map((r) => `${r.method} /api/admin${r.path}`),
+  // The server panel's enter page: a one-time token of 32 random bytes for 10 minutes, behind the login limiter.
+  ...PANEL_ROUTES.filter((r) => r.access === "public").map((r) => `${r.method} /api/panel${r.path}`),
 ]);
 
 /** Every concrete path the table serves, with its parameters filled in. */
 const pathsOf = (table: Record<string, unknown>) =>
   Object.keys(table).flatMap((path) => {
     if (path === "/api/admin/*") return [...new Set(ADMIN_ROUTES.map((r) => `/api/admin${r.path.replace(/:[a-zA-Z]+/g, "x1")}`))];
+    if (path === "/api/panel/*") return [...new Set(PANEL_ROUTES.map((r) => `/api/panel${r.path.replace(/:[a-zA-Z]+/g, "x1")}`))];
     if (path.startsWith("/admin")) return [];
     return [path.replace(":userId", "player-1").replace(":runId", crypto.randomUUID()).replace(":callId", "call-1").replace(":memoryId", "abcde").replace(":token", "x".repeat(43)).replace(":claim", "x".repeat(16))];
   });
 
-const routeOf = (method: string, path: string): (typeof ADMIN_ROUTES)[number] | undefined =>
-  ADMIN_ROUTES.find((r) => r.method === method && new RegExp(`^/api/admin${r.path.replace(/:[a-zA-Z]+/g, "[^/]+")}$`).test(path));
+const routeOf = (method: string, path: string): { method: string; path: string } | undefined => {
+  const [prefix, table] = path.startsWith("/api/panel/") ? ["/api/panel", PANEL_ROUTES] : ["/api/admin", ADMIN_ROUTES];
+  return (table as Array<{ method: string; path: string }>).find((r) => r.method === method && new RegExp(`^${prefix}${r.path.replace(/:[a-zA-Z]+/g, "[^/]+")}$`).test(path));
+};
+/** The table a panel path belongs to: the admin panel's or, since 7.0, the server panel's. */
+const panelPrefix = (path: string) => (path.startsWith("/api/admin/") ? "/api/admin" : path.startsWith("/api/panel/") ? "/api/panel" : undefined);
 
 describe("every route identifies its caller", () => {
   for (const billing of [false, true]) {
@@ -79,13 +88,16 @@ describe("every route identifies its caller", () => {
       const answered: string[] = [];
       for (const path of pathsOf(table)) {
         for (const method of METHODS) {
-          const key = `${method} ${path.startsWith("/api/admin/") ? `/api/admin${routeOf(method, path)?.path ?? "?"}` : path}`;
+          const prefix = panelPrefix(path);
+          const key = `${method} ${prefix ? `${prefix}${routeOf(method, path)?.path ?? "?"}` : path}`;
           if (PUBLIC.has(key) || (!billing && path === "/api/v2/license")) continue;
           // The panel's own origin, so the origin check passes and the session check is what refuses.
           const response = await fetch(`${base}${path}`, { method, headers: { Origin: base, "Content-Type": "application/json" }, ...(method === "GET" ? {} : { body: "{}" }) });
           const body = await response.text();
           expect(body).not.toContain("120 64 -300");
-          if (response.status === 401 || response.status === 405 || (path.startsWith("/api/admin/") && response.status === 404 && !routeOf(method, path))) continue;
+          if (response.status === 401 || response.status === 405 || (prefix && response.status === 404 && !routeOf(method, path))) continue;
+          // A self-hosted backend has no server panel at all.
+          if (!billing && prefix === "/api/panel" && response.status === 404 && body.includes("PANEL_UNAVAILABLE")) continue;
           answered.push(`${method} ${path} → ${response.status}`);
         }
       }
@@ -239,6 +251,36 @@ describe("tenants never meet", () => {
     expect(JSON.stringify(t.prompts[1])).toContain("stick");
     expect(JSON.stringify(t.prompts[1])).not.toContain("diamond block");
     expect(events.at(-1)!.event).toBe("done");
+  });
+});
+
+describe("server panel sessions never meet", () => {
+  test("A's session reads only A on every route, and neither panel takes the other's cookie", async () => {
+    const { admin } = testAdmin({ selfHosted: false });
+    const billing = testBilling({ enabled: true, now: admin.now });
+    const deps = { ...testDeps(scripted([]).model, { billing }), admin };
+    const a = await createLicense(billing, "Moonlands");
+    const b = await createLicense(billing, "Sunlands");
+    const { base } = start(deps);
+    const signIn = async (license: string) => {
+      const link = (await (await fetch(`${base}/api/v2/panel/link`, { method: "POST", headers: { Authorization: `Bearer ${license}` }, body: JSON.stringify({ role: "full" }) })).json()) as any;
+      const entered = await fetch(`${base}/api/panel/enter`, { method: "POST", headers: { Origin: base }, body: JSON.stringify({ token: link.url.split("#")[1] }) });
+      return entered.headers.get("Set-Cookie")!.split(";")[0]!;
+    };
+    const mine = await signIn(a.license);
+    await signIn(b.license);
+    for (const route of PANEL_ROUTES.filter((r) => r.method === "GET")) {
+      const body = await (await fetch(`${base}/api/panel${route.path.replace(/:[a-zA-Z]+/g, b.license_id)}`, { headers: { Cookie: mine } })).text();
+      expect(body).not.toContain("Sunlands");
+      expect(body).not.toContain(b.license_id);
+    }
+    expect(((await (await fetch(`${base}/api/panel/me`, { headers: { Cookie: mine } })).json()) as any).me.server.name).toBe("Moonlands");
+    // The server panel's cookie under the admin panel's name opens nothing there.
+    expect((await fetch(`${base}/api/admin/me`, { headers: { Cookie: mine.replace("allay_panel=", "allay_admin=") } })).status).toBe(401);
+    await admin.accounts.create({ username: "root", password_hash: await hashPassword("a long password"), role: "owner", created_at: admin.now() });
+    const login = await fetch(`${base}/api/admin/login`, { method: "POST", headers: { Origin: base }, body: JSON.stringify({ username: "root", password: "a long password" }) });
+    const operator = login.headers.get("Set-Cookie")!.split(";")[0]!;
+    expect((await fetch(`${base}/api/panel/me`, { headers: { Cookie: operator.replace("allay_admin=", "allay_panel=") } })).status).toBe(401);
   });
 });
 

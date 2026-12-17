@@ -1,12 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import type { KnownServer } from "../../infrastructure/servers/servers";
 import { type GrantRecord, type LicenseRecord, type LicenseStore, type PaymentRecord, windowsOf } from "../../infrastructure/billing/licenses";
+import type { PanelLinkStore } from "../../infrastructure/admin/panel-links";
 import type { TelegramApi } from "../telegram/telegram.client";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { Net } from "./byok";
 import {
-  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, transferLimiter,
+  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, panelLinkLimiter, transferLimiter,
   trialLimiter, writesLimiter,
 } from "./limits";
 import type { Trials } from "./trial/trial";
@@ -50,6 +51,8 @@ export interface Billing {
     checkouts: Limiter;
     /** Promo codes tried (since 7.0), per license, address, or Telegram account. */
     promos: Limiter;
+    /** Links into the server panel handed out (since 7.0), per license. */
+    panelLinks: Limiter;
   };
   /** Servers' fingerprints for trials (since 7.0). */
   trials: Trials;
@@ -61,6 +64,8 @@ export interface Billing {
   webhooks: WebhookLog;
   /** Personal offers, promo codes, and the Polar products the backend made (since 7.0). */
   commerce: CommerceStore;
+  /** One-time links into a server's panel (since 7.0), from the plugin and the bot. */
+  panel: PanelLinkStore;
   now: () => Date;
 }
 
@@ -76,6 +81,7 @@ export const newLimits = () => ({
   transfers: transferLimiter(),
   checkouts: checkoutLimiter(),
   promos: promoLimiter(),
+  panelLinks: panelLinkLimiter(),
 });
 
 /** SELFHOSTED (server.selfhosted): billing off, every plugin with PLUGIN_TOKEN on this backend's key. */

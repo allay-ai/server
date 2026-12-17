@@ -13,6 +13,7 @@ import type { handleHealth } from "../features/health/health.controller";
 import type { handleTelegram } from "../features/telegram/telegram.controller";
 import type { handlePolar } from "../features/billing/card/polar.controller";
 import type { handlePay } from "../features/billing/pay.controller";
+import type { handlePanel, handlePanelLink } from "../features/panel/panel.controller";
 import type {
   handleWorkState, handleConsent, handleDeaths, handleExport, handleExportDownload, handleMemories, handleMemory, handlePrivacy, handleSession, handleState, handleUser,
 } from "../features/users/users.controller";
@@ -52,6 +53,9 @@ interface Handlers {
   handleExport?: typeof handleExport;
   handleExportDownload?: typeof handleExportDownload;
   handleAdmin?: typeof handleAdmin;
+  /** Since 7.0: the server panel's API and the plugin's one-time link into it. */
+  handlePanel?: typeof handlePanel;
+  handlePanelLink?: typeof handlePanelLink;
   /** The panel's built pages, served at /admin. */
   adminPages?: (req: Request) => Promise<Response>;
 }
@@ -72,7 +76,7 @@ const secured =
 /**
  * The HTTP routes, built from injected services so tests can serve them with fakes. Every route identifies its
  * caller (a plugin's license or token, or a panel session) except health, the Telegram webhook (its own secret), Polar's webhook (its signature),
- * license creation, a player's copy by link (the token is the key), the pay page's API (the claim code is the key), and the panel's pages and sign-in; `test/access.test.ts` walks this table to keep it so.
+ * license creation, a player's copy by link (the token is the key), the pay page's API (the claim code is the key), the panel's pages and sign-in, and the server panel's enter (a one-time token); `test/access.test.ts` walks this table to keep it so.
  */
 export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
   const api: Record<string, Route> = {
@@ -112,6 +116,8 @@ export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
       : {}),
     ...(h.handleAdminInit ? { "/api/v2/admin/init": h.handleAdminInit(deps) } : {}),
     ...(h.handleAdmin ? { "/api/admin/*": h.handleAdmin(deps) } : {}),
+    ...(h.handlePanelLink ? { "/api/v2/panel/link": h.handlePanelLink(deps) } : {}),
+    ...(h.handlePanel ? { "/api/panel/*": h.handlePanel(deps) } : {}),
   };
   return {
     ...Object.fromEntries(Object.entries(api).map(([path, route]) => [path, observed(path, secured(route))])),

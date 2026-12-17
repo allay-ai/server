@@ -48,6 +48,7 @@ const describe = async (api: TelegramApi) => {
         { command: "status", description: t.command_status },
         { command: "start", description: t.command_start },
         { command: "promo", description: t.command_promo },
+        { command: "panel", description: t.command_panel },
       ],
       ...language,
     });

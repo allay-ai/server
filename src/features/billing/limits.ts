@@ -95,5 +95,8 @@ export const transferLimiter = () => new Limiter([{ ms: 3_600_000, max: 5 }]);
 export const checkoutLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
 /** Promo codes tried (since 7.0), per license, per address, and per Telegram account: codes aren't guessed one by one. */
 export const promoLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
+
+/** Links into the server panel (since 7.0): each operator's /allay panel and the bot's /panel, 30 an hour per license. */
+export const panelLinkLimiter = () => new Limiter([{ ms: 3_600_000, max: 30 }]);
 /** New licenses from everyone together, a ceiling for a flood from many addresses. */
 export const licenseTotalLimiter = () => new Limiter([{ ms: 3_600_000, max: 500 }]);

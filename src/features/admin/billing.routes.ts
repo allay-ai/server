@@ -482,6 +482,8 @@ export const billingRoutes: Route[] = [
         // A blocked server can't ask, so its subscription must not charge for it; unblocking leaves it to the payer.
         const stopping = !!at && license.renews;
         if (stopping) await stopRenewal(ctx.deps.billing, license);
+        // A block closes the server's panel at once, and unblocking doesn't bring old sessions back.
+        if (at) await ctx.admin.sessions.removeTenant(`license:${license.id}`);
         await record(ctx.admin, {
           actor: ctx.me!.username,
           action: `license.${action}`,
@@ -609,6 +611,7 @@ export const billingRoutes: Route[] = [
       // Telegram would go on charging for a license that's gone; a renewal that still comes is refunded by the bot.
       if (license.renews) await stopRenewal(billing, license);
       await billing.licenses.remove(license.id);
+      await ctx.admin.sessions.removeTenant(`license:${license.id}`);
       // The servers' fingerprints go with it; a trial another license shares is gone for it too.
       await billing.trials.prints.remove(license.id);
       // Its personal offers and the uses of promo codes go too (since 7.0).

@@ -14,6 +14,7 @@ import { alongside, book, bookTopup, refundPayment, stopRenewal, unbook } from "
 import { TOPUP_PLAN, checkTopup, starAmountOk, starTopupUsd } from "../billing/topups";
 import { limitOf } from "../billing/account";
 import { MoveRefused, moveLicense } from "../billing/transfer";
+import { issueLink } from "../panel/panel";
 import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
 import { settings } from "../settings/settings";
 import { PLAN_NAMES, dateIn, fill, languageOf, textsOf } from "./telegram.texts";
@@ -620,6 +621,8 @@ export const handleUpdate = async (billing: Billing, api: TelegramApi, update: U
       return;
     case "promo":
       return void (await promoCommand(billing, api, chat, message.from, command[2]));
+    case "panel":
+      return void (await panelCommand(billing, api, chat, message.from));
     default: {
       // The code someone owes after “Enter a promo code” (since 7.0).
       const waiting = fresh(awaiting.get(message.from.id), billing.now().getTime());
@@ -636,6 +639,28 @@ export const handleUpdate = async (billing: Billing, api: TelegramApi, update: U
       ]));
     }
   }
+};
+
+/**
+ * /panel (since 7.0, decision-2): a one-time link into the panel of each server this account paid for in Stars and still
+ * holds, by the same rules as /allay panel's, with the payer's role (TASK-10.7). A refunded payment doesn't count, and a
+ * server someone else took over in the bot isn't this account's any more.
+ */
+const panelCommand = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser) => {
+  const t = textsOf(languageOf(from.language_code));
+  const now = billing.now().getTime();
+  const buttons: Button[][] = [];
+  for (const license of await billing.licenses.ofTelegram(from.id)) {
+    if (license.revoked_at || license.blocked_at || license.telegram_user_id !== from.id) continue;
+    const payments = await billing.licenses.payments({ license: license.id, limit: 1000 });
+    if (!payments.some((p) => methodOf(p) === "stars" && p.telegram_user_id === from.id && !p.refunded_at)) continue;
+    const take = billing.limits.panelLinks.take(license.id, now);
+    if (!take.ok) continue;
+    take.release();
+    const link = await issueLink(billing, { tenant: `license:${license.id}`, role: "payer", issuer: "telegram" });
+    buttons.push([{ text: serverName(license).slice(0, 64), url: link.url }]);
+  }
+  return buttons.length ? say(api, chat, t.panel_links, buttons) : say(api, chat, t.panel_none);
 };
 
 /** /promo <code> (since 7.0): for the one server of this account, or the one it picks; without a code, it asks for one. */

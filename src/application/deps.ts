@@ -30,6 +30,7 @@ import { LoginLimiter, SetupCodes, envAdminOf } from "../features/admin/admin";
 import { mongoAccounts } from "../infrastructure/admin/accounts";
 import { mongoAudit } from "../infrastructure/admin/audit";
 import { mongoSessions } from "../infrastructure/admin/sessions";
+import { mongoPanelLinks } from "../infrastructure/admin/panel-links";
 import { mongoRuns } from "../infrastructure/runs/runs";
 import { mongoTraces } from "../infrastructure/observability/traces";
 import type { Pseudonyms } from "../infrastructure/privacy/pseudonyms";
@@ -95,6 +96,7 @@ export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayD
       },
       webhooks: mongoWebhooks,
       commerce: mongoCommerce,
+      panel: mongoPanelLinks,
       now: () => new Date(),
     },
     admin: {

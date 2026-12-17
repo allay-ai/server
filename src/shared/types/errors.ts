@@ -59,6 +59,8 @@ export const API_ERRORS = {
   SERVER_LIMIT: { code: 'SERVER_LIMIT', message: 'This license has seen as many servers as it may in 30 days', statusCode: 409 },
   CONSENT_REQUIRED: { code: 'CONSENT_REQUIRED', message: "This player hasn't agreed to Allay's notice on this server", statusCode: 403 },
   BILLING_UNAVAILABLE: { code: 'BILLING_UNAVAILABLE', message: 'Payments are not set up on this backend', statusCode: 503 },
+  PANEL_UNAVAILABLE: { code: 'PANEL_UNAVAILABLE', message: "This backend has no server panel: a self-hosted one has its own admin panel at /admin", statusCode: 404 },
+  LICENSE_BLOCKED: { code: 'LICENSE_BLOCKED', message: 'This server is blocked on this backend', statusCode: 403 },
 } as const;
 
 export const apierror = (baseError: typeof API_ERRORS[keyof typeof API_ERRORS], details?: string): ApiError => ({

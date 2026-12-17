@@ -8,6 +8,10 @@ type Texts = {
   command_start: string;
   /** Since 7.0. */
   command_promo: string;
+  /** Since 7.0: one-time links into the server panel for whoever paid for a server in Stars. */
+  command_panel: string;
+  panel_links: string;
+  panel_none: string;
   /** The onboarding: what Allay is and the three steps to a linked server; /start, and any message from an account without one. */
   welcome: string;
   download_button: string;
@@ -104,6 +108,9 @@ const en: Texts = {
   command_status: "Your servers, their limits, and payment",
   command_start: "How to link a server",
   command_promo: "Enter a promo code",
+  command_panel: "Open a server's panel",
+  panel_links: "Your server's panel. Each link opens it once within 10 minutes:",
+  panel_none: "The panel opens here for whoever paid for a server in Stars. An operator opens it in the game with /allay panel.",
   welcome:
     "Here you pay for Allay, the AI helper for Minecraft, with Telegram Stars.\n\nHow to start:\n1. Install Allay: the plugin on Paper or Spigot, or the mod on Fabric or NeoForge.\n\n2. In the game, run /allay link: as an operator, or in your own world.\n\n3. Open the link Allay shows: the pay page on allay.chat. Pay by card there, or pick Stars, and it brings you back here: pick a plan, pay, and Allay answers right away.\n\nThis bot only takes Stars. With your own AI key, Allay costs nothing.",
   download_button: "Download Allay",
@@ -207,6 +214,9 @@ const ru: Texts = {
   command_status: "Ваши серверы, их лимиты и оплата",
   command_start: "Как привязать сервер",
   command_promo: "Ввести промокод",
+  command_panel: "Открыть панель сервера",
+  panel_links: "Панель вашего сервера. Каждая ссылка открывает её один раз в течение 10 минут:",
+  panel_none: "Здесь панель открывается тому, кто оплатил сервер звёздами. Оператор открывает её в игре командой /allay panel.",
   welcome:
     "Здесь оплачивают Allay — ИИ-помощника для Minecraft — звёздами Telegram.\n\nКак начать:\n1. Установите Allay: плагин на Paper или Spigot либо мод на Fabric или NeoForge.\n\n2. В игре выполните /allay link — от имени оператора или в своём мире.\n\n3. Откройте ссылку, которую покажет Allay, — страницу оплаты на allay.chat. Там можно оплатить картой или выбрать звёзды: тогда ссылка вернёт вас сюда. Выберите тариф, оплатите, и Allay сразу начнёт отвечать.\n\nЭтот бот принимает только звёзды. Со своим ключом ИИ Allay бесплатен.",
   download_button: "Скачать Allay",
@@ -310,6 +320,9 @@ const es: Texts = {
   command_status: "Tus servidores, sus límites y el pago",
   command_start: "Cómo vincular un servidor",
   command_promo: "Introducir un código promocional",
+  command_panel: "Abrir el panel de un servidor",
+  panel_links: "El panel de tu servidor. Cada enlace lo abre una vez en los próximos 10 minutos:",
+  panel_none: "Aquí el panel se abre para quien pagó un servidor con estrellas. Un operador lo abre en el juego con /allay panel.",
   welcome:
     "Aquí se paga Allay, el asistente de IA para Minecraft, con Telegram Stars.\n\nCómo empezar:\n1. Instala Allay: el plugin en Paper o Spigot, o el mod en Fabric o NeoForge.\n\n2. En el juego, ejecuta /allay link: como operador o en tu propio mundo.\n\n3. Abre el enlace que muestra Allay: la página de pago en allay.chat. Paga allí con tarjeta, o elige Stars y te trae de vuelta aquí: elige un plan, paga y Allay responde al momento.\n\nEste bot solo acepta Stars. Con tu propia clave de IA, Allay no cuesta nada.",
   download_button: "Descargar Allay",
@@ -413,6 +426,9 @@ const pt: Texts = {
   command_status: "Seus servidores, os limites e o pagamento",
   command_start: "Como vincular um servidor",
   command_promo: "Inserir um cupom",
+  command_panel: "Abrir o painel de um servidor",
+  panel_links: "O painel do seu servidor. Cada link o abre uma vez nos próximos 10 minutos:",
+  panel_none: "Aqui o painel abre para quem pagou um servidor com estrelas. Um operador o abre no jogo com /allay panel.",
   welcome:
     "Aqui você paga o Allay, o assistente de IA para Minecraft, com Telegram Stars.\n\nComo começar:\n1. Instale o Allay: o plugin no Paper ou Spigot, ou o mod no Fabric ou NeoForge.\n\n2. No jogo, execute /allay link: como operador ou no seu próprio mundo.\n\n3. Abra o link que o Allay mostrar: a página de pagamento no allay.chat. Pague lá com cartão, ou escolha Stars e ele traz você de volta aqui: escolha um plano, pague e o Allay responde na hora.\n\nEste bot só aceita Stars. Com a sua própria chave de IA, o Allay não custa nada.",
   download_button: "Baixar o Allay",
@@ -516,6 +532,9 @@ const de: Texts = {
   command_status: "Deine Server, ihre Limits und Bezahlen",
   command_start: "Wie du einen Server verknüpfst",
   command_promo: "Gutscheincode eingeben",
+  command_panel: "Das Panel eines Servers öffnen",
+  panel_links: "Das Panel deines Servers. Jeder Link öffnet es einmal innerhalb von 10 Minuten:",
+  panel_none: "Hier öffnet sich das Panel für alle, die einen Server mit Sternen bezahlt haben. Ein Operator öffnet es im Spiel mit /allay panel.",
   welcome:
     "Hier bezahlst du Allay, den KI-Helfer für Minecraft, mit Telegram Stars.\n\nSo fängst du an:\n1. Installier Allay: das Plugin auf Paper oder Spigot oder den Mod auf Fabric oder NeoForge.\n\n2. Führ im Spiel /allay link aus – als Operator oder in deiner eigenen Welt.\n\n3. Öffne den Link, den Allay zeigt: die Bezahlseite auf allay.chat. Zahl dort mit Karte, oder wähl Stars, dann bringt er dich hierher zurück: Tarif wählen, bezahlen, und Allay antwortet sofort.\n\nDieser Bot nimmt nur Stars. Mit deinem eigenen KI-Schlüssel kostet Allay nichts.",
   download_button: "Allay herunterladen",

@@ -23,6 +23,7 @@ import { memoryLicenses } from "../src/infrastructure/billing/licenses";
 import { memoryPrints } from "../src/infrastructure/billing/prints";
 import { memoryWebhooks } from "../src/infrastructure/billing/webhooks";
 import { memoryCommerce } from "../src/infrastructure/billing/commerce";
+import { memoryPanelLinks } from "../src/infrastructure/admin/panel-links";
 import { trialsWith } from "../src/features/billing/trial/trial";
 import { type AdminDeps, type EnvAdmin, LoginLimiter, SetupCodes } from "../src/features/admin/admin";
 import { Settings } from "../src/features/settings/settings";
@@ -135,6 +136,7 @@ export const testBilling = (options: { enabled?: boolean; net?: Net; now?: () =>
   trials: trialsWith("test-trial-key", memoryPrints()),
   webhooks: memoryWebhooks(),
   commerce: memoryCommerce(),
+  panel: memoryPanelLinks(),
   now: options.now ?? (() => new Date()),
 });
 
