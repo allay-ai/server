@@ -24,7 +24,7 @@ const ServerBody = z.object({
     .optional()
     .or(z.literal("").transform(() => undefined)),
   motd: optional(128),
-  // Since 6.37, for trials; a bad value is dropped, so older and odd plugins still register.
+  // Since 7.0, for trials; a bad value is dropped, so older and odd plugins still register.
   max_players: z.number().int().min(0).max(1_000_000).optional().catch(undefined),
   software: optional(64),
   version: optional(64),

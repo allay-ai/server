@@ -81,7 +81,7 @@ export const openrouterModels: ModelFactory = ({ provider, platform, search, mod
   const env = openrouterEnv();
   if (!env.apiKey) throw new Error("OPENROUTER_API_KEY is not set");
   const client = createOpenRouter({ apiKey: env.apiKey, baseURL: env.baseURL, headers: headers(platform) });
-  // A license's tier (since 6.37) picks the models; what it leaves out is the backend's own.
+  // A license's tier (since 7.0) picks the models; what it leaves out is the backend's own.
   const main = model || tier?.model || env.model;
   const effort = tier?.reasoning ? (tier.reasoning === "unset" ? undefined : tier.reasoning) : env.reasoningEffort;
   if (search) {

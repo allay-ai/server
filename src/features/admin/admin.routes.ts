@@ -288,7 +288,7 @@ const environment = (admin: AdminDeps) => ({
   port: settings.startup("PORT"),
   mongodb_database: settings.startup("MONGODB_DATABASE") ?? null,
   secrets_key: admin_key() ? "env" : "file",
-  // Since 6.37: where allay.toml came from and its profile, or nulls without one.
+  // Since 7.0: where allay.toml came from and its profile, or nulls without one.
   config: settings.origin,
   secrets_key_last4: keyHint(),
   env_admin: !!admin.envAdmin,

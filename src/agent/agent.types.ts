@@ -120,7 +120,7 @@ export interface RunContext {
   provider?: ByokProvider;
   /** A model for the backend's own key, from the plugin; only a backend with billing off honors it. */
   model?: string;
-  /** Since 6.37: the tier a license's money buys now, whose models the run takes on the backend's key. */
+  /** Since 7.0: the tier a license's money buys now, whose models the run takes on the backend's key. */
   tier?: TierModels;
   /** Task mode: the automation agent this run wakes. */
   task?: TaskInfo;

@@ -115,7 +115,7 @@ export class Settings {
   }
 
   /**
-   * Takes allay.toml's values (since 6.37). Every value the file or an `ALLAY__` variable sets must parse, or this
+   * Takes allay.toml's values (since 7.0). Every value the file or an `ALLAY__` variable sets must parse, or this
    * throws a [ConfigError] and the backend doesn't start: a typo shouldn't quietly leave the default in place.
    */
   useConfig(config: Config) {

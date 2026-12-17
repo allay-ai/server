@@ -1036,7 +1036,7 @@ describe("players in the panel", () => {
   });
 });
 
-describe("offers and promo codes in the panel (since 6.37)", () => {
+describe("offers and promo codes in the panel (since 7.0)", () => {
   test("an admin makes a code or a batch, sees its uses, and disables it; viewers only read", async () => {
     const { call, audit, deps } = await withOwner({ selfHosted: false, billing: true });
     const one = await call("POST", "/api/admin/promos", { code: "winter-25", kind: "percent", percent: 25, plans: ["month", "advanced_month"], renewals: true, max_uses: 100 });

@@ -57,19 +57,19 @@ const licenseView = async (billing: Billing, license: LicenseRecord, grants?: Gr
     released_at: iso(license.released_at),
     plan: license.plan ?? (infinity ? "infinity" : null),
     status: license.revoked_at ? "revoked" : license.blocked_at ? "blocked" : quota.active ? (open.every((g) => g.trial) ? "trial" : "active") : license.last_payment_at ? "expired" : "unpaid",
-    // Since 6.37: the trial it runs or ran on, and whether that's another license's, a server it was recognised as.
+    // Since 7.0: the trial it runs or ran on, and whether that's another license's, a server it was recognised as.
     trial: license.trial_grant ? { shared: !windows.some((g) => g.id === license.trial_grant && g.license === license.id) } : null,
     paid_until: iso(quota.paidUntil),
     renews: license.renews && quota.active,
     budget: usd(open.reduce((sum, g) => sum + g.budget, 0)),
     spent: usd(open.reduce((sum, g) => sum + g.spent, 0)),
     used_percent: quota.usedPercent,
-    // What may be spent now: a year's pool also stops at its 30 days' cap (since 6.37).
+    // What may be spent now: a year's pool also stops at its 30 days' cap (since 7.0).
     remaining: usd(quota.remaining),
     daily_spend: spent > 0 ? usd(spent / Math.max(1, (now.getTime() - since) / DAY)) : null,
     resets_at: iso(quota.resetsAt),
     telegram_user_id: payers ? (license.telegram_user_id ?? null) : null,
-    // Since 6.37: who pays by card, as Polar sent it; admins only, like Telegram ids.
+    // Since 7.0: who pays by card, as Polar sent it; admins only, like Telegram ids.
     payer_email: payers ? (license.payer_email ?? null) : null,
     language: license.language ?? null,
     last_payment_at: iso(license.last_payment_at),
@@ -85,7 +85,7 @@ const paymentView = (payment: PaymentRecord, payers = true) => ({
   license: payment.license,
   plan: payment.plan,
   stars: payment.stars,
-  // Since 6.37: `card` with its amount in cents and currency, or `stars`.
+  // Since 7.0: `card` with its amount in cents and currency, or `stars`.
   method: methodOf(payment),
   amount: payment.amount ?? null,
   currency: payment.currency ?? null,
@@ -165,7 +165,7 @@ const revenue = async (ctx: Context, range: keyof typeof RANGES, by: "week" | "m
     seen.add(payment.license);
     periods.set(key, period);
   }
-  // Since 6.37 `usd` counts card payments too; `stars_usd` and `card_usd` split it, and `card` holds the amounts by currency.
+  // Since 7.0 `usd` counts card payments too; `stars_usd` and `card_usd` split it, and `card` holds the amounts by currency.
   const series = [...periods.values()]
     .sort((a, b) => a.period.localeCompare(b.period))
     .map(({ list, ...p }) => {
@@ -225,7 +225,7 @@ const retryAfter = (failure: unknown) => Number(/retry after (\d+)/i.exec(String
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Since 6.37 a hand-given budget may run on a tier above Basic.
+// Since 7.0 a hand-given budget may run on a tier above Basic.
 const grantSchema = z.union([
   z.object({ plan: z.literal("infinity"), tier: z.string().max(32).optional() }),
   z.object({ usd: z.number().positive().max(1_000), days: z.number().int().min(1).max(366), tier: z.string().max(32).optional() }),
@@ -280,7 +280,7 @@ export const billingRoutes: Route[] = [
       const [payments, servers, prints] = await Promise.all([
         billing.licenses.payments({ license: license.id, limit: 200 }),
         ctx.deps.runs?.servers({ server: `license:${license.id}`, limit: 100 }) ?? [],
-        // What trials keep about the license's servers, for admins: the license's copy of it (since 6.37).
+        // What trials keep about the license's servers, for admins: the license's copy of it (since 7.0).
         seesPayers(ctx) ? billing.trials.prints.of(license.id, billing.now()) : [],
       ]);
       return Response.json({
@@ -297,7 +297,7 @@ export const billingRoutes: Route[] = [
             trial: !!g.trial,
             shared: g.license !== license.id,
             tier: g.tier ?? DEFAULT_TIER,
-            // A year's pool (6.37): at most `cap` per 30 days from its start, `cap_spent` in the current 30 days.
+            // A year's pool (7.0): at most `cap` per 30 days from its start, `cap_spent` in the current 30 days.
             cap: g.cap !== undefined ? usd(g.cap) : null,
             cap_spent: g.cap !== undefined ? usd(periodOf(g, ctx.deps.billing.now()) === (g.period ?? 0) ? (g.period_spent ?? 0) : 0) : null,
           })),
@@ -311,7 +311,7 @@ export const billingRoutes: Route[] = [
         })),
         payments: payments.map((p) => paymentView(p, seesPayers(ctx))),
         servers: await serversView(ctx, servers, `license:${license.id}`),
-        // The tiers a hand-given budget or an offer may run on (since 6.37).
+        // The tiers a hand-given budget or an offer may run on (since 7.0).
         tiers: tiers().map((tier) => ({ id: tier.id, name: tier.names.en ?? tier.id })),
       });
     }),
@@ -601,7 +601,7 @@ export const billingRoutes: Route[] = [
       await billing.licenses.remove(license.id);
       // The servers' fingerprints go with it; a trial another license shares is gone for it too.
       await billing.trials.prints.remove(license.id);
-      // Its personal offers and the uses of promo codes go too (since 6.37).
+      // Its personal offers and the uses of promo codes go too (since 7.0).
       await billing.commerce.forget(license.id);
       await record(ctx.admin, {
         actor: ctx.me!.username,
@@ -653,7 +653,7 @@ export const billingRoutes: Route[] = [
         ],
         ip: ctx.ip,
       });
-      // A card payment answers its amount too (since 6.37); Stars answer as before.
+      // A card payment answers its amount too (since 7.0); Stars answer as before.
       return Response.json({ refunded: true, stars: done.payment.stars, ...(methodOf(done.payment) === "card" ? { amount: done.payment.amount ?? null, currency: done.payment.currency ?? null } : {}) });
     }),
   },

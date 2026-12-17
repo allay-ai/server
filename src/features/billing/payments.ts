@@ -8,7 +8,7 @@ import { type Plan, windowsFor } from "./plans";
 import { resolvePlan } from "./offers";
 
 /**
- * The rules about money that hold however a server pays (the billing audit of 6.18.4, lifted above Stars in 6.37):
+ * The rules about money that hold however a server pays (the billing audit of 6.18.4, lifted above Stars in 7.0):
  * a payment counts once, a payment for a license that's gone goes back, one subscription renews a license at a time,
  * a takeover stops the old payer's renewal, and blocking or deleting a license stops its renewal. Each method only
  * talks to its provider (`methods.ts`).
@@ -108,7 +108,7 @@ const giveBack = async (billing: Billing, booking: Booking) => {
 
 /** Books a payment once per charge id, and opens the windows it bought; providers may deliver a payment twice. */
 export const book = async (billing: Billing, booking: Booking): Promise<Booked> => {
-  // A personal offer is a plan too (since 6.37), kept in MongoDB rather than the settings.
+  // A personal offer is a plan too (since 7.0), kept in MongoDB rather than the settings.
   const plan = booking.plan ? await resolvePlan(billing, booking.plan) : undefined;
   const license = await billing.licenses.get(booking.license);
   if (!plan || !license || license.revoked_at) {
@@ -125,7 +125,7 @@ export const book = async (billing: Billing, booking: Booking): Promise<Booked> 
   await billing.licenses.update(license.id, {
     plan: plan.id,
     last_payment_at: now,
-    // A subscription renews: Stars and a card by the month, and since 6.37 a year by card every 365 days (decision-7).
+    // A subscription renews: Stars and a card by the month, and since 7.0 a year by card every 365 days (decision-7).
     ...(booking.recurring ? { renews: true } : {}),
     // Only the owner's own subscription goes here, since only it is the license's to stop and resume.
     ...(starts ? { subscription_charge_id: booking.charge_id, stopped_at: undefined } : {}),

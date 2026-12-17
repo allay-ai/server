@@ -4,7 +4,7 @@ import type { Billing } from "./billing";
 import { DEFAULT_TIER, type Plan, kindOf, planOf } from "./plans";
 
 /**
- * Personal offers (since 6.37, TASK-9): a plan an admin makes in the panel for one license, with its own tier, period,
+ * Personal offers (since 7.0, TASK-9): a plan an admin makes in the panel for one license, with its own tier, period,
  * budget, and prices. It sells as the plan `offer_<id>` on that license's pay page and in the bot, by card and in
  * Stars, and only there. A withdrawn or expired offer sells no more, while what it sold renews and reads as before, so
  * an offer is never deleted while its license lives.

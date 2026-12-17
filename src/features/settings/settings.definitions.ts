@@ -18,7 +18,7 @@ const UUID = "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9
 export type Getter = (key: string) => unknown;
 
 interface Base {
-  /** Where it sits in allay.toml, as dotted keys (since 6.37); `ALLAY__` with the same path upper-cased and `__` for the dots overrides it. */
+  /** Where it sits in allay.toml, as dotted keys (since 7.0); `ALLAY__` with the same path upper-cased and `__` for the dots overrides it. */
   path: string;
   group: SettingGroup;
   description: string;
@@ -99,7 +99,7 @@ export const DEFINITIONS = {
     group: "model",
     default: "~anthropic/claude-sonnet-latest",
     max: 200,
-    description: "The Advanced tier's model, for plans that buy it (since 6.37); Basic is OPENROUTER_API_MODEL. It must support tool calling",
+    description: "The Advanced tier's model, for plans that buy it (since 7.0); Basic is OPENROUTER_API_MODEL. It must support tool calling",
   },
   TIER_ADVANCED_SEARCH_MODEL: {
     path: "tiers.advanced.search_model",
@@ -177,7 +177,7 @@ export const DEFINITIONS = {
   PLAN_MONTH_STARS: { path: "plans.month.stars.price", type: "int", group: "billing", default: 500, min: 1, max: 10_000, env: planStars("month"), description: "Price of a month in Stars, a subscription that renews every 30 days" },
   PLAN_MONTH_BUDGET: { path: "plans.month.budget", type: "number", group: "billing", default: 3, min: 0, max: 1_000, description: "What a month's runs may cost, in US dollars" },
   PLAN_YEAR_STARS: { path: "plans.year.stars.price", type: "int", group: "billing", default: 5_000, min: 1, max: 10_000, env: planStars("year"), description: "Price of a year in Stars, about ten months; 10 000 is Telegram's cap" },
-  PLAN_YEAR_TOTAL: { path: "plans.year.budget", type: "number", group: "billing", default: 36, min: 0, max: 10_000, description: "What a year's runs may cost in all, in US dollars, open from the first day (since 6.37)" },
+  PLAN_YEAR_TOTAL: { path: "plans.year.budget", type: "number", group: "billing", default: 36, min: 0, max: 10_000, description: "What a year's runs may cost in all, in US dollars, open from the first day (since 7.0)" },
   PLAN_YEAR_BUDGET: { path: "plans.year.cap", type: "number", group: "billing", default: 6, min: 0, max: 1_000, description: "What a year's runs may cost per 30 days from the purchase, in US dollars" },
   SOLO_PLANS: {
     path: "billing.solo",
@@ -211,9 +211,9 @@ export const DEFINITIONS = {
   PLAN_SOLO_MONTH_STARS: { path: "plans.solo_month.stars.price", type: "int", group: "billing", default: 150, min: 1, max: 10_000, description: "Price of a Solo month in Stars, a subscription that renews every 30 days" },
   PLAN_SOLO_MONTH_BUDGET: { path: "plans.solo_month.budget", type: "number", group: "billing", default: 1, min: 0, max: 1_000, description: "What a Solo month's runs may cost, in US dollars" },
   PLAN_SOLO_YEAR_STARS: { path: "plans.solo_year.stars.price", type: "int", group: "billing", default: 1_500, min: 1, max: 10_000, description: "Price of a Solo year in Stars, about ten months" },
-  PLAN_SOLO_YEAR_TOTAL: { path: "plans.solo_year.budget", type: "number", group: "billing", default: 12, min: 0, max: 10_000, description: "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 6.37)" },
+  PLAN_SOLO_YEAR_TOTAL: { path: "plans.solo_year.budget", type: "number", group: "billing", default: 12, min: 0, max: 10_000, description: "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 7.0)" },
   PLAN_SOLO_YEAR_BUDGET: { path: "plans.solo_year.cap", type: "number", group: "billing", default: 2, min: 0, max: 1_000, description: "What a Solo year's runs may cost per 30 days from the purchase, in US dollars" },
-  // The Advanced tier's plans (since 6.37, decision-9): the same periods on a stronger model, about as many questions.
+  // The Advanced tier's plans (since 7.0, decision-9): the same periods on a stronger model, about as many questions.
   PLAN_ADVANCED_MONTH_STARS: { path: "plans.advanced_month.stars.price", type: "int", group: "billing", default: 1_200, min: 1, max: 10_000, description: "Price of an Advanced month in Stars, a subscription that renews every 30 days" },
   PLAN_ADVANCED_MONTH_BUDGET: { path: "plans.advanced_month.budget", type: "number", group: "billing", default: 8, min: 0, max: 1_000, description: "What an Advanced month's runs may cost, in US dollars" },
   PLAN_ADVANCED_MONTH_EUR: { path: "plans.advanced_month.polar.price", type: "number", group: "billing", default: 19, min: 0, max: 1_000, description: "Price of an Advanced month by card in euros, VAT included, renewing every month; 0 doesn't sell it by card" },
@@ -274,7 +274,7 @@ export const DEFINITIONS = {
     default: 4,
     min: 1,
     max: 100,
-    description: "Questions at once from one server on a license's money; a network's servers each get this many (since 6.37)",
+    description: "Questions at once from one server on a license's money; a network's servers each get this many (since 7.0)",
   },
   HOSTED_CONCURRENT_LICENSE: {
     path: "billing.concurrent_license",
@@ -283,7 +283,7 @@ export const DEFINITIONS = {
     default: 12,
     min: 1,
     max: 1_000,
-    description: "Questions at once from all the servers of one license together, a network's included (since 6.37)",
+    description: "Questions at once from all the servers of one license together, a network's included (since 7.0)",
   },
   PAYMENT_PROVIDERS: {
     path: "payments.providers",
@@ -293,7 +293,7 @@ export const DEFINITIONS = {
     max: 200,
     list: { empty: "none" },
     restart: true,
-    description: "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 6.37",
+    description: "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 7.0",
   },
   PAY_URL: {
     path: "payments.pay_url",
@@ -302,14 +302,14 @@ export const DEFINITIONS = {
     default: "https://allay.chat/pay/",
     pattern: "^https://[^\\s?#]+/$",
     max: 200,
-    description: "The site's pay page that /allay link opens, with the claim code after it (since 6.37)",
+    description: "The site's pay page that /allay link opens, with the claim code after it (since 7.0)",
   },
   PAY_ON_SITE: {
     path: "payments.on_site",
     type: "bool",
     group: "billing",
     default: true,
-    description: "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 6.37",
+    description: "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 7.0",
   },
   MAX_PLAYERS_PER_LICENSE: { path: "billing.players_per_license", type: "int", group: "billing", default: 5_000, min: 1, max: 1_000_000, description: "Players with an agreement in force on one license; a new one past it is refused" },
   MAX_SERVERS_PER_LICENSE: { path: "billing.servers_per_license", type: "int", group: "billing", default: 10, min: 1, max: 10_000, description: "Servers one license may have seen in 30 days; a new one past it is refused" },
@@ -320,7 +320,7 @@ export const DEFINITIONS = {
     default: 5,
     min: 1,
     max: 10_000,
-    description: "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 6.37)",
+    description: "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 7.0)",
   },
   STAR_USD: { path: "payments.stars.usd", type: "number", group: "billing", default: 0.013, min: 0, max: 1, description: "What a Star brings in US dollars, for the revenue estimates" },
 
@@ -396,7 +396,7 @@ export const DEFINITIONS = {
     path: "payments.polar.access_token",
     type: "secret",
     group: "card",
-    description: "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 6.37",
+    description: "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 7.0",
   },
   POLAR_WEBHOOK_SECRET: { path: "payments.polar.webhook_secret", type: "secret", group: "card", description: "The secret (whsec_…) of Polar's webhook endpoint at API_URL/api/polar/webhook; without it the webhook answers 404" },
   POLAR_MODE: {
@@ -407,7 +407,7 @@ export const DEFINITIONS = {
     default: "live",
     env: (env) => env.POLAR_MODE || (env.POLAR_SANDBOX ? (["1", "true", "yes", "on"].includes(env.POLAR_SANDBOX.trim().toLowerCase()) ? "sandbox" : "live") : undefined),
     stored: (values) => (typeof values.POLAR_SANDBOX === "boolean" ? (values.POLAR_SANDBOX ? "sandbox" : "live") : undefined),
-    description: "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 6.37)",
+    description: "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 7.0)",
   },
   POLAR_ORGANIZATION: {
     path: "payments.polar.organization",
@@ -515,14 +515,14 @@ export const STARTUP = {
   SELFHOSTED: { path: "server.selfhosted", type: "bool", default: false, description: "Billing off: every plugin with PLUGIN_TOKEN runs on this backend's key" },
   MONGODB_URI: { path: "database.uri", type: "string", description: "Where MongoDB lives, like mongodb://allay@mongo:27017/?authSource=admin" },
   MONGODB_DATABASE: { path: "database.name", type: "string", description: "The database's name, like allay" },
-  MONGODB_PASSWORD: { path: "database.password", type: "secret", description: "The password for MONGODB_URI's user, when the address holds none (since 6.37)" },
+  MONGODB_PASSWORD: { path: "database.password", type: "secret", description: "The password for MONGODB_URI's user, when the address holds none (since 7.0)" },
   SECRETS_KEY: { path: "secrets.key", type: "secret", description: "Any string; it seals stored secrets and players' data. Never change it" },
   SECRETS_KEY_FILE: { path: "secrets.key_file", type: "string", default: "/data/secrets.key", description: "Where the key file lives when SECRETS_KEY is unset" },
   ADMIN_USERNAME: { path: "admin.username", type: "string", description: "An owner account defined here; it turns setup off" },
   ADMIN_PASSWORD: { path: "admin.password", type: "secret", description: "That account's password" },
   ADMIN_PASSWORD_HASH: { path: "admin.password_hash", type: "secret", description: "That account's password as an argon2id hash, instead of ADMIN_PASSWORD" },
-  LOG_LEVEL: { path: "log.level", type: "enum", options: ["debug", "info", "warn", "error"], default: "info", description: "The least important lines the log keeps (since 6.37)" },
-  LOG_FORMAT: { path: "log.format", type: "enum", options: ["text", "json"], default: "text", description: "text, or json with one object a line for Loki and the like (since 6.37)" },
+  LOG_LEVEL: { path: "log.level", type: "enum", options: ["debug", "info", "warn", "error"], default: "info", description: "The least important lines the log keeps (since 7.0)" },
+  LOG_FORMAT: { path: "log.format", type: "enum", options: ["text", "json"], default: "text", description: "text, or json with one object a line for Loki and the like (since 7.0)" },
 } satisfies Record<string, StartupDefinition>;
 
 export type StartupKey = keyof typeof STARTUP;
@@ -549,7 +549,7 @@ export const PLAN_KEYS = {
   tier: "tier",
 } as const;
 
-/** A tier's keys in allay.toml, `[tiers.<id>]` (since 6.37): its models, and its place among the others. */
+/** A tier's keys in allay.toml, `[tiers.<id>]` (since 7.0): its models, and its place among the others. */
 export const TIER_KEYS = {
   model: "string",
   search_model: "string",

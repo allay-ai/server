@@ -142,7 +142,7 @@ describe("plans and quotas", () => {
     expect(allocate([capped], 0.5, day)).toEqual([{ grant: year.id, usd: 0.5, period: 0 }]);
   });
 
-  test("a year bought before 6.37 still refills monthly", () => {
+  test("a year bought before 7.0 still refills monthly", () => {
     const old = Array.from({ length: 12 }, (_, i) => ({
       id: `g${i}`, license: "l", budget: 6, spent: i === 0 ? 6.2 : 0,
       starts: new Date(T0.getTime() + i * 30 * DAY), ends: new Date(T0.getTime() + (i + 1) * 30 * DAY),
@@ -221,7 +221,7 @@ describe("licenses", () => {
   test("a new license has a secret, a claim code, and a payment link; its status shows nothing paid", async () => {
     const h = await hosted();
     expect(h.created.license).toMatch(/^[A-Za-z0-9]+\.[A-Za-z0-9_-]{40,}$/);
-    // Since 6.37 the link opens the site's pay page; PAY_ON_SITE off keeps the bot.
+    // Since 7.0 the link opens the site's pay page; PAY_ON_SITE off keeps the bot.
     expect(h.created.pay_url).toBe(`https://allay.chat/pay/${h.code}/`);
     process.env.PAY_ON_SITE = "0";
     try {
@@ -591,7 +591,7 @@ describe("the Telegram bot", () => {
     expect(sent[1].params.reply_markup.inline_keyboard.map((row: any) => row[0].callback_data)).toEqual([
       `buy:week:${license.id}`, `buy:month:${license.id}`, `buy:year:${license.id}`, `buy:advanced_month:${license.id}`, `buy:advanced_year:${license.id}`, `promo:${license.id}`,
     ]);
-    // Since 6.37 opening it doesn't use it up: the site's pay page reads the same code, and the same account may come back.
+    // Since 7.0 opening it doesn't use it up: the site's pay page reads the same code, and the same account may come back.
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     expect(h.telegram.calls.filter((c) => c.method === "sendMessage").at(-2)!.params.text).toContain("Moonlands SMP");
     // A code past its 24 hours does nothing.
@@ -789,7 +789,7 @@ describe("the Telegram bot", () => {
     await handleUpdate(h.billing, h.telegram.api, message("/start") as any);
     const welcome = h.telegram.last("sendMessage");
     expect(welcome.text).toContain("1. Install Allay");
-    // Since 6.37 the bot says it takes Stars only, and a card is paid on the site.
+    // Since 7.0 the bot says it takes Stars only, and a card is paid on the site.
     expect(welcome.text).toContain("only takes Stars");
     expect(welcome.reply_markup.inline_keyboard[0].map((b: any) => b.url)).toEqual(["https://allay.chat/#install", "https://allay.chat/wiki/plugin/installation/"]);
     await handleUpdate(h.billing, h.telegram.api, message("hello?", user(7, "ru")) as any);
@@ -851,7 +851,7 @@ describe("payments from another account", () => {
   });
 });
 
-describe("plans of your own in the bot (since 6.37)", () => {
+describe("plans of your own in the bot (since 7.0)", () => {
   const CONFIG = `
 [plans.month]
 sale = false

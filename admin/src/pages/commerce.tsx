@@ -23,7 +23,7 @@ import type { Offer, Promo, PromoList, PromoUse, TierOption } from "@/lib/types"
 import { SearchBox } from "./players";
 
 /**
- * Promo codes and personal offers (Allay Server 6.37). A code lowers a plan's price by a percentage or an amount, or
+ * Promo codes and personal offers (Allay Server 7.0). A code lowers a plan's price by a percentage or an amount, or
  * gives days and a budget outright; an offer is one license's own plan, sold on its pay page and in the bot.
  */
 

@@ -119,7 +119,7 @@ const setup = async () => {
   return { billing, polar, telegram, deps, made, pay, say, press, preCheckout, paid, tick: (ms: number) => (now = new Date(now.getTime() + ms)) };
 };
 
-describe("tiers (since 6.37)", () => {
+describe("tiers (since 7.0)", () => {
   test("Basic and Advanced are built in, a tier of your own comes from allay.toml, and a plan names its tier", () => {
     settings.useConfig(EMPTY_CONFIG);
     expect(tiers().map((t) => [t.id, t.rank])).toEqual([["basic", 0], ["advanced", 10]]);
@@ -175,7 +175,7 @@ stars.price = 5000
   });
 });
 
-describe("promo codes (since 6.37)", () => {
+describe("promo codes (since 7.0)", () => {
   test("a code works within its dates, uses, and plans, once per license unless it says more", async () => {
     const { billing, made } = await setup();
     const license = { id: made.license_id };
@@ -235,7 +235,7 @@ describe("promo codes (since 6.37)", () => {
   });
 });
 
-describe("personal offers and promo codes by card (since 6.37)", () => {
+describe("personal offers and promo codes by card (since 7.0)", () => {
   test("a checkout makes Polar's product and discount once, by id, without a code the payer could change", async () => {
     const { billing, polar, made } = await setup();
     const license = (await billing.licenses.get(made.license_id))!;
@@ -283,7 +283,7 @@ describe("personal offers and promo codes by card (since 6.37)", () => {
   });
 });
 
-describe("the pay page with tiers, offers, and promo codes (since 6.37)", () => {
+describe("the pay page with tiers, offers, and promo codes (since 7.0)", () => {
   test("shows offers first, prices plans with ?promo=, and checks out with the code", async () => {
     const { billing, polar, made, pay } = await setup();
     await billing.commerce.createOffer(offer(made.license_id));
@@ -321,7 +321,7 @@ describe("the pay page with tiers, offers, and promo codes (since 6.37)", () => 
   });
 });
 
-describe("the bot with tiers, offers, and promo codes (since 6.37)", () => {
+describe("the bot with tiers, offers, and promo codes (since 7.0)", () => {
   const claim = async (h: Awaited<ReturnType<typeof setup>>, suffix = "") => {
     await h.say(`/start ${h.made.claim_code}${suffix}`);
     return h.telegram.last("sendMessage");

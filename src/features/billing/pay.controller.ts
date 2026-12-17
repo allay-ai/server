@@ -26,7 +26,7 @@ import { releaseAt, releaseSolo } from "./solo";
 import { trialWait } from "./trial/trial";
 
 /**
- * The site's pay page (since 6.37): `https://allay.chat/pay/<claim>/` asks the backend everything it shows, by the
+ * The site's pay page (since 7.0): `https://allay.chat/pay/<claim>/` asks the backend everything it shows, by the
  * claim code /allay link gave an operator. The code in the path is the key, as an export link's token is: it lasts 24
  * hours, reading never uses it up, and a new /allay link replaces it. Nothing here shows a secret, the payer's email,
  * a Telegram id, or a server's address, and nothing cancels a subscription: that happens in Polar's customer portal.
@@ -35,7 +35,7 @@ import { trialWait } from "./trial/trial";
  * - POST /api/v2/pay/{claim}/checkout `{ plan, locale? }`: a Polar checkout, back to the page when paid
  * - POST /api/v2/pay/{claim}/release: a Solo license goes to the next player who asks
  * - POST /api/v2/pay/{claim}/transfer `{ email, order }`: a lost license's card subscription moves to this one
- * - Since 6.37: `GET …?promo=<code>` prices the plans with a promo code, `checkout` takes `promo`, and
+ * - Since 7.0: `GET …?promo=<code>` prices the plans with a promo code, `checkout` takes `promo`, and
  *   POST /api/v2/pay/{claim}/redeem `{ promo }` redeems a gift code. Personal offers come among the plans.
  */
 
@@ -60,7 +60,7 @@ const transferSchema = z.object({ email: z.string().trim().min(3).max(320).regex
 
 /**
  * What the plans cost for this license now: Stars in the bot, euros by card; null where that way doesn't sell it now.
- * Since 6.37 each plan names its tier, the license's personal offers come first, and a discount [promo] adds the lowered
+ * Since 7.0 each plan names its tier, the license's personal offers come first, and a discount [promo] adds the lowered
  * prices next to the usual ones.
  */
 const offer = async (deps: AllayDeps, license: LicenseRecord, promo?: PromoRecord) => {
@@ -70,7 +70,7 @@ const offer = async (deps: AllayDeps, license: LicenseRecord, promo?: PromoRecor
   const sold: Plan[] = closed ? [] : [...(await offersFor(billing, license)), ...plans(kindOf(license))];
   const busy = await renewing(billing, license);
   const stars = !!billing.bot.username && sells("stars");
-  // A plan without Polar's product in the settings gets one the backend makes at checkout (since 6.37).
+  // A plan without Polar's product in the settings gets one the backend makes at checkout (since 7.0).
   const card = !!billing.polar && sells("polar") && !busy;
   return sold.map((plan) => {
     const inStars = stars && plan.stars !== null && !(busy && plan.subscription) ? plan.stars : null;
@@ -118,7 +118,7 @@ const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo
   const windows = await windowsOf(billing.licenses, license);
   return {
     server: { name: licenseName(license, known), kind },
-    // Since 6.37: the tiers the plans buy, the best last, and the one this license's questions run on now.
+    // Since 7.0: the tiers the plans buy, the best last, and the one this license's questions run on now.
     tiers: tiers()
       .filter((tier) => plans.some((plan) => plan.tier === tier.id))
       .map((tier) => ({ id: tier.id, rank: tier.rank, name: tier.names })),
@@ -133,7 +133,7 @@ const view = async (deps: AllayDeps, license: LicenseRecord, code: string, promo
       method: subscription && license.renews ? methodOf(subscription) : null,
       quota: status.quota,
       trial: status.trial,
-      // Since 6.37: a license that would start a trial but finds none fits now, and when one will, as TRIAL_BUSY says.
+      // Since 7.0: a license that would start a trial but finds none fits now, and when one will, as TRIAL_BUSY says.
       trial_busy: await trialWait(billing, license),
       tier: status.active ? runningTier(windows, billing.now()).id : null,
       last_payment_at: status.last_payment_at,
@@ -192,7 +192,7 @@ const checkout = async (deps: AllayDeps, license: LicenseRecord, code: string, r
   }
 };
 
-/** A gift code (since 6.37): its days and budget go to this license at once, without a payment. */
+/** A gift code (since 7.0): its days and budget go to this license at once, without a payment. */
 const redeem = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>) => {
   const body = redeemSchema.safeParse(await req.json().catch(() => undefined));
   if (!body.success) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
@@ -251,7 +251,7 @@ export const handlePay = (deps: AllayDeps) => async (req: Request & { params?: {
   if (action === "redeem") return noStore(await redeem(deps, license, code, req, server));
   if (action === "release") return noStore(await release(deps, license));
   if (action === "transfer") return noStore(await transfer(deps, license, code, req, server));
-  // Since 6.37: ?promo=<code> prices the plans with it, a few tries an hour.
+  // Since 7.0: ?promo=<code> prices the plans with it, a few tries an hour.
   const asked = new URL(req.url).searchParams.get("promo")?.trim().slice(0, 40);
   if (asked) {
     const checked = await tryPromo(deps, license, asked, req, server);

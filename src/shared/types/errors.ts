@@ -8,9 +8,9 @@ export interface ApiError {
   retry_after?: number;
   /** When a new trial fits again (TRIAL_BUSY), ISO-8601; absent when only a subscription helps. */
   retry_at?: string;
-  /** The limit used up was a trial's (QUOTA_EXCEEDED, since 6.37). */
+  /** The limit used up was a trial's (QUOTA_EXCEEDED, since 7.0). */
   trial?: boolean;
-  /** Why a promo code doesn't work (PROMO_INVALID, since 6.37): unknown, disabled, not_started, expired, used_up, used, plan, kind. */
+  /** Why a promo code doesn't work (PROMO_INVALID, since 7.0): unknown, disabled, not_started, expired, used_up, used, plan, kind. */
   problem?: string;
 }
 
@@ -50,7 +50,7 @@ export const API_ERRORS = {
   LICENSE_INVALID: { code: 'LICENSE_INVALID', message: 'Unknown or revoked license', statusCode: 401 },
   SUBSCRIPTION_INACTIVE: { code: 'SUBSCRIPTION_INACTIVE', message: "This server's Allay subscription isn't active", statusCode: 402 },
   QUOTA_EXCEEDED: { code: 'QUOTA_EXCEEDED', message: "This server's Allay limit is used up", statusCode: 402 },
-  // Since 6.37: a new server's trial doesn't fit the trials' shared windows now. Players hear of demand, never of limits.
+  // Since 7.0: a new server's trial doesn't fit the trials' shared windows now. Players hear of demand, never of limits.
   TRIAL_BUSY: { code: 'TRIAL_BUSY', message: 'Lots of people are trying Allay right now, and the free questions have run out', statusCode: 402 },
   PLAYER_BLOCKED: { code: 'PLAYER_BLOCKED', message: 'This player may not ask Allay on this server', statusCode: 403 },
   SOLO_PLAYER_TAKEN: { code: 'SOLO_PLAYER_TAKEN', message: "This Solo license belongs to another player", statusCode: 403 },

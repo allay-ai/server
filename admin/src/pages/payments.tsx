@@ -13,7 +13,7 @@ import type { Payment } from "@/lib/types";
 
 const PAGE = 100;
 
-/** A card payment's amount in its currency (Allay Server 6.37), or null for Stars. */
+/** A card payment's amount in its currency (Allay Server 7.0), or null for Stars. */
 const card = (p: Payment) => (p.method === "card" && p.amount != null && p.currency ? money(p.amount, p.currency) : null);
 
 export const PaymentsTable = ({ payments, showLicense = true }: { payments: Payment[]; showLicense?: boolean }) => {

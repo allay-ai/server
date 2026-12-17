@@ -155,7 +155,7 @@ describe("two ways of paying together", () => {
     expect(refundPayment(s.billing, "card-1")).rejects.toBeInstanceOf(MethodUnavailable);
   });
 
-  test("payments from before 6.37 read as Stars", () => {
+  test("payments from before 7.0 read as Stars", () => {
     const old = { charge_id: "x", license: "l", plan: "month", stars: 500, telegram_user_id: 7, at: T0, recurring: true } as PaymentRecord;
     expect(methodOf(old)).toBe("stars");
   });

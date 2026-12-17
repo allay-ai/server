@@ -22,7 +22,7 @@ export interface SettingField {
   type: FieldType;
   description: string;
   restart: boolean;
-  /** Weakest first: the code, allay.toml (since 6.37), the panel, the environment. */
+  /** Weakest first: the code, allay.toml (since 7.0), the panel, the environment. */
   source: "env" | "stored" | "file" | "default";
   options?: string[];
   min?: number;
@@ -49,7 +49,7 @@ export interface SettingsView {
     secrets_key_last4: string | null;
     env_admin: boolean;
     version: string;
-    /** Since 6.37: where allay.toml came from and its profile. */
+    /** Since 7.0: where allay.toml came from and its profile. */
     config?: { origin: string | null; profile: string | null };
   };
 }
@@ -290,22 +290,22 @@ export interface License {
   /** When the payer last handed a Solo license to another player in the bot. */
   released_at: string | null;
   plan: string | null;
-  /** `trial` since Allay Server 6.37: running on a trial budget alone. */
+  /** `trial` since Allay Server 7.0: running on a trial budget alone. */
   status: "active" | "trial" | "expired" | "unpaid" | "blocked" | "revoked";
-  /** The trial it runs or ran on (6.37), and whether that's a recognised server's; null before its first question. */
+  /** The trial it runs or ran on (7.0), and whether that's a recognised server's; null before its first question. */
   trial: { shared: boolean } | null;
   paid_until: string | null;
   renews: boolean;
   budget: number;
   spent: number;
   used_percent: number;
-  /** What may be spent now (6.37): a year's pool also stops at its 30 days' cap. */
+  /** What may be spent now (7.0): a year's pool also stops at its 30 days' cap. */
   remaining: number;
   /** Dollars the open budget windows spent a day on average; null before anything was spent. */
   daily_spend: number | null;
   resets_at: string | null;
   telegram_user_id: number | null;
-  /** Who pays by card (Allay Server 6.37); admins only. */
+  /** Who pays by card (Allay Server 7.0); admins only. */
   payer_email: string | null;
   language: string | null;
   last_payment_at: string | null;
@@ -316,13 +316,13 @@ export interface License {
   revoked_at: string | null;
 }
 
-/** A tier a budget runs on (Allay Server 6.37): Basic, Advanced, or one from allay.toml. */
+/** A tier a budget runs on (Allay Server 7.0): Basic, Advanced, or one from allay.toml. */
 export interface TierOption {
   id: string;
   name: string;
 }
 
-/** A promo code (Allay Server 6.37). */
+/** A promo code (Allay Server 7.0). */
 export interface Promo {
   code: string;
   batch: string | null;
@@ -362,7 +362,7 @@ export interface PromoUse {
   plan: string | null;
 }
 
-/** A license's personal offer (Allay Server 6.37). */
+/** A license's personal offer (Allay Server 7.0). */
 export interface Offer {
   id: string;
   plan: string;
@@ -383,7 +383,7 @@ export interface Offer {
   withdrawn_at: string | null;
 }
 
-/** The trials' shared windows (Allay Server 6.37). */
+/** The trials' shared windows (Allay Server 7.0). */
 export interface TrialPressure {
   on: boolean;
   budget: number;
@@ -399,7 +399,7 @@ export interface Payment {
   license: string;
   plan: string;
   stars: number;
-  /** Allay Server 6.37: a card payment's amount in cents and currency. */
+  /** Allay Server 7.0: a card payment's amount in cents and currency. */
   method?: "stars" | "card";
   amount?: number | null;
   currency?: string | null;
@@ -409,7 +409,7 @@ export interface Payment {
   refunded_at: string | null;
 }
 
-/** Card payments in one currency, in minor units (Allay Server 6.37). */
+/** Card payments in one currency, in minor units (Allay Server 7.0). */
 export interface CardSum {
   currency: string;
   paid: number;
@@ -417,7 +417,7 @@ export interface CardSum {
   net: number;
 }
 
-/** Card money owed back in one currency, in minor units (Allay Server 6.37). */
+/** Card money owed back in one currency, in minor units (Allay Server 7.0). */
 export interface CardOwed {
   currency: string;
   amount: number;
@@ -427,9 +427,9 @@ export interface Revenue {
   range: string;
   by: "week" | "month";
   star_usd: number;
-  /** Allay Server 6.37: a euro in dollars for the estimates. */
+  /** Allay Server 7.0: a euro in dollars for the estimates. */
   eur_usd?: number;
-  /** `usd` counts Stars and, since 6.37, cards; `stars_usd` and `card_usd` split it. */
+  /** `usd` counts Stars and, since 7.0, cards; `stars_usd` and `card_usd` split it. */
   series: Array<{ period: string; stars: number; refunded: number; payments: number; renewals: number; refunds: number; usd: number; stars_usd?: number; card_usd?: number; card?: CardSum[] }>;
   totals: {
     payments: number;

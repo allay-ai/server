@@ -1,7 +1,7 @@
 import { WebhookEventModel } from "../../entities/webhook/webhook.model";
 
 /**
- * Webhook deliveries the backend has handled (since 6.37, for Polar). A delivery is marked once it's handled, so one
+ * Webhook deliveries the backend has handled (since 7.0, for Polar). A delivery is marked once it's handled, so one
  * that failed comes again; what it does is idempotent too, so two copies at once only book once.
  */
 export interface WebhookLog {

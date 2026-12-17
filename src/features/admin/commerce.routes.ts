@@ -9,7 +9,7 @@ import { allows, record } from "./admin";
 import { type Context, type Route, body, error } from "./admin.http";
 
 /**
- * Personal offers and promo codes in the panel (since 6.37, TASK-9). Viewers read them; admins make, change, and
+ * Personal offers and promo codes in the panel (since 7.0, TASK-9). Viewers read them; admins make, change, and
  * withdraw them; a budget as large as Infinity's stays an owner's to give, as on a license's page.
  */
 

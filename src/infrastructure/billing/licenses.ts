@@ -10,13 +10,13 @@ export interface GrantRecord {
   spent: number;
   starts: Date;
   ends: Date;
-  /** A trial budget (since 6.37); several licenses of one server may run on it. */
+  /** A trial budget (since 7.0); several licenses of one server may run on it. */
   trial?: boolean;
-  /** Since 6.37: a year's pool spends at most this much per 30 days from `starts`; `period` is which 30 days `period_spent` counts. */
+  /** Since 7.0: a year's pool spends at most this much per 30 days from `starts`; `period` is which 30 days `period_spent` counts. */
   cap?: number;
   period?: number;
   period_spent?: number;
-  /** Since 6.37: the tier this window buys; absent is the default tier (`tiers.ts`). */
+  /** Since 7.0: the tier this window buys; absent is the default tier (`tiers.ts`). */
   tier?: string;
 }
 
@@ -24,7 +24,7 @@ export interface PaymentRecord {
   charge_id: string;
   license: string;
   plan: string;
-  /** Since 6.37: `card`; absent means Stars. */
+  /** Since 7.0: `card`; absent means Stars. */
   method?: "card";
   stars: number;
   /** A card payment's amount in minor units, its currency, and the provider's subscription and customer. */
@@ -44,19 +44,19 @@ export interface LicenseStore {
   get(id: string): Promise<LicenseRecord | null>;
   update(id: string, patch: Partial<LicenseRecord>): Promise<void>;
   /**
-   * The license a claim code names while it lasts, or null when it's unknown or expired. Since 6.37 reading never uses
+   * The license a claim code names while it lasts, or null when it's unknown or expired. Since 7.0 reading never uses
    * the code up: the site's pay page and the bot take the same code for its 24 hours, and a new /allay link replaces it.
    */
   byClaim(claimHash: string, now: Date): Promise<LicenseRecord | null>;
-  /** Licenses whose card payer has this email (since 6.37), case aside: the first step of moving a subscription. */
+  /** Licenses whose card payer has this email (since 7.0), case aside: the first step of moving a subscription. */
   byPayerEmail(email: string): Promise<LicenseRecord[]>;
   /**
-   * Moves what license [from] paid for to license [to] (since 6.37): its payments and every budget window but trials,
+   * Moves what license [from] paid for to license [to] (since 7.0): its payments and every budget window but trials,
    * so its card subscription renews [to] from now on. The licenses themselves are the caller's to update.
    */
   transfer(from: string, to: string): Promise<void>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
-  /** The plans the subscriptions that renew now were bought for (since 6.37): a plan among them must stay known. */
+  /** The plans the subscriptions that renew now were bought for (since 7.0): a plan among them must stay known. */
   renewingPlans(): Promise<string[]>;
   grants(license: string): Promise<GrantRecord[]>;
   /** One budget window by id, whoever's it is: a license may run on a trial another license got. */
@@ -69,7 +69,7 @@ export interface LicenseStore {
    */
   pay(payment: PaymentRecord, grants: Array<Omit<GrantRecord, "id" | "spent" | "license" | "payment">>): Promise<boolean>;
   payment(chargeId: string): Promise<PaymentRecord | null>;
-  /** The first payment of a card subscription (since 6.37), which says whose license it renews. */
+  /** The first payment of a card subscription (since 7.0), which says whose license it renews. */
   bySubscription(subscription: string): Promise<PaymentRecord | null>;
   /** Marks a payment refunded and closes the windows it opened. */
   refund(chargeId: string, at: Date): Promise<PaymentRecord | null>;
@@ -95,7 +95,7 @@ export interface LicenseStore {
 
 const id = () => crypto.randomUUID().replace(/-/g, "");
 
-/** A license's budget windows: its own, and the trial it shares with a server it was recognised as (since 6.37). */
+/** A license's budget windows: its own, and the trial it shares with a server it was recognised as (since 7.0). */
 export const windowsOf = async (store: LicenseStore, license: Pick<LicenseRecord, "id" | "trial_grant">): Promise<GrantRecord[]> => {
   const own = await store.grants(license.id);
   if (!license.trial_grant || own.some((g) => g.id === license.trial_grant)) return own;

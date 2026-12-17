@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { DEFINITIONS, PLAN_KEYS, PLAN_PARTS, STARTUP, TIER_KEYS, type SettingDefinition, type StartupDefinition } from "./settings.definitions";
 
 /**
- * allay.toml (since 6.37): one file for every setting, with profiles under any name its owner picks. The file sits
+ * allay.toml (since 7.0): one file for every setting, with profiles under any name its owner picks. The file sits
  * between the code's defaults and the panel; the environment still wins over both. Read once at start.
  */
 
@@ -104,7 +104,7 @@ export const BUILT_IN_PLANS = [...new Set([...SETTING_PATHS.keys()].filter((path
 /** What a built-in plan's code fixes, which the file can't change. */
 const FIXED = ["kind", "days", "renews", "budget", "cap", "tier"];
 
-/** The tiers the code knows (since 6.37): Basic takes its models from [model] and [search], Advanced from its settings. */
+/** The tiers the code knows (since 7.0): Basic takes its models from [model] and [search], Advanced from its settings. */
 export const BUILT_IN_TIERS = ["basic", "advanced"];
 const REASONING = ["unset", "low", "medium", "high"];
 

@@ -47,7 +47,7 @@ const forSale = (license: LicenseRecord): Plan[] => (!sells("stars") || (kindOf(
 /**
  * Whether [plan] may be paid for [license] at pre-checkout: a plan of its kind with a price in Stars, on sale or not, so
  * a subscription to a plan taken off sale (or bought before Stars were turned off) still renews. A personal offer only
- * for the license it was made for (since 6.37).
+ * for the license it was made for (since 7.0).
  */
 const payable = async (billing: Billing, license: LicenseRecord, plan: Plan) =>
   plan.kind === kindOf(license) && plan.stars !== null && (kindOf(license) !== "solo" || soloOn()) && (await planFor(billing, license, plan));
@@ -62,13 +62,13 @@ const nameOf = (language: string, plan: Plan, form: "button" | "list" = "button"
  */
 const offered = async (billing: Billing, license: LicenseRecord): Promise<Plan[]> => {
   const busy = await renewing(billing, license);
-  // The license's personal offers first (since 6.37), then the plans, each tier after the one below it.
+  // The license's personal offers first (since 7.0), then the plans, each tier after the one below it.
   const offers = forSale(license).length ? (await offersFor(billing, license)).filter((plan) => plan.stars !== null) : [];
   return [...offers, ...forSale(license)].filter((plan) => !(busy && plan.subscription));
 };
 
 /**
- * Promo codes in the bot (since 6.37). A code someone entered stays with their account and that license for an hour,
+ * Promo codes in the bot (since 7.0). A code someone entered stays with their account and that license for an hour,
  * and the plans, the buttons, and the invoice use it. In memory, as the backend runs as one instance: a restart only
  * means entering it again.
  */
@@ -173,7 +173,7 @@ const applyPromo = async (billing: Billing, api: TelegramApi, chat: number, from
 };
 
 /**
- * /start <claim code>: ties the server to this Telegram account and offers the plans. Since 6.37 a promo code may follow
+ * /start <claim code>: ties the server to this Telegram account and offers the plans. Since 7.0 a promo code may follow
  * the claim code's 16 characters, when the pay page sends someone here with one.
  */
 const claim = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, start: string) => {
@@ -181,7 +181,7 @@ const claim = async (billing: Billing, api: TelegramApi, chat: number, from: Tel
   const t = textsOf(language);
   const code = start.slice(0, 16);
   const promo = start.slice(16);
-  // Since 6.37 the code isn't used up here: the site's pay page reads the same one for its 24 hours.
+  // Since 7.0 the code isn't used up here: the site's pay page reads the same one for its 24 hours.
   const license = await billing.licenses.byClaim(sha256(code), billing.now());
   if (!license || license.revoked_at) return say(api, chat, `⌛ ${t.claim_failed}`);
   // The code came from an operator's /allay link, so whoever opens it may take the server over. The subscription stays
@@ -272,7 +272,7 @@ const status = async (billing: Billing, api: TelegramApi, chat: number, from: Te
   return show(api, chat, message, lines.join("\n"), buttons);
 };
 
-/** An invoice for [plan], lowered by [promo] (since 6.37), whose code rides in the payload so the payment counts it. */
+/** An invoice for [plan], lowered by [promo] (since 7.0), whose code rides in the payload so the payment counts it. */
 const invoice = async (api: TelegramApi, language: string, license: LicenseRecord, plan: Plan, promo?: PromoRecord) => {
   const t = textsOf(language);
   const offer = isOfferPlan(plan.id);
@@ -325,7 +325,7 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
     const link = await invoice(api, language, license, plan, promo);
     return say(api, chat, `${t.invoice_ready}`, [[{ text: fill(t.pay_button, { stars: priceOf(plan, promo) }), url: link }]]);
   }
-  // Since 6.37: the next message is a promo code for this license; or the code /promo got goes to the server picked.
+  // Since 7.0: the next message is a promo code for this license; or the code /promo got goes to the server picked.
   if (action === "promo") {
     awaiting.set(query.from.id, { license: license.id, at: billing.now().getTime() });
     return api.call("sendMessage", { chat_id: chat, text: t.promo_ask, reply_markup: { force_reply: true } });
@@ -361,7 +361,7 @@ const release = async (billing: Billing, api: TelegramApi, chat: number, languag
   return say(api, chat, `${fill(t.released, { server: serverName(license) })}`);
 };
 
-/** An invoice's payload: `<plan>:<license>`, and since 6.37 `:<promo code>` when one lowered it. */
+/** An invoice's payload: `<plan>:<license>`, and since 7.0 `:<promo code>` when one lowered it. */
 const parsePayload = async (billing: Billing, payload: string) => {
   const [plan, license, promo] = payload.split(":");
   return { plan: plan ? await resolvePlan(billing, plan) : undefined, license, promo };
@@ -371,7 +371,7 @@ const parsePayload = async (billing: Billing, payload: string) => {
 const preCheckout = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["pre_checkout_query"]>) => {
   const { plan, license, promo } = await parsePayload(billing, query.invoice_payload);
   const known = license ? await billing.licenses.get(license) : null;
-  // A promo code in the payload (since 6.37) must still lower this plan for this license, and the price must be its.
+  // A promo code in the payload (since 7.0) must still lower this plan for this license, and the price must be its.
   const checked = promo && plan && known ? await checkPromo(billing, promo, known, plan) : undefined;
   const price = plan ? (checked?.ok ? priceOf(plan, checked.promo) : plan.stars) : null;
   // Only the license's own Telegram account pays for it: an invoice link someone kept or was forwarded can't tie another
@@ -452,7 +452,7 @@ export const handleUpdate = async (billing: Billing, api: TelegramApi, update: U
     case "promo":
       return void (await promoCommand(billing, api, chat, message.from, command[2]));
     default: {
-      // The code someone owes after “Enter a promo code” (since 6.37).
+      // The code someone owes after “Enter a promo code” (since 7.0).
       const waiting = fresh(awaiting.get(message.from.id), billing.now().getTime());
       if (waiting && !command) {
         awaiting.delete(message.from.id);
@@ -469,7 +469,7 @@ export const handleUpdate = async (billing: Billing, api: TelegramApi, update: U
   }
 };
 
-/** /promo <code> (since 6.37): for the one server of this account, or the one it picks; without a code, it asks for one. */
+/** /promo <code> (since 7.0): for the one server of this account, or the one it picks; without a code, it asks for one. */
 const promoCommand = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, code?: string) => {
   const language = languageOf(from.language_code);
   const t = textsOf(language);

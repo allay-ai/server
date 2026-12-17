@@ -9,7 +9,7 @@ import { eurWith, polarDiscount } from "../promos";
 import { sells } from "../providers";
 import { productFor } from "./products";
 
-/** Polar's product a plan's settings name, or undefined when the backend makes its own (since 6.37). */
+/** Polar's product a plan's settings name, or undefined when the backend makes its own (since 7.0). */
 export const productOf = (plan: string) => planOf(plan)?.product || undefined;
 
 export { planOfProduct };
@@ -32,7 +32,7 @@ export interface Checkout {
  * code go into its metadata, which Polar copies to the order and the subscription, so `order.paid` finds the license;
  * only the backend can set it. A month and a year are subscriptions: a month renews every 30 days, a year every 365
  * (decision-7); an offer renews as its admin chose. A plan without a product in the settings gets one the backend makes
- * (`products.ts`). A [promo] (since 6.37) puts its Polar discount on by id, and the payer can't change it.
+ * (`products.ts`). A [promo] (since 7.0) puts its Polar discount on by id, and the payer can't change it.
  */
 export const createCheckout = async (
   billing: Billing,

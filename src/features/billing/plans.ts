@@ -4,7 +4,7 @@ import { settings } from "../settings/settings";
 /** The tier a plan or a window without one buys (tiers.ts holds the rest; it reads this module, so the name lives here). */
 export const DEFAULT_TIER = "basic";
 
-/** The plans the code sells by itself; allay.toml may add its own under any id (since 6.37). */
+/** The plans the code sells by itself; allay.toml may add its own under any id (since 7.0). */
 export const BUILT_IN = ["week", "month", "year", "solo_week", "solo_month", "solo_year", "advanced_month", "advanced_year", "solo_advanced_month", "solo_advanced_year"] as const;
 export type BuiltInPlan = (typeof BUILT_IN)[number];
 export type PlanId = string;
@@ -26,28 +26,28 @@ export const kindOf = (license: { kind?: string }): LicenseKind => (license.kind
 export interface Plan {
   id: PlanId;
   kind: LicenseKind;
-  /** Since 6.37: the tier it buys (`tiers.ts`), which says the models its questions run on. */
+  /** Since 7.0: the tier it buys (`tiers.ts`), which says the models its questions run on. */
   tier: string;
   /** The price in Stars; null where the bot doesn't sell it (a plan of your own without `[plans.<id>.stars]`). */
   stars: number | null;
   days: number;
-  /** Dollars per window. Since 6.37 a year is one window for the whole year with a [cap]. */
+  /** Dollars per window. Since 7.0 a year is one window for the whole year with a [cap]. */
   budget: number;
   windows: number;
-  /** Since 6.37: at most this many dollars per 30 days of the window, counted from its start (a year's pool). */
+  /** Since 7.0: at most this many dollars per 30 days of the window, counted from its start (a year's pool). */
   cap?: number;
   /**
    * Paid in Stars as a subscription that renews every 30 days by itself, Telegram's only period. A card renews what its
    * Polar product renews: a year by card every 365 days (decision-7), while a year in Stars is bought once.
    */
   subscription: boolean;
-  /** Since 6.37: the price by card in euros, VAT included; null where a card doesn't sell it (weeks, whose fixed fee eats the price). */
+  /** Since 7.0: the price by card in euros, VAT included; null where a card doesn't sell it (weeks, whose fixed fee eats the price). */
   eur: number | null;
   /** Polar's product for it, without which a card doesn't sell it. */
   product?: string;
-  /** Since 6.37: false keeps it off sale while what was bought renews and reads as before. */
+  /** Since 7.0: false keeps it off sale while what was bought renews and reads as before. */
   sale: boolean;
-  /** Since 6.37: false for a personal offer a card buys once; every other plan by card is a subscription. */
+  /** Since 7.0: false for a personal offer a card buys once; every other plan by card is a subscription. */
   cardRenews?: boolean;
   /** A plan of your own, from allay.toml: its names by language (`en` at least, or its id), a note, and how many questions it buys about. */
   custom: boolean;
@@ -96,7 +96,7 @@ const builtIn = (section: Tree): Plan[] => {
     plan("solo_week", { kind: "solo", stars: settings.get("PLAN_SOLO_WEEK_STARS"), eur: null, days: 7, budget: settings.get("PLAN_SOLO_WEEK_BUDGET"), subscription: false }),
     plan("solo_month", { kind: "solo", stars: settings.get("PLAN_SOLO_MONTH_STARS"), eur: eur("PLAN_SOLO_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_MONTH"), days: 30, budget: settings.get("PLAN_SOLO_MONTH_BUDGET"), subscription: true }),
     plan("solo_year", { kind: "solo", stars: settings.get("PLAN_SOLO_YEAR_STARS"), eur: eur("PLAN_SOLO_YEAR_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_YEAR"), days: 365, budget: settings.get("PLAN_SOLO_YEAR_TOTAL"), cap: settings.get("PLAN_SOLO_YEAR_BUDGET"), subscription: false }),
-    // Since 6.37 (decision-9): the same month and year on the Advanced tier's model. No week: a stronger model needs more than a week's money to try.
+    // Since 7.0 (decision-9): the same month and year on the Advanced tier's model. No week: a stronger model needs more than a week's money to try.
     plan("advanced_month", { kind: "server", stars: settings.get("PLAN_ADVANCED_MONTH_STARS"), eur: eur("PLAN_ADVANCED_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_ADVANCED_MONTH"), days: 30, budget: settings.get("PLAN_ADVANCED_MONTH_BUDGET"), subscription: true }, "advanced"),
     plan("advanced_year", { kind: "server", stars: settings.get("PLAN_ADVANCED_YEAR_STARS"), eur: eur("PLAN_ADVANCED_YEAR_EUR"), product: settings.get("POLAR_PRODUCT_ADVANCED_YEAR"), days: 365, budget: settings.get("PLAN_ADVANCED_YEAR_TOTAL"), cap: settings.get("PLAN_ADVANCED_YEAR_BUDGET"), subscription: false }, "advanced"),
     plan("solo_advanced_month", { kind: "solo", stars: settings.get("PLAN_SOLO_ADVANCED_MONTH_STARS"), eur: eur("PLAN_SOLO_ADVANCED_MONTH_EUR"), product: settings.get("POLAR_PRODUCT_SOLO_ADVANCED_MONTH"), days: 30, budget: settings.get("PLAN_SOLO_ADVANCED_MONTH_BUDGET"), subscription: true }, "advanced"),
@@ -105,7 +105,7 @@ const builtIn = (section: Tree): Plan[] => {
 };
 
 /**
- * Plans of your own, `[plans.<id>]` in allay.toml (since 6.37): a kind, days, a budget, maybe a cap per 30 days, and a
+ * Plans of your own, `[plans.<id>]` in allay.toml (since 7.0): a kind, days, a budget, maybe a cap per 30 days, and a
  * part for each way of paying that sells it. The config's check at start has made sure of the shapes.
  */
 const custom = (section: Tree): Plan[] =>
@@ -252,7 +252,7 @@ export const quotaOf = (grants: GrantRecord[], now: Date): Quota => {
 /**
  * Splits a cost over the open windows that still have money, the soonest to end first. Whatever is
  * left lands on the soonest window anyway: a run is charged after it ran, so it may overshoot a little. A run on a
- * [tier] (since 6.37) pays from that tier's windows, so Basic money never pays for an Advanced model; only when none
+ * [tier] (since 7.0) pays from that tier's windows, so Basic money never pays for an Advanced model; only when none
  * of them is open any more does the cost land on the others.
  */
 export const allocate = (grants: GrantRecord[], usd: number, now: Date, tier?: string): Array<{ grant: string; usd: number; period?: number }> => {

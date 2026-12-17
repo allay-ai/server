@@ -30,7 +30,7 @@ export const releaseAt = (license: Pick<LicenseRecord, "released_at">) => {
 
 /**
  * The payer hands a Solo license to another player: the next who asks takes it. Once every SOLO_RELEASE_DAYS, so one
- * Solo license doesn't serve a whole server in turns; the panel may do it any time. The bot and, since 6.37, the
+ * Solo license doesn't serve a whole server in turns; the panel may do it any time. The bot and, since 7.0, the
  * site's pay page by claim code.
  */
 export const releaseSolo = async (billing: Billing, license: LicenseRecord): Promise<{ kind: "released" | "free" } | { kind: "wait"; until: Date }> => {

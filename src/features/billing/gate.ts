@@ -22,10 +22,10 @@ export interface Admission {
   provider?: ByokProvider;
   /** The plugin's model on the backend's own key: honored only with billing off. */
   model?: string;
-  /** Since 6.37: the tier a license's money buys now; the run takes its models and pays from its windows. */
+  /** Since 7.0: the tier a license's money buys now; the run takes its models and pays from its windows. */
   tier?: TierModels;
   spend?: (usd: number) => void;
-  /** A hosted license's limit once the run's costs landed (since 6.37). */
+  /** A hosted license's limit once the run's costs landed (since 7.0). */
   quota?: () => Promise<QuotaNote>;
   release: () => void;
   /** Who pays, as the statistics name it. */
@@ -69,7 +69,7 @@ const takeAll = (takes: Array<() => Take>): { ok: true; release: () => void } | 
 /**
  * Decides who pays before a run starts, for a caller `identify` already let in. A server's own key wins; without one,
  * a backend with billing on wants the caller's license to have money left, and a self-hosted one runs everyone on its
- * own key, as before 5.0. A new license's first question on our models starts its trial (since 6.37), which [origin]
+ * own key, as before 5.0. A new license's first question on our models starts its trial (since 7.0), which [origin]
  * tells apart from servers that had one. Limits count per tenant, never per anything the request body claims, except
  * that a license's questions at once count per [serverId] too, so a network's servers don't wait on each other.
  */

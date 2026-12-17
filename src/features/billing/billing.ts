@@ -48,18 +48,18 @@ export interface Billing {
     trial: Limiter;
     transfers: Limiter;
     checkouts: Limiter;
-    /** Promo codes tried (since 6.37), per license, address, or Telegram account. */
+    /** Promo codes tried (since 7.0), per license, address, or Telegram account. */
     promos: Limiter;
   };
-  /** Servers' fingerprints for trials (since 6.37). */
+  /** Servers' fingerprints for trials (since 7.0). */
   trials: Trials;
-  /** Card payments (since 6.37), when the card provider is set up; Stars go through `bot.api`. */
+  /** Card payments (since 7.0), when the card provider is set up; Stars go through `bot.api`. */
   card?: PaymentMethod;
-  /** Polar's API behind the card (since 6.37), for checkouts; absent without POLAR_ACCESS_TOKEN. */
+  /** Polar's API behind the card (since 7.0), for checkouts; absent without POLAR_ACCESS_TOKEN. */
   polar?: PolarApi;
   /** Webhook deliveries already handled, so a redelivery does nothing twice. */
   webhooks: WebhookLog;
-  /** Personal offers, promo codes, and the Polar products the backend made (since 6.37). */
+  /** Personal offers, promo codes, and the Polar products the backend made (since 7.0). */
   commerce: CommerceStore;
   now: () => Date;
 }
@@ -96,7 +96,7 @@ export interface Claim {
 /** The bot's link for a claim code, where Stars are paid; null without the bot. */
 export const botUrl = (billing: Billing, code: string) => (billing.bot.username ? `https://t.me/${billing.bot.username}?start=${code}` : null);
 
-/** Since 6.37 /allay link opens the site's pay page (PAY_URL), which offers a card and Stars; PAY_ON_SITE off keeps the bot. */
+/** Since 7.0 /allay link opens the site's pay page (PAY_URL), which offers a card and Stars; PAY_ON_SITE off keeps the bot. */
 const onSite = () => settings.get("PAY_ON_SITE");
 
 /** Whether /allay link has somewhere to send: the site needs the bot or the card, the bot itself. */
@@ -168,7 +168,7 @@ export const statusOf = async (billing: Billing, license: LicenseRecord) => {
   const windows = await windowsOf(billing.licenses, license);
   const quota = quotaOf(windows, billing.now());
   const subscription = license.subscription_charge_id ? await billing.licenses.payment(license.subscription_charge_id) : null;
-  // Since 6.37: a card subscription stops in Polar's customer portal, which the payer opens with a code by email.
+  // Since 7.0: a card subscription stops in Polar's customer portal, which the payer opens with a code by email.
   const manage = subscription?.method === "card" ? portalUrl() : null;
   return {
     billing: true,
@@ -183,14 +183,14 @@ export const statusOf = async (billing: Billing, license: LicenseRecord) => {
     renews: license.renews && quota.active,
     quota: { used_percent: quota.usedPercent, resets_at: quota.resetsAt?.toISOString() ?? null },
     last_payment_at: license.last_payment_at?.toISOString() ?? null,
-    // Since 6.37: `active` while the license runs on a trial alone, `ended` once it's over with nothing paid, else null.
+    // Since 7.0: `active` while the license runs on a trial alone, `ended` once it's over with nothing paid, else null.
     trial: trialOf(license, windows, billing.now()),
     ...(manage ? { manage_url: manage } : {}),
   };
 };
 
 /**
- * Where a license stands with its trial (since 6.37): running on it alone, over (spent or past its end) with nothing
+ * Where a license stands with its trial (since 7.0): running on it alone, over (spent or past its end) with nothing
  * paid, or null when it never had one or pays or paid by other means.
  */
 export const trialOf = (license: Pick<LicenseRecord, "trial_grant" | "last_payment_at">, grants: GrantRecord[], now: Date): "active" | "ended" | null => {
@@ -209,7 +209,7 @@ export const refusal = (quota: Quota, trial: "active" | "ended" | null = null): 
   return undefined;
 };
 
-/** Charges what a run cost to the license's open windows, a shared trial among them; a run on a [tier] to that tier's (since 6.37). */
+/** Charges what a run cost to the license's open windows, a shared trial among them; a run on a [tier] to that tier's (since 7.0). */
 export const charge = async (billing: Billing, license: Pick<LicenseRecord, "id" | "trial_grant">, usd: number, tier?: string) => {
   try {
     const grants = await windowsOf(billing.licenses, license);

@@ -1,6 +1,6 @@
 #:schema https://raw.githubusercontent.com/allay-ai/server/master/docs/allay.schema.json
 #
-# allay.toml: Allay Server's settings in one file (since 6.37). Copy it to
+# allay.toml: Allay Server's settings in one file (since 7.0). Copy it to
 # allay.toml next to the backend or to /etc/allay/allay.toml, or name it with
 # ALLAY_CONFIG. Every key is optional: what the file leaves out keeps the code's
 # default. The panel overrides the file, and an environment variable overrides

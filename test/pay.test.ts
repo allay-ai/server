@@ -114,7 +114,7 @@ describe("the pay page by claim code", () => {
       { id: "week", tier: "basic", days: 7, stars: 150, eur: null, stars_renews: false, card_renews: true },
       { id: "month", tier: "basic", days: 30, stars: 500, eur: 7, stars_renews: true, card_renews: true },
       { id: "year", tier: "basic", days: 365, stars: 5000, eur: 70, stars_renews: false, card_renews: true },
-      // Since 6.37 (decision-9): Advanced, whose Polar products the backend makes at the first checkout.
+      // Since 7.0 (decision-9): Advanced, whose Polar products the backend makes at the first checkout.
       { id: "advanced_month", tier: "advanced", days: 30, stars: 1200, eur: 19, stars_renews: true, card_renews: true },
       { id: "advanced_year", tier: "advanced", days: 365, stars: 10000, eur: 190, stars_renews: false, card_renews: true },
     ]);
@@ -418,7 +418,7 @@ test("the claim code is kept only as a digest", async () => {
   expect(kept).toContain(sha256(s.made.claim_code));
 });
 
-describe("plans of your own on the pay page (since 6.37)", () => {
+describe("plans of your own on the pay page (since 7.0)", () => {
   const PRO = "44444444-4444-4444-8444-444444444444";
   const CONFIG = `
 [plans.pro_month]

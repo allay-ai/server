@@ -5,13 +5,13 @@ const locale = () => i18n.language || "en";
 
 export const number = (n: number, digits = 0) => new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(n);
 
-/** A card payment in its currency, from cents (Allay Server 6.37). */
+/** A card payment in its currency, from cents (Allay Server 7.0). */
 export const money = (cents: number, currency: string) => new Intl.NumberFormat(locale(), { style: "currency", currency }).format(cents / 100);
 
 /** Several amounts as one phrase in the reader's language: “€7.00 and $5.00”. */
 export const list = (items: string[]) => new Intl.ListFormat(locale(), { style: "long", type: "conjunction" }).format(items);
 
-/** Card amounts by currency, from cents, as one phrase (Allay Server 6.37). */
+/** Card amounts by currency, from cents, as one phrase (Allay Server 7.0). */
 export const moneyList = (amounts: Array<{ currency: string; amount: number }>) => list(amounts.map((a) => money(a.amount, a.currency)));
 
 export const compact = (n: number) => new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 }).format(n);

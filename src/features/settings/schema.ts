@@ -2,7 +2,7 @@ import { BUILT_IN_PLANS } from "./config";
 import { DEFINITIONS, PLAN_KEYS, PLAN_PARTS, STARTUP, type SettingDefinition, type StartupDefinition } from "./settings.definitions";
 
 /**
- * allay.toml's JSON Schema (since 6.37), made from the same definitions the backend checks the file with. Editors that
+ * allay.toml's JSON Schema (since 7.0), made from the same definitions the backend checks the file with. Editors that
  * read `#:schema` (Taplo, Even Better TOML in VS Code) complete keys and flag mistakes with it. docs/allay.schema.json
  * holds a copy; test/config.test.ts keeps it current.
  */
@@ -83,7 +83,7 @@ export const configSchema = (): Json => {
     (plans.properties as Record<string, Json>)[id] = plan;
   }
   put(root, "plans", plans);
-  // Tiers (since 6.37): Basic and Advanced take a name, Advanced its models' settings; one of your own all its keys.
+  // Tiers (since 7.0): Basic and Advanced take a name, Advanced its models' settings; one of your own all its keys.
   const tierName = { type: "object", patternProperties: { "^[a-z]{2}$": { type: "string", maxLength: 64 } }, additionalProperties: false, description: "Its name by language, en at least" };
   const tierOwn: Json = {
     type: "object",
@@ -106,7 +106,7 @@ export const configSchema = (): Json => {
     additionalProperties: false,
     patternProperties: { "^[a-z][a-z0-9_]{1,31}$": tierOwn },
     properties: { basic: { type: "object", additionalProperties: false, properties: { name: tierName } }, advanced },
-    description: "Which models a plan buys (since 6.37)",
+    description: "Which models a plan buys (since 7.0)",
   });
   const body = { ...root, properties: { ...(root.properties as Json) } };
   const profile = { ...body, properties: { ...(body.properties as Json), extends: { type: "string", description: "Another profile this one builds on" } } };

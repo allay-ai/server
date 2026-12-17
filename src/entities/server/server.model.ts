@@ -17,7 +17,7 @@ export interface ServerDocument {
   name_lower?: string;
   /** The server's MOTD without formatting codes. */
   motd?: string;
-  /** Since 6.37: `max-players` from server.properties, which tells servers apart for trials. */
+  /** Since 7.0: `max-players` from server.properties, which tells servers apart for trials. */
   max_players?: number;
   /** The address players join with, when the plugin says (`server.address` in its config). */
   address?: string;

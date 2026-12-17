@@ -78,22 +78,22 @@ export const byokTotalLimiter = () => new Limiter(() => ({ windows: [], concurre
 /**
  * Subscriptions pay per dollar; these only keep one license from taking every slot at once. A network (BungeeCord,
  * Velocity) runs one license on several servers, so each server gets HOSTED_CONCURRENT and the license as a whole
- * HOSTED_CONCURRENT_LICENSE (since 6.37; 4 per license before).
+ * HOSTED_CONCURRENT_LICENSE (since 7.0; 4 per license before).
  */
 export const hostedLimiter = () => new Limiter(() => ({ windows: [], concurrent: settings.get("HOSTED_CONCURRENT") }));
 export const hostedLicenseLimiter = () => new Limiter(() => ({ windows: [], concurrent: settings.get("HOSTED_CONCURRENT_LICENSE") }));
 /** A license's writes to its players' data, servers, and export links, so no license fills the database alone. */
 export const writesLimiter = () => new Limiter(() => ({ windows: [{ ms: MINUTE, max: settings.get("PLAYER_WRITES_PER_MINUTE") }], concurrent: Number.POSITIVE_INFINITY }));
-/** Trial answers from every license together (since 6.37): a trial is charged after it runs, so this caps the overshoot. */
+/** Trial answers from every license together (since 7.0): a trial is charged after it runs, so this caps the overshoot. */
 export const trialLimiter = () => new Limiter(() => ({ windows: [], concurrent: settings.get("TRIAL_CONCURRENT") }));
 /** New licenses per client address (an IPv6 /64 counts as one), so nobody fills the database with them or farms trials. */
 export const licenseLimiter = () =>
   new Limiter(() => ({ windows: [{ ms: 86_400_000, max: settings.get("LICENSES_PER_ADDRESS_DAY") }], concurrent: Number.POSITIVE_INFINITY }));
-/** Moving a subscription by email and order number (since 6.37), per license and per address: no guessing at receipts. */
+/** Moving a subscription by email and order number (since 7.0), per license and per address: no guessing at receipts. */
 export const transferLimiter = () => new Limiter([{ ms: 3_600_000, max: 5 }]);
-/** Card checkouts per license (since 6.37): each one is a call to Polar. */
+/** Card checkouts per license (since 7.0): each one is a call to Polar. */
 export const checkoutLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
-/** Promo codes tried (since 6.37), per license, per address, and per Telegram account: codes aren't guessed one by one. */
+/** Promo codes tried (since 7.0), per license, per address, and per Telegram account: codes aren't guessed one by one. */
 export const promoLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
 /** New licenses from everyone together, a ceiling for a flood from many addresses. */
 export const licenseTotalLimiter = () => new Limiter([{ ms: 3_600_000, max: 500 }]);

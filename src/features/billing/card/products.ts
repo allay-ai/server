@@ -6,7 +6,7 @@ import { PLAN_NAMES } from "../../telegram/telegram.texts";
 import { sandbox } from "./polar.client";
 
 /**
- * Polar's product for a plan (since 6.37, decision-9): the one its settings name, or one the backend made itself through
+ * Polar's product for a plan (since 7.0, decision-9): the one its settings name, or one the backend made itself through
  * Polar's API, tax inside the price as with the others, and kept in MongoDB under its mode, plan, price, and period. A new
  * price makes a new product; the old one goes on renewing what it sold, and `order.paid` finds the plan in the
  * checkout's metadata either way.

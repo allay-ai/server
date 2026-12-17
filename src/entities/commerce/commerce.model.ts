@@ -1,7 +1,7 @@
 import { Schema, model } from "mongoose";
 
 /**
- * Since 6.37 (TASK-9): what an admin sells beyond the plans. A personal offer is one license's own plan; a promo code
+ * Since 7.0 (TASK-9): what an admin sells beyond the plans. A personal offer is one license's own plan; a promo code
  * lowers a price or gives a budget outright; Polar's products the backend made itself are kept so it makes each once.
  */
 

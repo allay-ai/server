@@ -29,7 +29,7 @@ const SNIPPET_CHARS = 1600;
 
 interface SearchOptions {
   provider?: ByokProvider;
-  /** Since 6.37: a license's tier, whose search model a search without Perplexity takes. */
+  /** Since 7.0: a license's tier, whose search model a search without Perplexity takes. */
   tier?: TierModels;
   platform: string;
   emit: Emit;

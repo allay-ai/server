@@ -2,7 +2,7 @@ import type { PaymentMethod } from "../methods";
 import { type PolarApi, PolarFailure } from "./polar.client";
 
 /**
- * A card through Polar as a payment method (since 6.37). A payment's charge id is Polar's order id, its
+ * A card through Polar as a payment method (since 7.0). A payment's charge id is Polar's order id, its
  * `subscription` Polar's subscription id.
  */
 export const polarMethod = (api: PolarApi): PaymentMethod => ({

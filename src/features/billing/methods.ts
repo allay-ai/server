@@ -1,10 +1,10 @@
 import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
 
-/** How a payment came in: Telegram Stars through the bot, or a card through the card provider (since 6.37). */
+/** How a payment came in: Telegram Stars through the bot, or a card through the card provider (since 7.0). */
 export const PAYMENT_METHODS = ["stars", "card"] as const;
 export type PaymentMethodId = (typeof PAYMENT_METHODS)[number];
 
-/** Payments and subscriptions from before 6.37 carry no method: they're all Stars. */
+/** Payments and subscriptions from before 7.0 carry no method: they're all Stars. */
 export const methodOf = (payment: Pick<PaymentRecord, "method">): PaymentMethodId => (payment.method === "card" ? "card" : "stars");
 
 /**

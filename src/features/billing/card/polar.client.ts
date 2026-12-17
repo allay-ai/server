@@ -1,7 +1,7 @@
 import { settings } from "../../settings/settings";
 
 /**
- * Polar's API (since 6.37): Polar sells card subscriptions as the merchant of record. The backend makes checkouts,
+ * Polar's API (since 7.0): Polar sells card subscriptions as the merchant of record. The backend makes checkouts,
  * stops subscriptions, refunds orders, and reads orders, with an organization access token.
  */
 export interface PolarApi {
@@ -43,7 +43,7 @@ export const polarApi = (token: string, sandbox: boolean, fetcher: (url: string,
   },
 });
 
-/** Whether Polar takes test money: POLAR_MODE (payments.polar.mode), or POLAR_SANDBOX before 6.37. */
+/** Whether Polar takes test money: POLAR_MODE (payments.polar.mode), or POLAR_SANDBOX before 7.0. */
 export const sandbox = () => settings.get("POLAR_MODE") === "sandbox";
 
 /** Polar as the settings set it up: nothing without POLAR_ACCESS_TOKEN, so nothing is sold by card. */

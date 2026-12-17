@@ -55,7 +55,7 @@ export const readGauges = async (sources: GaugeSources): Promise<Readings> => {
         const windows = await windowsOf(sources.licenses, license);
         const quota = quotaOf(windows, now);
         const state = license.revoked_at ? "revoked" : license.blocked_at ? "blocked" : quota.active ? "active" : "inactive";
-        // A license on a trial alone (since 6.37) reads as the plan `trial`.
+        // A license on a trial alone (since 7.0) reads as the plan `trial`.
         const trial = quota.active && windows.filter((g) => g.starts <= now && now < g.ends).every((g) => g.trial);
         const attributes = { plan: license.plan ?? (trial ? "trial" : ""), kind: kindOf(license), state };
         const key = JSON.stringify(attributes);

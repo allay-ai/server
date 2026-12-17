@@ -30,14 +30,14 @@ export interface LicenseDocument {
   /** Refunded and revoked in the admin panel: its key stops working for good, and the server takes a new license. */
   revoked_at?: Date;
   /**
-   * Since 6.37: the trial budget this license runs on, its own or the one of a server it was recognised as. Set once,
+   * Since 7.0: the trial budget this license runs on, its own or the one of a server it was recognised as. Set once,
    * so a license gets one trial; an admin may give it another by hand.
    */
   trial_grant?: string;
-  /** Since 6.37: max-players as /allay link sent it, for recognising the server when it never registered one. */
+  /** Since 7.0: max-players as /allay link sent it, for recognising the server when it never registered one. */
   max_players?: number;
   /**
-   * Since 6.37: the email of whoever pays for it by card, from Polar (decision-7): to move a subscription to a new
+   * Since 7.0: the email of whoever pays for it by card, from Polar (decision-7): to move a subscription to a new
    * license, and for notices the terms or a breach require. Never for marketing, never logged; it goes with the license.
    */
   payer_email?: string;
@@ -78,13 +78,13 @@ export interface GrantDocument {
   spent: number;
   starts: Date;
   ends: Date;
-  /** Since 6.37: a trial budget, which counts against the trials' shared windows; licenses may share one. */
+  /** Since 7.0: a trial budget, which counts against the trials' shared windows; licenses may share one. */
   trial?: boolean;
-  /** Since 6.37: a year's pool, at most `cap` dollars per 30 days from `starts`; `period_spent` counts the 30 days `period`. */
+  /** Since 7.0: a year's pool, at most `cap` dollars per 30 days from `starts`; `period_spent` counts the 30 days `period`. */
   cap?: number;
   period?: number;
   period_spent?: number;
-  /** Since 6.37: the tier it buys (`tiers.ts`); absent is the default tier, Basic. */
+  /** Since 7.0: the tier it buys (`tiers.ts`); absent is the default tier, Basic. */
   tier?: string;
 }
 
@@ -106,13 +106,13 @@ const grantSchema = new Schema<GrantDocument>({
 // The trials' windows read every trial of the last 30 days.
 grantSchema.index({ trial: 1, starts: -1 }, { partialFilterExpression: { trial: true } });
 
-/** A payment: Telegram Stars, or since 6.37 a card. The charge id is what a refund needs. */
+/** A payment: Telegram Stars, or since 7.0 a card. The charge id is what a refund needs. */
 export interface PaymentDocument {
   /** Telegram's charge id for Stars; the card provider's order id for a card. */
   charge_id: string;
   license: string;
   plan: string;
-  /** Since 6.37: `card`; absent for Stars, as every payment before. */
+  /** Since 7.0: `card`; absent for Stars, as every payment before. */
   method?: "card";
   /** Stars paid; 0 for a card. */
   stars: number;

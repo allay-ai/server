@@ -67,7 +67,7 @@ const find = async (billing: Billing, api: PolarApi, email: string, order: strin
 
 /**
  * Someone lost license.key and made a new license: on its pay page they give the email and the order number from a
- * Polar receipt, and the old license's card subscription moves to the new one (since 6.37). Only the payer holds both.
+ * Polar receipt, and the old license's card subscription moves to the new one (since 7.0). Only the payer holds both.
  * The new license takes the old one's payments, its paid windows, the subscription, and the payer's email; the old key
  * stops working, as after a revoke. Renewals then find the new license by the subscription's id. Stars move in the bot.
  */

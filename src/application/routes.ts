@@ -33,9 +33,9 @@ interface Handlers {
   handleMemory: typeof handleMemory;
   handleLicense: typeof handleLicense;
   handleTelegram: typeof handleTelegram;
-  /** Since 6.37: Polar's webhook for card payments. */
+  /** Since 7.0: Polar's webhook for card payments. */
   handlePolar?: typeof handlePolar;
-  /** Since 6.37: the site's pay page by claim code. */
+  /** Since 7.0: the site's pay page by claim code. */
   handlePay?: typeof handlePay;
   handleAdminInit?: typeof handleAdminInit;
   /** Since 6.5; tests that don't touch it leave it out. */
@@ -106,7 +106,7 @@ export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
           "/api/v2/pay/:claim/checkout": h.handlePay(deps),
           "/api/v2/pay/:claim/release": h.handlePay(deps),
           "/api/v2/pay/:claim/transfer": h.handlePay(deps),
-          // Since 6.37: a gift promo code.
+          // Since 7.0: a gift promo code.
           "/api/v2/pay/:claim/redeem": h.handlePay(deps),
         }
       : {}),

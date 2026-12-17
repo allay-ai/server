@@ -85,7 +85,7 @@ export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayD
       },
       limits: newLimits(),
       trials: trialsWith(trialKey, mongoPrints),
-      // Read on each use, so a token saved in the panel sells by card from the next request (since 6.37).
+      // Read on each use, so a token saved in the panel sells by card from the next request (since 7.0).
       get polar() {
         return polarFromSettings(this.net.fetch);
       },

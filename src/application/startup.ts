@@ -5,7 +5,7 @@ import { productionVault } from "../infrastructure/settings/secrets";
 import { configureLog, logger } from "../shared/logging/logger";
 
 /**
- * The first thing every command does (since 6.37): reads allay.toml and its profile into the settings and sets up the
+ * The first thing every command does (since 7.0): reads allay.toml and its profile into the settings and sets up the
  * log. A file that doesn't hold stops the process here, before anything connects, with the key at fault and never a value.
  */
 export const loadStartup = (env: Record<string, string | undefined> = process.env) => {

@@ -3,7 +3,7 @@ import { fail } from "../../shared/lib/error";
 
 /**
  * Where MongoDB lives: MONGODB_URI (database.uri), with MONGODB_PASSWORD (database.password) put in when the address
- * names a user without one, so allay.toml can hold the address and the password stay in the environment (since 6.37).
+ * names a user without one, so allay.toml can hold the address and the password stay in the environment (since 7.0).
  */
 export const mongoUri = () => {
   const uri = settings.startup("MONGODB_URI") || fail("MONGODB_URI (database.uri) is not set")();

@@ -6,7 +6,7 @@ type Texts = {
   short_about: string;
   command_status: string;
   command_start: string;
-  /** Since 6.37. */
+  /** Since 7.0. */
   command_promo: string;
   /** The onboarding: what Allay is and the three steps to a linked server; /start, and any message from an account without one. */
   welcome: string;
@@ -27,7 +27,7 @@ type Texts = {
   pay_button: string;
   invoice_title: Record<BuiltInPlan, string>;
   invoice_description: Record<BuiltInPlan, string>;
-  /** A plan of your own from allay.toml (since 6.37): its invoice says how long, for a server or one player, and whether it renews. */
+  /** A plan of your own from allay.toml (since 7.0): its invoice says how long, for a server or one player, and whether it renews. */
   custom_server: string;
   custom_solo: string;
   custom_renews: string;
@@ -61,15 +61,15 @@ type Texts = {
   taken_paid: string;
   /** A payment for a license that's gone, refunded at once. */
   returned: string;
-  /** Since 6.37: the tiers' headings in the list of plans. */
+  /** Since 7.0: the tiers' headings in the list of plans. */
   tier_basic: string;
   tier_advanced: string;
-  /** Since 6.37: a personal offer an admin made for this license. */
+  /** Since 7.0: a personal offer an admin made for this license. */
   offer_line: string;
   offer_button: string;
   offer_title: string;
   offer_description: string;
-  /** Since 6.37: promo codes, entered with the button or /promo <code>. */
+  /** Since 7.0: promo codes, entered with the button or /promo <code>. */
   promo_button: string;
   promo_ask: string;
   promo_pick: string;

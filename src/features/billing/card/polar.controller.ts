@@ -10,7 +10,7 @@ export const POLAR_WEBHOOK_PATH = "/api/polar/webhook";
 const MAX_BODY = 1_000_000;
 
 /**
- * POST /api/polar/webhook (since 6.37): Polar's events, accepted only when signed with POLAR_WEBHOOK_SECRET
+ * POST /api/polar/webhook (since 7.0): Polar's events, accepted only when signed with POLAR_WEBHOOK_SECRET
  * (Standard Webhooks) within five minutes, each delivery once. Polar takes any 2xx as delivered and retries the
  * rest, so a payment that didn't reach the books answers 500 and comes again.
  */

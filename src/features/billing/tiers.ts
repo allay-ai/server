@@ -3,10 +3,10 @@ import { settings } from "../settings/settings";
 import { DEFAULT_TIER, leftIn } from "./plans";
 
 /**
- * Tiers (since 6.37, decision-9): which models a plan buys. Basic runs on the backend's own models (OPENROUTER_API_MODEL,
+ * Tiers (since 7.0, decision-9): which models a plan buys. Basic runs on the backend's own models (OPENROUTER_API_MODEL,
  * SEARCH_MODEL, OPENROUTER_REASONING_EFFORT), Advanced on a stronger one (TIER_ADVANCED_*), and allay.toml may declare
  * more under `[tiers.<id>]`. A plan names its tier, a budget window keeps it, and a question goes to the best tier
- * that still has money; trials, budgets an admin gives, and everything bought before 6.37 are the default tier's.
+ * that still has money; trials, budgets an admin gives, and everything bought before 7.0 are the default tier's.
  */
 
 export const BUILT_IN_TIERS = ["basic", "advanced"] as const;

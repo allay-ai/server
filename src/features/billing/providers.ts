@@ -1,7 +1,7 @@
 import { settings } from "../settings/settings";
 
 /**
- * The ways of paying (since 6.37), each with its settings under `[payments.<id>]` in allay.toml and its part of a plan
+ * The ways of paying (since 7.0), each with its settings under `[payments.<id>]` in allay.toml and its part of a plan
  * under `[plans.<plan>.<id>]` (PLAN_PARTS). A plan is sold by the providers whose part it has. A new provider is a
  * module for its API, its PLAN_PARTS entry, and a line here; nothing else learns of it.
  */
@@ -18,7 +18,7 @@ export const PROVIDERS: Provider[] = [
 
 export type ProviderId = "stars" | "polar";
 
-/** PAYMENT_PROVIDERS as a list; undefined when it's empty, which means every provider with its keys, as before 6.37. */
+/** PAYMENT_PROVIDERS as a list; undefined when it's empty, which means every provider with its keys, as before 7.0. */
 export const chosenProviders = (): string[] | undefined => {
   const raw = settings.get("PAYMENT_PROVIDERS")?.trim();
   if (!raw) return undefined;

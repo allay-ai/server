@@ -103,7 +103,7 @@ export interface RunOptions {
   /** Called with every cost the run incurs, as it happens: model steps, web searches, the session summary after it. */
   spend?: (usd: number) => void;
   payer?: RunPayer;
-  /** Since 6.37: how much of the paying license's limit is used once the run's costs landed, for `done`. */
+  /** Since 7.0: how much of the paying license's limit is used once the run's costs landed, for `done`. */
   quota?: () => Promise<QuotaNote | undefined>;
 }
 

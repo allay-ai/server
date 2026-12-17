@@ -7,7 +7,7 @@ export type PromoRecord = PromoDocument;
 export type PromoUseRecord = PromoUseDocument;
 
 /**
- * Personal offers, promo codes with their uses, and the Polar products the backend made (since 6.37). MongoDB, next to
+ * Personal offers, promo codes with their uses, and the Polar products the backend made (since 7.0). MongoDB, next to
  * the licenses; tests and local runs use the in-memory one.
  */
 export interface CommerceStore {

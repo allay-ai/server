@@ -406,7 +406,7 @@ const EditDialog = ({ license, onDone }: { license: License; onDone: () => Promi
   );
 };
 
-/** What a license's payments that weren't refunded hold, by way of paying: Stars, and card money by currency (6.37). */
+/** What a license's payments that weren't refunded hold, by way of paying: Stars, and card money by currency (7.0). */
 interface Owed {
   stars: number;
   card: CardOwed[];
@@ -566,17 +566,17 @@ interface LicenseDetail {
     ends: string;
     trial: boolean;
     shared: boolean;
-    /** A year's pool (6.37): at most this per 30 days, and what the current 30 days spent. */
+    /** A year's pool (7.0): at most this per 30 days, and what the current 30 days spent. */
     cap: number | null;
     cap_spent: number | null;
-    /** The tier its money runs questions on (6.37). */
+    /** The tier its money runs questions on (7.0). */
     tier?: string;
   }>;
   /** Admins only: what trials keep about the license's servers. */
   prints: Array<{ at: string; name: string | null; motd: string | null; max_players: number | null; address: boolean }>;
   payments: Payment[];
   servers: ServerSummary[];
-  /** The tiers a hand-given budget or an offer may run on (6.37). */
+  /** The tiers a hand-given budget or an offer may run on (7.0). */
   tiers?: TierOption[];
 }
 

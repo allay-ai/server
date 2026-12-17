@@ -317,14 +317,14 @@
           "minimum": 1,
           "maximum": 100,
           "default": 4,
-          "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 6.37). Environment: HOSTED_CONCURRENT"
+          "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 7.0). Environment: HOSTED_CONCURRENT"
         },
         "concurrent_license": {
           "type": "integer",
           "minimum": 1,
           "maximum": 1000,
           "default": 12,
-          "description": "Questions at once from all the servers of one license together, a network's included (since 6.37). Environment: HOSTED_CONCURRENT_LICENSE"
+          "description": "Questions at once from all the servers of one license together, a network's included (since 7.0). Environment: HOSTED_CONCURRENT_LICENSE"
         },
         "players_per_license": {
           "type": "integer",
@@ -345,7 +345,7 @@
           "minimum": 1,
           "maximum": 10000,
           "default": 5,
-          "description": "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 6.37). Environment: LICENSES_PER_ADDRESS_DAY"
+          "description": "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 7.0). Environment: LICENSES_PER_ADDRESS_DAY"
         }
       }
     },
@@ -369,18 +369,18 @@
               }
             }
           ],
-          "description": "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 6.37. Environment: PAYMENT_PROVIDERS"
+          "description": "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 7.0. Environment: PAYMENT_PROVIDERS"
         },
         "pay_url": {
           "type": "string",
           "pattern": "^https://[^\\s?#]+/$",
           "default": "https://allay.chat/pay/",
-          "description": "The site's pay page that /allay link opens, with the claim code after it (since 6.37). Environment: PAY_URL"
+          "description": "The site's pay page that /allay link opens, with the claim code after it (since 7.0). Environment: PAY_URL"
         },
         "on_site": {
           "type": "boolean",
           "default": true,
-          "description": "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 6.37. Environment: PAY_ON_SITE"
+          "description": "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 7.0. Environment: PAY_ON_SITE"
         },
         "stars": {
           "type": "object",
@@ -446,7 +446,7 @@
           "properties": {
             "access_token": {
               "type": "string",
-              "description": "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 6.37. Environment: POLAR_ACCESS_TOKEN"
+              "description": "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 7.0. Environment: POLAR_ACCESS_TOKEN"
             },
             "webhook_secret": {
               "type": "string",
@@ -459,7 +459,7 @@
                 "sandbox"
               ],
               "default": "live",
-              "description": "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 6.37). Environment: POLAR_MODE"
+              "description": "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 7.0). Environment: POLAR_MODE"
             },
             "organization": {
               "type": "string",
@@ -715,7 +715,7 @@
         },
         "password": {
           "type": "string",
-          "description": "The password for MONGODB_URI's user, when the address holds none (since 6.37). Environment: MONGODB_PASSWORD"
+          "description": "The password for MONGODB_URI's user, when the address holds none (since 7.0). Environment: MONGODB_PASSWORD"
         }
       }
     },
@@ -765,7 +765,7 @@
             "error"
           ],
           "default": "info",
-          "description": "The least important lines the log keeps (since 6.37). Environment: LOG_LEVEL"
+          "description": "The least important lines the log keeps (since 7.0). Environment: LOG_LEVEL"
         },
         "format": {
           "type": "string",
@@ -774,7 +774,7 @@
             "json"
           ],
           "default": "text",
-          "description": "text, or json with one object a line for Loki and the like (since 6.37). Environment: LOG_FORMAT"
+          "description": "text, or json with one object a line for Loki and the like (since 7.0). Environment: LOG_FORMAT"
         }
       }
     },
@@ -1056,7 +1056,7 @@
               "minimum": 0,
               "maximum": 10000,
               "default": 36,
-              "description": "What a year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_YEAR_TOTAL"
+              "description": "What a year's runs may cost in all, in US dollars, open from the first day (since 7.0). Environment: PLAN_YEAR_TOTAL"
             },
             "cap": {
               "type": "number",
@@ -1221,7 +1221,7 @@
               "minimum": 0,
               "maximum": 10000,
               "default": 12,
-              "description": "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_SOLO_YEAR_TOTAL"
+              "description": "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 7.0). Environment: PLAN_SOLO_YEAR_TOTAL"
             },
             "cap": {
               "type": "number",
@@ -1668,7 +1668,7 @@
             "model": {
               "type": "string",
               "default": "~anthropic/claude-sonnet-latest",
-              "description": "The Advanced tier's model, for plans that buy it (since 6.37); Basic is OPENROUTER_API_MODEL. It must support tool calling. Environment: TIER_ADVANCED_MODEL"
+              "description": "The Advanced tier's model, for plans that buy it (since 7.0); Basic is OPENROUTER_API_MODEL. It must support tool calling. Environment: TIER_ADVANCED_MODEL"
             },
             "search_model": {
               "type": "string",
@@ -1689,7 +1689,7 @@
           }
         }
       },
-      "description": "Which models a plan buys (since 6.37)"
+      "description": "Which models a plan buys (since 7.0)"
     },
     "profiles": {
       "type": "object",
@@ -2009,14 +2009,14 @@
                 "minimum": 1,
                 "maximum": 100,
                 "default": 4,
-                "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 6.37). Environment: HOSTED_CONCURRENT"
+                "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 7.0). Environment: HOSTED_CONCURRENT"
               },
               "concurrent_license": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1000,
                 "default": 12,
-                "description": "Questions at once from all the servers of one license together, a network's included (since 6.37). Environment: HOSTED_CONCURRENT_LICENSE"
+                "description": "Questions at once from all the servers of one license together, a network's included (since 7.0). Environment: HOSTED_CONCURRENT_LICENSE"
               },
               "players_per_license": {
                 "type": "integer",
@@ -2037,7 +2037,7 @@
                 "minimum": 1,
                 "maximum": 10000,
                 "default": 5,
-                "description": "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 6.37). Environment: LICENSES_PER_ADDRESS_DAY"
+                "description": "New licenses one address may make in 24 hours (an IPv6 /64 counts as one); 500 an hour from everyone stays the ceiling (since 7.0). Environment: LICENSES_PER_ADDRESS_DAY"
               }
             }
           },
@@ -2061,18 +2061,18 @@
                     }
                   }
                 ],
-                "description": "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 6.37. Environment: PAYMENT_PROVIDERS"
+                "description": "Which ways of paying sell plans, comma-separated: stars, polar; none sells nothing. Empty: each one whose keys are set, as before 7.0. Environment: PAYMENT_PROVIDERS"
               },
               "pay_url": {
                 "type": "string",
                 "pattern": "^https://[^\\s?#]+/$",
                 "default": "https://allay.chat/pay/",
-                "description": "The site's pay page that /allay link opens, with the claim code after it (since 6.37). Environment: PAY_URL"
+                "description": "The site's pay page that /allay link opens, with the claim code after it (since 7.0). Environment: PAY_URL"
               },
               "on_site": {
                 "type": "boolean",
                 "default": true,
-                "description": "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 6.37. Environment: PAY_ON_SITE"
+                "description": "/allay link opens the site's pay page at PAY_URL; off, it opens the bot, as before 7.0. Environment: PAY_ON_SITE"
               },
               "stars": {
                 "type": "object",
@@ -2138,7 +2138,7 @@
                 "properties": {
                   "access_token": {
                     "type": "string",
-                    "description": "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 6.37. Environment: POLAR_ACCESS_TOKEN"
+                    "description": "Polar's organization access token (checkouts:write, subscriptions:write, refunds:write, orders:read); without it nothing is sold by card. Since 7.0. Environment: POLAR_ACCESS_TOKEN"
                   },
                   "webhook_secret": {
                     "type": "string",
@@ -2151,7 +2151,7 @@
                       "sandbox"
                     ],
                     "default": "live",
-                    "description": "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 6.37). Environment: POLAR_MODE"
+                    "description": "live takes real money; sandbox talks to Polar's sandbox (sandbox-api.polar.sh). Replaces POLAR_SANDBOX (since 7.0). Environment: POLAR_MODE"
                   },
                   "organization": {
                     "type": "string",
@@ -2407,7 +2407,7 @@
               },
               "password": {
                 "type": "string",
-                "description": "The password for MONGODB_URI's user, when the address holds none (since 6.37). Environment: MONGODB_PASSWORD"
+                "description": "The password for MONGODB_URI's user, when the address holds none (since 7.0). Environment: MONGODB_PASSWORD"
               }
             }
           },
@@ -2457,7 +2457,7 @@
                   "error"
                 ],
                 "default": "info",
-                "description": "The least important lines the log keeps (since 6.37). Environment: LOG_LEVEL"
+                "description": "The least important lines the log keeps (since 7.0). Environment: LOG_LEVEL"
               },
               "format": {
                 "type": "string",
@@ -2466,7 +2466,7 @@
                   "json"
                 ],
                 "default": "text",
-                "description": "text, or json with one object a line for Loki and the like (since 6.37). Environment: LOG_FORMAT"
+                "description": "text, or json with one object a line for Loki and the like (since 7.0). Environment: LOG_FORMAT"
               }
             }
           },
@@ -2748,7 +2748,7 @@
                     "minimum": 0,
                     "maximum": 10000,
                     "default": 36,
-                    "description": "What a year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_YEAR_TOTAL"
+                    "description": "What a year's runs may cost in all, in US dollars, open from the first day (since 7.0). Environment: PLAN_YEAR_TOTAL"
                   },
                   "cap": {
                     "type": "number",
@@ -2913,7 +2913,7 @@
                     "minimum": 0,
                     "maximum": 10000,
                     "default": 12,
-                    "description": "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 6.37). Environment: PLAN_SOLO_YEAR_TOTAL"
+                    "description": "What a Solo year's runs may cost in all, in US dollars, open from the first day (since 7.0). Environment: PLAN_SOLO_YEAR_TOTAL"
                   },
                   "cap": {
                     "type": "number",
@@ -3360,7 +3360,7 @@
                   "model": {
                     "type": "string",
                     "default": "~anthropic/claude-sonnet-latest",
-                    "description": "The Advanced tier's model, for plans that buy it (since 6.37); Basic is OPENROUTER_API_MODEL. It must support tool calling. Environment: TIER_ADVANCED_MODEL"
+                    "description": "The Advanced tier's model, for plans that buy it (since 7.0); Basic is OPENROUTER_API_MODEL. It must support tool calling. Environment: TIER_ADVANCED_MODEL"
                   },
                   "search_model": {
                     "type": "string",
@@ -3381,7 +3381,7 @@
                 }
               }
             },
-            "description": "Which models a plan buys (since 6.37)"
+            "description": "Which models a plan buys (since 7.0)"
           },
           "extends": {
             "type": "string",

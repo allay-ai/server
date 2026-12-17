@@ -13,7 +13,7 @@ import type { CardSum, Revenue } from "@/lib/types";
 const periodLabel = (period: string, by: "week" | "month") =>
   by === "month" ? new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" }).format(new Date(`${period}-01T00:00:00Z`)) : shortDate(`${period}T00:00:00Z`);
 
-/** Card amounts by currency as one phrase, or null when there are none (Allay Server 6.37). */
+/** Card amounts by currency as one phrase, or null when there are none (Allay Server 7.0). */
 const cardList = (sums: CardSum[] | undefined, field: "paid" | "refunded" | "net") => {
   const shown = (sums ?? []).filter((s) => s[field] !== 0);
   return shown.length ? list(shown.map((s) => money(s[field], s.currency))) : null;
@@ -26,7 +26,7 @@ export const RevenuePage = () => {
   const query = useQuery({ queryKey: ["revenue", range, by], queryFn: () => api<Revenue>(`/billing/revenue?range=${range}&by=${by}`) });
   const data = query.data;
   const series = data?.series ?? [];
-  // Before 6.37 the backend sent no split: every dollar was Stars.
+  // Before 7.0 the backend sent no split: every dollar was Stars.
   const starsUsd = data ? (data.totals.stars_usd ?? data.totals.usd) : 0;
   const refundedBack = data ? [data.totals.refunded ? t("revenue.stars", { stars: number(data.totals.refunded) }) : null, cardList(data.totals.card, "refunded")].filter(Boolean) : [];
   return (

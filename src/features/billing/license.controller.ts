@@ -17,7 +17,7 @@ const bodySchema = z
     name: z.string().max(200).optional(),
     loader: z.enum(LOADERS).optional().catch(undefined),
     side: z.enum(SIDES).optional().catch(undefined),
-    // Since 6.37: server.properties' max-players, for recognising a server that never registered.
+    // Since 7.0: server.properties' max-players, for recognising a server that never registered.
     max_players: z.number().int().min(0).max(1_000_000).optional().catch(undefined),
   })
   .catch({});

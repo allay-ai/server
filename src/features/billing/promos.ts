@@ -7,7 +7,7 @@ import { isOfferPlan } from "./offers";
 import { DEFAULT_TIER, type Plan } from "./plans";
 
 /**
- * Promo codes (since 6.37, TASK-9): a percentage or an amount off a plan's price, or a gift of days and a budget without
+ * Promo codes (since 7.0, TASK-9): a percentage or an amount off a plan's price, or a gift of days and a budget without
  * a payment. An admin makes one code or a batch in the panel, with limits on uses in all and per license, dates, the
  * plans it lowers, and whether a card's renewals keep the discount. The pay page takes `?promo=`, the bot a button
  * and /promo. A card gets Polar's discount by id (decision-9: no code in Polar, so nobody types it past these limits);

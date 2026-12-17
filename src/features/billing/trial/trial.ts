@@ -177,7 +177,7 @@ export const mayStartTrial = async (billing: Billing, license: LicenseRecord, gr
   (await billing.licenses.payments({ license: license.id, limit: 1 })).length === 0;
 
 /**
- * When a license that may still start a trial would get one (since 6.37, for the site's pay page): null when it may
+ * When a license that may still start a trial would get one (since 7.0, for the site's pay page): null when it may
  * not or a trial fits now, else `retry_at` as `TRIAL_BUSY` would say it, null when no trial ever fits the windows.
  * A server recognised as one that had a trial shares that one instead, which only its first question can tell.
  */

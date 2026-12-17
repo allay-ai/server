@@ -10,7 +10,7 @@ const traced = (message: string) => {
 const LEVELS = ["trace", "debug", "info", "warn", "error", "fatal"] as const;
 type Level = (typeof LEVELS)[number];
 
-/** LOG_LEVEL and LOG_FORMAT (since 6.37), set once at start; until then every line from info up, as text. */
+/** LOG_LEVEL and LOG_FORMAT (since 7.0), set once at start; until then every line from info up, as text. */
 const output = { least: 2, json: false };
 
 export const configureLog = (level: string, format: string) => {
