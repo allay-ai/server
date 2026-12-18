@@ -23,8 +23,8 @@ import { releaseAt, releaseSolo } from "./solo";
 import { trialWait } from "./trial/trial";
 
 /**
- * The site's pay page (since 7.0): `https://allay.chat/pay/<claim>/` asks the backend everything it shows, by the
- * claim code /allay link gave an operator. The code in the path is the key, as an export link's token is: it lasts 24
+ * The pay page's API (since 7.0), by the claim code /allay link gave an operator. allay.chat sends
+ * `https://allay.chat/pay/<claim>/` on to the server control panel, which reads the same view through `/api/panel/billing`. The code in the path is the key, as an export link's token is: it lasts 24
  * hours, reading never uses it up, and a new /allay link replaces it. Nothing here shows a secret, the payer's email,
  * a Telegram id, or a server's address, and nothing cancels a subscription: that happens in Polar's customer portal.
  *
