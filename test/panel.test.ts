@@ -234,8 +234,7 @@ describe("the cabinet's billing", () => {
     expect(body.status).toMatchObject({ active: false, blocked: false });
     expect(body.plans.length).toBeGreaterThan(0);
     expect(body.methods).toEqual(["stars"]);
-    // The bot itself: no code is made, and none rides along.
-    expect(body.stars_url).toBe("https://t.me/allay_test_bot");
+    expect(body.stars_url).toBeNull();
     expect(body.in_bot).toBe(false);
     expect(body.expires_at).toBeNull();
     expect(JSON.stringify(body)).not.toContain(h.a.claim_code);
@@ -244,7 +243,7 @@ describe("the cabinet's billing", () => {
   test("a read-only session reads but neither pays nor moves anything; full and payer may", async () => {
     const h = await hosted();
     const viewer = await h.signIn(h.a.license, { role: "view" });
-    for (const path of ["/billing/checkout", "/billing/redeem", "/billing/transfer", "/billing/release"]) {
+    for (const path of ["/billing/checkout", "/billing/redeem", "/billing/transfer", "/billing/release", "/billing/stars"]) {
       expect((await send(h, viewer, path, { plan: "month" })).status).toBe(403);
     }
     const owner = await h.signIn(h.a.license, { role: "full" });
@@ -266,8 +265,23 @@ describe("the cabinet's billing", () => {
     expect((await send(h, cookie, "/billing/release")).status).toBe(409);
     const entries = await h.audit.list({ limit: 20, tenant: `license:${h.a.license_id}` });
     expect(entries.some((e) => e.action.startsWith("panel.billing."))).toBe(false);
-    // No route makes a new claim code: the operator's stays.
-    expect((await h.billing.licenses.byClaim(sha256(h.a.claim_code), h.billing.now()))?.id).toBe(h.a.license_id);
+  });
+
+  test("a Stars link makes a fresh claim code for this server only, and the journal says so", async () => {
+    const h = await hosted();
+    const cookie = await h.signIn(h.a.license, { role: "full" });
+    const made = (await (await send(h, cookie, "/billing/stars")).json()) as any;
+    expect(made.url).toMatch(/^https:\/\/t\.me\/allay_test_bot\?start=[A-Za-z0-9_-]{16}$/);
+    const code = made.url.split("start=")[1];
+    expect((await h.billing.licenses.byClaim(sha256(code), h.billing.now()))?.id).toBe(h.a.license_id);
+    // The old code gave way, as after a new /allay link; the other server's stays.
+    expect(await h.billing.licenses.byClaim(sha256(h.a.claim_code), h.billing.now())).toBeNull();
+    expect((await h.billing.licenses.byClaim(sha256(h.b.claim_code), h.billing.now()))?.id).toBe(h.b.license_id);
+    const entry = (await h.audit.list({ limit: 10, tenant: `license:${h.a.license_id}` })).find((e) => e.action === "panel.billing.stars");
+    expect(entry).toMatchObject({ actor: "panel:console" });
+    expect(JSON.stringify(entry)).not.toContain(code);
+    // A gift code isn't a discount in Stars.
+    expect(((await (await send(h, cookie, "/billing/stars", { promo: "NOPE" })).json()) as any).error.code).toBe("PROMO_INVALID");
   });
 
   test("a card checkout comes back to the cabinet, for the session's license", async () => {
