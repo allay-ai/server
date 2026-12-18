@@ -1,7 +1,7 @@
 import { serve } from "bun";
 import { needsSetup } from "../features/admin/admin";
 import { handleAdmin } from "../features/admin/admin.controller";
-import { adminPages } from "../features/admin/admin.pages";
+import { adminPages, panelPages } from "../features/admin/admin.pages";
 import { handleAdminInit, panelUrl } from "../features/admin/init.controller";
 import { handleServer } from "../features/servers/server.controller";
 import { handleChatHistory } from "../features/chathistory/chathistory.controller";
@@ -90,7 +90,7 @@ const server = serve({
   routes: routes(deps, {
     handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handleMemories, handleMemory, handlePrivacy, handleServer, handleChatHistory,
     handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
-    handleLicense, handleLicenseStars, handleTelegram, handlePolar, handlePay, handleAdminInit, handleAdmin, handlePanel, handlePanelLink, adminPages: adminPages(),
+    handleLicense, handleLicenseStars, handleTelegram, handlePolar, handlePay, handleAdminInit, handleAdmin, handlePanel, handlePanelLink, adminPages: adminPages(), panelPages: panelPages(),
   }),
   error: (error: Error) => {
     logger.error("Server error:", error);

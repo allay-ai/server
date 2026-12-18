@@ -1,0 +1,334 @@
+{
+  "app": {
+    "name": "Allay",
+    "title": "Panel de control del servidor"
+  },
+  "nav": {
+    "overview": "Resumen",
+    "usage": "Uso",
+    "players": "Jugadores",
+    "servers": "Servidores",
+    "license": "Licencia",
+    "sessions": "Accesos"
+  },
+  "layout": {
+    "menu": "Abrir el menú"
+  },
+  "menu": {
+    "theme": "Tema",
+    "themes": {
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Del sistema"
+    },
+    "language": "Idioma",
+    "signOut": "Cerrar sesión"
+  },
+  "languages": {
+    "en": "English",
+    "ru": "Русский",
+    "es": "Español"
+  },
+  "roles": {
+    "full": "Acceso completo",
+    "view": "Solo lectura",
+    "payer": "Pagador"
+  },
+  "issuers": {
+    "console": "la consola",
+    "telegram": "el bot",
+    "claim": "un enlace de pago",
+    "player": "{{name}}",
+    "private": "un jugador privado",
+    "allay": "allay.chat"
+  },
+  "kinds": {
+    "server": "Servidor",
+    "solo": "Solo"
+  },
+  "plans": {
+    "week": "Semana",
+    "month": "Mes",
+    "year": "Año",
+    "solo_week": "Solo semana",
+    "solo_month": "Solo mes",
+    "solo_year": "Solo año",
+    "infinity": "Infinito",
+    "trial": "Prueba",
+    "advanced_month": "Advanced mes",
+    "advanced_year": "Advanced año",
+    "solo_advanced_month": "Solo Advanced mes",
+    "solo_advanced_year": "Solo Advanced año",
+    "topup": "Recarga"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "more": "Mostrar más",
+    "page": "Página {{page}} de {{pages}}",
+    "yes": "Sí",
+    "no": "No",
+    "never": "Nunca",
+    "readOnly": "Puedes mirar, pero no cambiar nada: tu enlace era solo de lectura."
+  },
+  "errors": {
+    "network": "No se pudo conectar con allay.chat. Revisa tu conexión y vuelve a intentarlo."
+  },
+  "apiErrors": {
+    "LINK_INVALID": "Este enlace ya se usó o caducó. Pide uno nuevo con /allay panel.",
+    "RATE_LIMITED": "Demasiados intentos. Espera un poco y vuelve a intentarlo.",
+    "PANEL_CLOSED": "El panel de este servidor está cerrado: su licencia está bloqueada, eliminada o trasladada.",
+    "PANEL_UNAVAILABLE": "Este backend no tiene panel de control del servidor. Un backend propio tiene en su lugar el panel de Allay en /admin.",
+    "SIGNED_OUT": "Cerraste sesión. Abre el panel de nuevo con /allay panel.",
+    "FORBIDDEN": "Tu enlace no permite esto.",
+    "BAD_ORIGIN": "Esta petición no vino del panel. Recarga la página y vuelve a intentarlo.",
+    "NOT_FOUND": "No hay nada así en este servidor.",
+    "UNKNOWN_PLAYER": "Nada de lo guardado en este servidor dice quién es este jugador, así que no hay conversación que borrar.",
+    "PANEL_ERROR": "Algo salió mal en allay.chat. Inténtalo de nuevo en un minuto."
+  },
+  "notFound": {
+    "title": "Aquí no hay nada",
+    "text": "Esta página no existe o se movió.",
+    "home": "Volver al resumen"
+  },
+  "runs": {
+    "results": {
+      "ok": "Respondida",
+      "cancelled": "Cancelada",
+      "error": "Error"
+    },
+    "kinds": {
+      "ask": "Pregunta",
+      "askall": "Pregunta pública",
+      "askx": "Comandos",
+      "task": "Activación de agente",
+      "summary": "Resumen",
+      "telegram": "Telegram"
+    }
+  },
+  "signedOut": {
+    "title": "Panel de control del servidor",
+    "text": "Los jugadores, el uso y la licencia de tu servidor en un solo lugar. Entras con un enlace desde el juego, sin cuenta ni contraseña.",
+    "step1": "En tu servidor, escribe esto en el juego o en la consola:",
+    "step2": "Abre el enlace que te da. Funciona una vez, durante 10 minutos, y solo tú lo ves.",
+    "step3": "Después el panel sigue abierto en este navegador hasta 7 días. Guárdalo en marcadores.",
+    "rights": "En el juego, el comando necesita allay.admin para el acceso completo o allay.panel.view para solo mirar."
+  },
+  "enter": {
+    "title": "Entrando…",
+    "noToken": "Esta dirección no tiene enlace de acceso. Escribe /allay panel en tu servidor para obtener uno nuevo."
+  },
+  "overview": {
+    "plan": "Plan",
+    "byokTitle": "Tu propia clave",
+    "byokText": "Las preguntas usan tu propia clave de OpenRouter, así que el panel muestra lo que cuestan en dólares.",
+    "noPlan": "Sin plan",
+    "trial": "Prueba",
+    "trialEnded": "La prueba terminó",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "used": "{{percent}} del límite usado",
+    "resets": "Se renueva {{when}}",
+    "paidUntil": "Pagado hasta",
+    "renews": "se renueva solo",
+    "ends": "termina sin renovarse",
+    "manage": "Licencia y pagos",
+    "today": "Hoy",
+    "week": "7 días",
+    "month": "30 días",
+    "questions": "Preguntas",
+    "players": "Jugadores",
+    "errors": "Errores",
+    "spend": "Parte del límite",
+    "spendByok": "Gastado con tu clave",
+    "servers": "Servidores",
+    "blocked": "Jugadores bloqueados",
+    "lastQuestion": "Última pregunta",
+    "nothingYet": "Aún no hay preguntas. En cuanto los jugadores le pregunten algo a Allay, aquí aparecerán los números.",
+    "percentHint": "El dinero gastado como parte del límite abierto ahora."
+  },
+  "usage": {
+    "description": "Lo que hizo Allay en tus servidores, día a día, en UTC.",
+    "ranges": {
+      "7": "7 días",
+      "30": "30 días",
+      "90": "90 días"
+    },
+    "questions": "Preguntas",
+    "answered": "Respondidas",
+    "errors": "Errores",
+    "cancelled": "Canceladas",
+    "spend": "Parte del límite",
+    "spendHint": "El gasto de cada día como parte del límite abierto ahora.",
+    "byok": "Gastado con tu clave",
+    "byokHint": "Lo que pagó tu propia clave de OpenRouter, en dólares.",
+    "models": "Modelos",
+    "modelsHint": "Preguntas según el modelo que respondió.",
+    "tools": "Herramientas",
+    "toolsHint": "Cuántas veces Allay usó cada herramienta y cuántas fallaron.",
+    "failed_one": "{{count}} falló",
+    "failed_other": "{{count}} fallaron",
+    "searches": "Búsquedas web",
+    "none": "Todavía no hay nada en este periodo."
+  },
+  "players": {
+    "description": "Todos los que preguntaron a Allay en tus servidores. Los jugadores con privacidad total aparecen solo con su seudónimo.",
+    "privacy": "El panel nunca muestra lo que preguntaron los jugadores, lo que respondió Allay ni lo que recuerda de ellos.",
+    "search": "Buscar por nombre o seudónimo",
+    "all": "Todos",
+    "blocked": "Bloqueados",
+    "columns": {
+      "player": "Jugador",
+      "questions": "Preguntas",
+      "errors": "Errores",
+      "firstSeen": "Primera pregunta",
+      "lastQuestion": "Última pregunta",
+      "blockedAt": "Bloqueado",
+      "by": "Por"
+    },
+    "blockedBadge": "Bloqueado",
+    "none": "Aún no hay jugadores.",
+    "noneFound": "Ningún jugador coincide con la búsqueda.",
+    "noneBlocked": "No hay nadie bloqueado."
+  },
+  "player": {
+    "erased": "borrado",
+    "pseudonym": "Seudónimo",
+    "privateName": "Un jugador privado: su nombre queda oculto.",
+    "op": "Operador",
+    "language": "Idioma",
+    "firstSeen": "Primera pregunta",
+    "lastSeen": "Última pregunta",
+    "questions": "Preguntas",
+    "errors": "Errores",
+    "status": "Estado",
+    "blocked": "Bloqueado en este servidor",
+    "allowed": "Permitido",
+    "servers": "Servidores",
+    "noServers": "Aún no ha preguntado en ningún servidor.",
+    "serverLine": "{{questions}} preguntas · la última {{seen}}",
+    "runs": "Preguntas recientes",
+    "runsHint": "Solo números: el panel nunca muestra lo que se preguntó ni lo que se respondió.",
+    "columns": {
+      "when": "Cuándo",
+      "kind": "Tipo",
+      "server": "Servidor",
+      "model": "Modelo",
+      "tools": "Herramientas",
+      "duration": "Tiempo",
+      "cost": "Coste",
+      "result": "Resultado"
+    },
+    "noRuns": "Aún no hay preguntas.",
+    "actions": {
+      "title": "Acciones",
+      "description": "Actúan solo en tus servidores. Borrar los datos de un jugador queda en manos del propio jugador (/allay forget) y de allay.chat.",
+      "block": "Bloquear",
+      "blockTitle": "¿Bloquear a este jugador?",
+      "blockText": "Allay deja de responderle en tus servidores hasta que lo desbloquees. Los demás servidores no cambian.",
+      "blockDone": "Jugador bloqueado.",
+      "unblock": "Desbloquear",
+      "unblockTitle": "¿Desbloquear a este jugador?",
+      "unblockText": "Allay vuelve a responderle en tus servidores.",
+      "unblockDone": "Jugador desbloqueado.",
+      "reset": "Borrar conversación",
+      "resetTitle": "¿Borrar la conversación de este jugador?",
+      "resetText": "Allay olvida la conversación hasta ahora, como tras un /allay new del propio jugador. Sus recuerdos, lugares y muertes se quedan.",
+      "resetDone": "Conversación borrada."
+    }
+  },
+  "servers": {
+    "description": "Todos los servidores de esta licencia. Una red comparte una licencia y un límite.",
+    "unnamed": "Servidor sin nombre",
+    "none": "Ningún servidor ha preguntado todavía.",
+    "address": "Dirección",
+    "software": "Software",
+    "plugin": "Allay",
+    "loader": "Funciona en",
+    "questions": "Preguntas",
+    "players": "Jugadores",
+    "firstSeen": "Visto por primera vez",
+    "lastSeen": "Visto por última vez",
+    "clear": "Borrar conversación común",
+    "clearAll": "Borrar en todos los servidores",
+    "clearTitle": "¿Borrar la conversación común de este servidor?",
+    "clearAllTitle": "¿Borrar la conversación común en todos los servidores?",
+    "clearText": "Allay olvida las preguntas públicas hechas hasta ahora. Las conversaciones propias de los jugadores, sus recuerdos, lugares y muertes se quedan.",
+    "cleared_one": "Se borró {{count}} conversación.",
+    "cleared_other": "Se borraron {{count}} conversaciones.",
+    "clearedNone": "No había nada que borrar.",
+    "sides": {
+      "server": "servidor",
+      "integrated": "un jugador",
+      "client": "cliente"
+    }
+  },
+  "license": {
+    "description": "Tu plan, su límite y cómo se paga.",
+    "plan": "Plan",
+    "tier": "Nivel",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "blocked": "Bloqueada por allay.chat",
+    "trial": "Prueba",
+    "trialActive": "En curso, hasta el {{date}}",
+    "trialEnded": "Terminada",
+    "trialBusy": "Muchos servidores están probando Allay ahora. La prueba empieza con la primera pregunta {{date}}.",
+    "limit": "Límite usado",
+    "resets": "se renueva",
+    "bonus": "Bono por cambio de plan",
+    "topup": "Recargas",
+    "plus": "+{{percent}}",
+    "paidUntil": "Pagado hasta",
+    "renewal": "Renovación",
+    "renewsCard": "Se renueva solo, con tarjeta",
+    "renewsStars": "Se renueva cada 30 días, con Stars",
+    "renews": "Se renueva solo",
+    "ends": "No se renueva",
+    "lastPayment": "Último pago",
+    "method": "Pagado con",
+    "methods": {
+      "card": "Tarjeta",
+      "stars": "Telegram Stars"
+    },
+    "manage": "Gestionar la suscripción con tarjeta",
+    "manageHint": "Polar, nuestro proveedor de pagos, envía un código de acceso al correo del pagador. Allí cancelas la suscripción o cambias la tarjeta.",
+    "buy": "Para comprar, renovar o cambiar de plan, escribe /allay panel en tu servidor y elígelo en el cofre.",
+    "servers": "Servidores de esta licencia",
+    "solo": "Jugador Solo",
+    "soloBound": "Ya tiene su jugador",
+    "soloFree": "La toma el primer jugador que pregunte",
+    "none": "Aún sin plan"
+  },
+  "sessions": {
+    "description": "Quién tiene este panel abierto y qué se hizo en él.",
+    "open": "Sesiones abiertas",
+    "current": "Este navegador",
+    "signedIn": "Entró {{when}}",
+    "expires": "termina {{when}}",
+    "by": "Enlace de {{who}}",
+    "signOutAll": "Cerrar sesión en todas partes",
+    "signOutAllTitle": "¿Cerrar sesión en todos los navegadores?",
+    "signOutAllText": "Todas las sesiones abiertas de este panel terminan, esta también. Abre el panel de nuevo con /allay panel.",
+    "journal": "Registro",
+    "journalHint": "Accesos y cambios hechos en este panel, los más nuevos primero.",
+    "noEntries": "Todavía nada.",
+    "actor": "Por {{who}}",
+    "actions": {
+      "panel.link": "Enlace de acceso pedido",
+      "panel.enter": "Acceso",
+      "panel.sign_out_all": "Sesiones cerradas en todas partes",
+      "panel.player.block": "Jugador bloqueado",
+      "panel.player.unblock": "Jugador desbloqueado",
+      "panel.player.reset": "Conversación de un jugador borrada",
+      "panel.server.reset": "Conversación común borrada",
+      "panel.billing.redeem": "Código promocional canjeado",
+      "panel.billing.transfer": "Suscripción con tarjeta trasladada aquí",
+      "panel.billing.release": "Licencia Solo liberada",
+      "panel.billing.stars": "Pago con Stars abierto",
+      "panel.billing.restore": "Restauración de Stars pedida en el bot"
+    },
+    "allServers": "todos los servidores"
+  }
+}

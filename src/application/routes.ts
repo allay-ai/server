@@ -61,6 +61,8 @@ interface Handlers {
   handlePanelLink?: typeof handlePanelLink;
   /** The panel's built pages, served at /admin. */
   adminPages?: (req: Request) => Promise<Response>;
+  /** Since 7.0: the same build as the server panel, served at /panel. */
+  panelPages?: (req: Request) => Promise<Response>;
 }
 
 type Route = (req: Request, server: Server<undefined>) => Promise<Response>;
@@ -126,5 +128,6 @@ export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
   return {
     ...Object.fromEntries(Object.entries(api).map(([path, route]) => [path, observed(path, secured(route))])),
     ...(h.adminPages ? { "/admin": h.adminPages, "/admin/*": h.adminPages } : {}),
+    ...(h.panelPages ? { "/panel": h.panelPages, "/panel/*": h.panelPages } : {}),
   };
 };

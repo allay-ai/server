@@ -4,8 +4,14 @@
  */
 const basePath = new URL(document.baseURI).pathname.replace(/\/+$/, "");
 
+/**
+ * Since 7.0 (TASK-2.5): the same build is the server panel when the backend serves it at <prefix>/panel/, with its own
+ * pages, languages, and API (/api/panel, the tenant from the session only).
+ */
+export const PANEL = /\/panel$/.test(basePath);
+
 export const ROUTER_BASE = basePath || "/";
-export const API_BASE = `${basePath.replace(/\/admin$/, "")}/api/admin`;
+export const API_BASE = PANEL ? `${basePath.replace(/\/panel$/, "")}/api/panel` : `${basePath.replace(/\/admin$/, "")}/api/admin`;
 
 export class ApiError extends Error {
   constructor(

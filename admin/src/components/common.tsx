@@ -87,7 +87,8 @@ export const Loading = ({ rows = 4 }: { rows?: number }) => (
 
 export const ErrorBox = ({ error }: { error: unknown }) => {
   const { t } = useTranslation();
-  const message = error instanceof ApiError ? error.message : t("errors.network");
+  // The server panel speaks several languages and words the backend's codes itself; the Allay panel shows its message.
+  const message = error instanceof ApiError ? t(`apiErrors.${error.code}`, { defaultValue: error.message }) : t("errors.network");
   return (
     <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />

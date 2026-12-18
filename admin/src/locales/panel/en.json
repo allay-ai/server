@@ -1,0 +1,334 @@
+{
+  "app": {
+    "name": "Allay",
+    "title": "Server control panel"
+  },
+  "nav": {
+    "overview": "Overview",
+    "usage": "Usage",
+    "players": "Players",
+    "servers": "Servers",
+    "license": "License",
+    "sessions": "Sign-ins"
+  },
+  "layout": {
+    "menu": "Open the menu"
+  },
+  "menu": {
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "language": "Language",
+    "signOut": "Sign out"
+  },
+  "languages": {
+    "en": "English",
+    "ru": "Русский",
+    "es": "Español"
+  },
+  "roles": {
+    "full": "Full access",
+    "view": "View only",
+    "payer": "Payer"
+  },
+  "issuers": {
+    "console": "the console",
+    "telegram": "the bot",
+    "claim": "a pay link",
+    "player": "{{name}}",
+    "private": "a private player",
+    "allay": "allay.chat"
+  },
+  "kinds": {
+    "server": "Server",
+    "solo": "Solo"
+  },
+  "plans": {
+    "week": "Week",
+    "month": "Month",
+    "year": "Year",
+    "solo_week": "Solo week",
+    "solo_month": "Solo month",
+    "solo_year": "Solo year",
+    "infinity": "Infinity",
+    "trial": "Trial",
+    "advanced_month": "Advanced month",
+    "advanced_year": "Advanced year",
+    "solo_advanced_month": "Solo Advanced month",
+    "solo_advanced_year": "Solo Advanced year",
+    "topup": "Top-up"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "previous": "Previous",
+    "next": "Next",
+    "more": "Show more",
+    "page": "Page {{page}} of {{pages}}",
+    "yes": "Yes",
+    "no": "No",
+    "never": "Never",
+    "readOnly": "You can look but not change anything: your link was for viewing only."
+  },
+  "errors": {
+    "network": "Couldn’t reach allay.chat. Check your connection and try again."
+  },
+  "apiErrors": {
+    "LINK_INVALID": "This link was used or has expired. Ask for a new one with /allay panel.",
+    "RATE_LIMITED": "Too many tries. Wait a little and try again.",
+    "PANEL_CLOSED": "This server’s panel is closed: its license is blocked, deleted, or moved.",
+    "PANEL_UNAVAILABLE": "This backend has no server control panel. A self-hosted backend has the Allay panel at /admin instead.",
+    "SIGNED_OUT": "You’re signed out. Open the panel again with /allay panel.",
+    "FORBIDDEN": "Your link doesn’t allow this.",
+    "BAD_ORIGIN": "This request didn’t come from the panel. Reload the page and try again.",
+    "NOT_FOUND": "Nothing like that on this server.",
+    "UNKNOWN_PLAYER": "Nothing kept on this server tells who this player is, so there’s no conversation to clear.",
+    "PANEL_ERROR": "Something went wrong on allay.chat. Try again in a minute."
+  },
+  "notFound": {
+    "title": "Nothing here",
+    "text": "This page doesn’t exist, or it moved.",
+    "home": "Back to the overview"
+  },
+  "runs": {
+    "results": {
+      "ok": "Answered",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    },
+    "kinds": {
+      "ask": "Question",
+      "askall": "Public question",
+      "askx": "Commands",
+      "task": "Agent wake",
+      "summary": "Summary",
+      "telegram": "Telegram"
+    }
+  },
+  "player": {
+    "erased": "erased",
+    "pseudonym": "Pseudonym",
+    "privateName": "A private player: their name stays hidden.",
+    "op": "Operator",
+    "language": "Language",
+    "firstSeen": "First question",
+    "lastSeen": "Last question",
+    "questions": "Questions",
+    "errors": "Errors",
+    "status": "Status",
+    "blocked": "Blocked on this server",
+    "allowed": "Allowed",
+    "servers": "Servers",
+    "noServers": "No questions on any server yet.",
+    "serverLine": "{{questions}} questions · last {{seen}}",
+    "runs": "Recent questions",
+    "runsHint": "Numbers only: the panel never shows what was asked or answered.",
+    "columns": {
+      "when": "When",
+      "kind": "Kind",
+      "server": "Server",
+      "model": "Model",
+      "tools": "Tools",
+      "duration": "Time",
+      "cost": "Cost",
+      "result": "Result"
+    },
+    "noRuns": "No questions yet.",
+    "actions": {
+      "title": "Actions",
+      "description": "Act on this player on your servers only. Erasing a player’s data stays with the player (/allay forget) and allay.chat.",
+      "block": "Block",
+      "blockTitle": "Block this player?",
+      "blockText": "Allay stops answering them on your servers until you unblock them. Other servers aren’t affected.",
+      "blockDone": "Player blocked.",
+      "unblock": "Unblock",
+      "unblockTitle": "Unblock this player?",
+      "unblockText": "Allay answers them on your servers again.",
+      "unblockDone": "Player unblocked.",
+      "reset": "Clear conversation",
+      "resetTitle": "Clear this player’s conversation?",
+      "resetText": "Allay forgets the conversation so far, as after the player’s own /allay new. Their memories, places, and deaths stay.",
+      "resetDone": "Conversation cleared."
+    }
+  },
+  "signedOut": {
+    "title": "Server control panel",
+    "text": "Your server’s players, usage, and license in one place. You sign in with a link from the game, no account or password needed.",
+    "step1": "On your server, type this in the game or in the console:",
+    "step2": "Open the link it gives you. It works once, for 10 minutes, and only you see it.",
+    "step3": "The panel then stays open in this browser for up to 7 days. Bookmark it.",
+    "rights": "In the game, the command needs allay.admin for full access or allay.panel.view to look only."
+  },
+  "enter": {
+    "title": "Signing in…",
+    "noToken": "This address has no sign-in link. Type /allay panel on your server for a new one."
+  },
+  "overview": {
+    "plan": "Plan",
+    "byokTitle": "Your own key",
+    "byokText": "Questions run on your own OpenRouter key, so the panel shows what they cost in dollars.",
+    "noPlan": "No plan",
+    "trial": "Trial",
+    "trialEnded": "The trial is over",
+    "active": "Active",
+    "inactive": "Inactive",
+    "used": "{{percent}} of the limit used",
+    "resets": "Resets {{when}}",
+    "paidUntil": "Paid until",
+    "renews": "Renews by itself",
+    "ends": "Ends without renewing",
+    "manage": "License and payments",
+    "today": "Today",
+    "week": "7 days",
+    "month": "30 days",
+    "questions": "Questions",
+    "players": "Players",
+    "errors": "Errors",
+    "spend": "Share of the limit",
+    "spendByok": "Spent on your key",
+    "servers": "Servers",
+    "blocked": "Blocked players",
+    "lastQuestion": "Last question",
+    "nothingYet": "No questions yet. Once players ask Allay something, numbers show up here.",
+    "percentHint": "Money spent as a share of the limit open now."
+  },
+  "usage": {
+    "description": "What Allay did on your servers, day by day, in UTC.",
+    "ranges": {
+      "7": "7 days",
+      "30": "30 days",
+      "90": "90 days"
+    },
+    "questions": "Questions",
+    "answered": "Answered",
+    "errors": "Errors",
+    "cancelled": "Cancelled",
+    "spend": "Share of the limit",
+    "spendHint": "Each day’s spending as a share of the limit open now.",
+    "byok": "Spent on your key",
+    "byokHint": "What your own OpenRouter key paid, in dollars.",
+    "models": "Models",
+    "modelsHint": "Questions by the model that answered.",
+    "tools": "Tools",
+    "toolsHint": "How often Allay used each tool, with failures.",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "searches": "Web searches",
+    "none": "Nothing in this range yet."
+  },
+  "players": {
+    "description": "Everyone who asked Allay on your servers. Players with full privacy on show by pseudonym only.",
+    "privacy": "The panel never shows what players asked, what Allay answered, or what it remembers.",
+    "search": "Search by name or pseudonym",
+    "all": "All players",
+    "blocked": "Blocked",
+    "columns": {
+      "player": "Player",
+      "questions": "Questions",
+      "errors": "Errors",
+      "firstSeen": "First question",
+      "lastQuestion": "Last question",
+      "blockedAt": "Blocked",
+      "by": "By"
+    },
+    "blockedBadge": "Blocked",
+    "none": "No players yet.",
+    "noneFound": "No player matches this search.",
+    "noneBlocked": "Nobody is blocked."
+  },
+  "servers": {
+    "description": "Every server on this license. A network shares one license and one limit.",
+    "unnamed": "Unnamed server",
+    "none": "No server has asked yet.",
+    "address": "Address",
+    "software": "Software",
+    "plugin": "Allay",
+    "loader": "Runs on",
+    "questions": "Questions",
+    "players": "Players",
+    "firstSeen": "First seen",
+    "lastSeen": "Last seen",
+    "clear": "Clear shared conversation",
+    "clearAll": "Clear on every server",
+    "clearTitle": "Clear this server’s shared conversation?",
+    "clearAllTitle": "Clear the shared conversation on every server?",
+    "clearText": "Allay forgets the public questions asked so far. Players’ own conversations, memories, places, and deaths stay.",
+    "cleared_one": "Cleared {{count}} conversation.",
+    "cleared_other": "Cleared {{count}} conversations.",
+    "clearedNone": "There was nothing to clear.",
+    "sides": {
+      "server": "server",
+      "integrated": "singleplayer",
+      "client": "client"
+    }
+  },
+  "license": {
+    "description": "Your plan, its limit, and how it’s paid.",
+    "plan": "Plan",
+    "tier": "Tier",
+    "active": "Active",
+    "inactive": "Inactive",
+    "blocked": "Blocked by allay.chat",
+    "trial": "Trial",
+    "trialActive": "Running, until {{date}}",
+    "trialEnded": "Over",
+    "trialBusy": "Many servers are trying Allay right now. The trial starts with the first question after {{date}}.",
+    "limit": "Limit used",
+    "resets": "Resets",
+    "bonus": "Bonus from a plan switch",
+    "topup": "Top-ups",
+    "plus": "+{{percent}}",
+    "paidUntil": "Paid until",
+    "renewal": "Renewal",
+    "renewsCard": "Renews by itself, by card",
+    "renewsStars": "Renews every 30 days, in Stars",
+    "renews": "Renews by itself",
+    "ends": "Doesn’t renew",
+    "lastPayment": "Last payment",
+    "method": "Paid by",
+    "methods": {
+      "card": "Card",
+      "stars": "Telegram Stars"
+    },
+    "manage": "Manage the card subscription",
+    "manageHint": "Polar, our payment provider, sends a sign-in code to the payer’s email. You cancel or change the card there.",
+    "buy": "To buy, extend, or switch a plan, type /allay panel on your server and pick it in the chest.",
+    "servers": "Servers on this license",
+    "solo": "Solo player",
+    "soloBound": "Taken by its player",
+    "soloFree": "The first player who asks takes it",
+    "none": "No plan yet"
+  },
+  "sessions": {
+    "description": "Who has this panel open, and what the panel did.",
+    "open": "Open sessions",
+    "current": "This browser",
+    "signedIn": "Signed in {{when}}",
+    "expires": "ends {{when}}",
+    "by": "Link from {{who}}",
+    "signOutAll": "Sign out everywhere",
+    "signOutAllTitle": "Sign out every browser?",
+    "signOutAllText": "Every open session of this panel ends, this one too. Open the panel again with /allay panel.",
+    "journal": "Journal",
+    "journalHint": "Sign-ins and changes made in this panel, newest first.",
+    "noEntries": "Nothing yet.",
+    "actor": "By {{who}}",
+    "actions": {
+      "panel.link": "Asked for a sign-in link",
+      "panel.enter": "Signed in",
+      "panel.sign_out_all": "Signed out everywhere",
+      "panel.player.block": "Blocked a player",
+      "panel.player.unblock": "Unblocked a player",
+      "panel.player.reset": "Cleared a player’s conversation",
+      "panel.server.reset": "Cleared a shared conversation",
+      "panel.billing.redeem": "Redeemed a promo code",
+      "panel.billing.transfer": "Moved a card subscription here",
+      "panel.billing.release": "Released the Solo license",
+      "panel.billing.stars": "Opened a Stars payment",
+      "panel.billing.restore": "Asked to restore Stars in the bot"
+    },
+    "allServers": "every server"
+  }
+}
