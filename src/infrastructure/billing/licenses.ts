@@ -85,6 +85,8 @@ export interface LicenseStore {
   grantById(id: string): Promise<GrantRecord | null>;
   /** Every trial budget that started since [from], for the trials' shared windows. */
   trialGrants(from: Date): Promise<GrantRecord[]>;
+  /** Paid plans' windows (no trials, top-ups, or budgets given by hand) that end in [from, to), at most 500 (since 7.0). */
+  endingGrants(from: Date, to: Date): Promise<GrantRecord[]>;
   /**
    * Records a payment with its windows; false when this charge was already counted. A charge recorded without its
    * windows (the backend failed between the two) gets them now, so Telegram's next delivery finishes the job.
@@ -190,6 +192,10 @@ export const mongoLicenses: LicenseStore = {
   },
   async trialGrants(from) {
     return (await GrantModel.find({ trial: true, starts: { $gte: from } }).lean<GrantRecord[]>()).map(grantRecord);
+  },
+  async endingGrants(from, to) {
+    const query = { ends: { $gte: from, $lt: to }, payment: { $exists: true }, trial: { $ne: true }, topup: { $ne: true } };
+    return (await GrantModel.find(query).sort({ ends: 1 }).limit(500).lean<GrantRecord[]>()).map(grantRecord);
   },
   async pay(payment, grants) {
     try {
@@ -348,6 +354,13 @@ export const memoryLicenses = (): LicenseStore => {
     },
     async trialGrants(from) {
       return grants.filter((g) => g.trial && g.starts >= from).map((g) => ({ ...g }));
+    },
+    async endingGrants(from, to) {
+      return grants
+        .filter((g) => g.payment && !g.trial && !g.topup && g.ends >= from && g.ends < to)
+        .sort((a, b) => a.ends.getTime() - b.ends.getTime())
+        .slice(0, 500)
+        .map((g) => ({ ...g }));
     },
     async pay(payment, windows) {
       const known = payments.get(payment.charge_id);

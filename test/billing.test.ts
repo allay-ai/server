@@ -13,7 +13,7 @@ import { Limiter } from "../src/features/billing/limits";
 import { allocate, planOf, quotaOf, windowsFor } from "../src/features/billing/plans";
 import { handleChat, handleToolResult } from "../src/features/chat/chat.controller";
 import { handleHealth } from "../src/features/health/health.controller";
-import { finishHandovers, handleUpdate } from "../src/features/telegram/telegram.bot";
+import { finishHandovers, handleUpdate, noticeEndings } from "../src/features/telegram/telegram.bot";
 import { book, refundLicense } from "../src/features/billing/payments";
 import type { TelegramApi } from "../src/features/telegram/telegram.client";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
@@ -109,6 +109,10 @@ const hosted = async (model = scripted([[...text("Hello."), finish()]]).model) =
   };
 };
 
+/** A Stars invoice link through the plugin's route (TASK-10.12): since TASK-10.9 the bot sells nothing itself. */
+const stars = (h: Awaited<ReturnType<typeof hosted>>, input: object, headers: Record<string, string> = h.auth) =>
+  fetch(`${h.base}/api/v2/license/stars`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(input) });
+
 describe("plans and quotas", () => {
   const grants = (windows: ReturnType<typeof windowsFor>): GrantRecord[] =>
     windows.map((w, i) => ({ ...w, id: `g${i}`, license: "l", spent: 0 }));
@@ -202,6 +206,33 @@ describe("plans and quotas", () => {
       try {
         await LicenseModel.syncIndexes();
         await keepsHandovers(mongoLicenses);
+      } finally {
+        await mongoose.connection.dropDatabase();
+        await mongoose.disconnect();
+      }
+    });
+  }
+
+  /** Paid plans' windows that end soon, without trials, top-ups, or budgets given by hand (TASK-10.9). */
+  const findsEndings = async (store: LicenseStore) => {
+    const window = (extra: object) => ({ budget: 1, starts: T0, ends: new Date(T0.getTime() + 2 * DAY), ...extra });
+    await store.pay({ charge_id: "e1", license: "l1", plan: "week", stars: 150, at: T0, recurring: false }, [window({})]);
+    await store.pay({ charge_id: "e2", license: "l2", plan: "week", stars: 150, at: T0, recurring: false }, [window({ ends: new Date(T0.getTime() + 9 * DAY) })]);
+    await store.pay({ charge_id: "e3", license: "l3", plan: "topup", stars: 250, at: T0, recurring: false }, [window({ topup: true })]);
+    await store.grant("l4", window({}));
+    await store.grant("l5", window({ trial: true }));
+    const found = await store.endingGrants(T0, new Date(T0.getTime() + 3 * DAY));
+    expect(found.map((g) => g.license)).toEqual(["l1"]);
+    expect(await store.endingGrants(new Date(T0.getTime() + 2 * DAY + 1), new Date(T0.getTime() + 3 * DAY))).toEqual([]);
+  };
+
+  test("the store finds paid plans that end soon", () => findsEndings(memoryLicenses()));
+  if (MONGODB) {
+    test("MongoDB finds paid plans that end soon", async () => {
+      await mongoose.connect(MONGODB);
+      try {
+        await GrantModel.syncIndexes();
+        await findsEndings(mongoLicenses);
       } finally {
         await mongoose.connection.dropDatabase();
         await mongoose.disconnect();
@@ -567,27 +598,23 @@ describe("Solo licenses", () => {
     expect((await readSse(await chat(h.base, { user_id: "player-2" }, h.auth))).at(-1)!.event).toBe("done");
   });
 
-  test("the bot sells a Solo license Solo plans only, and hands it to another player once a while", async () => {
+  test("a Solo license pays Solo plans only, and its payer hands it to another player once a while in the bot", async () => {
     const h = await solo();
     const code = h.made.claim_code;
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${code}`) as any);
     const id = h.made.license_id;
-    expect(h.telegram.last("sendMessage").reply_markup.inline_keyboard.map((row: any) => row[0].callback_data)).toEqual([
-      `buy:solo_week:${id}`, `buy:solo_month:${id}`, `buy:solo_year:${id}`, `buy:solo_advanced_month:${id}`, `buy:solo_advanced_year:${id}`, `promo:${id}`,
-    ]);
     const callback = (data: string) =>
       handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(), message: { chat: { id: 7 } }, data } } as any);
-    // A server's plan isn't for sale to it, and the pre-checkout refuses one too.
-    const invoices = h.telegram.calls.filter((c) => c.method === "createInvoiceLink").length;
-    await callback(`buy:week:${id}`);
-    expect(h.telegram.calls.filter((c) => c.method === "createInvoiceLink")).toHaveLength(invoices);
+    // A server's plan isn't for sale to it: no link, and the pre-checkout refuses one too.
+    expect((await stars(h, { plan: "week" }, h.soloAuth)).status).toBe(409);
     await handleUpdate(h.billing, h.telegram.api, {
       update_id: 4,
       pre_checkout_query: { id: "pc", from: user(), currency: "XTR", total_amount: planOf("week")!.stars, invoice_payload: `week:${id}` },
     } as any);
     expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false });
-    await callback(`buy:solo_month:${id}`);
+    expect((await stars(h, { plan: "solo_month" }, h.soloAuth)).status).toBe(200);
     expect(h.telegram.last("createInvoiceLink")).toMatchObject({ prices: [{ amount: planOf("solo_month")!.stars }], subscription_period: 2592000 });
+    await handleUpdate(h.billing, h.telegram.api, payment("solo_week", id, "charge-s") as any);
 
     await h.billing.licenses.bind(id, "p_00000000000000000000", T0);
     await handleUpdate(h.billing, h.telegram.api, message("/status") as any);
@@ -602,28 +629,23 @@ describe("Solo licenses", () => {
     h.tick(31 * DAY);
     await callback(`release:${id}`);
     expect((await h.billing.licenses.get(id))!.player).toBeUndefined();
-
-    // With Solo plans off again, a Solo license has nothing to buy.
-    delete process.env.SOLO_PLANS;
-    await callback(`plans:${id}`);
-    expect(h.telegram.last("sendMessage").reply_markup).toBeUndefined();
   });
 });
 
 describe("the Telegram bot", () => {
-  test("a claim code ties the server to the account and offers the plans, for as long as it lasts", async () => {
+  test("a claim code ties the server to the account and points to the server panel, for as long as it lasts", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     const license = (await h.billing.licenses.get(h.created.license_id))!;
     expect(license).toMatchObject({ telegram_user_id: 7, telegram_chat_id: 7, language: "en" });
     const sent = h.telegram.calls.filter((c) => c.method === "sendMessage");
     expect(sent[0].params.text).toContain("Moonlands SMP");
-    expect(sent[1].params.reply_markup.inline_keyboard.map((row: any) => row[0].callback_data)).toEqual([
-      `buy:week:${license.id}`, `buy:month:${license.id}`, `buy:year:${license.id}`, `buy:advanced_month:${license.id}`, `buy:advanced_year:${license.id}`, `promo:${license.id}`,
-    ]);
+    // Since TASK-10.9 the bot sells nothing: the one message opens the server panel by the same code.
+    expect(sent).toHaveLength(1);
+    expect(sent[0].params.reply_markup.inline_keyboard).toEqual([[{ text: "Open the server panel", url: `https://allay.chat/pay/${h.code}/` }]]);
     // Since 7.0 opening it doesn't use it up: the site's pay page reads the same code, and the same account may come back.
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
-    expect(h.telegram.calls.filter((c) => c.method === "sendMessage").at(-2)!.params.text).toContain("Moonlands SMP");
+    expect(h.telegram.last("sendMessage").text).toContain("Moonlands SMP");
     // A code past its 24 hours does nothing.
     await h.billing.licenses.update(license.id, { claim_expires: new Date(h.billing.now().getTime() - 1000) });
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`, user(8, "ru")) as any);
@@ -632,21 +654,20 @@ describe("the Telegram bot", () => {
     expect((await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }))).linked).toBe(true);
   });
 
-  test("buying: a Stars invoice, a subscription for the month, a pre-checkout check, and the credit", async () => {
+  test("paying: a Stars invoice by link, a subscription for the month, a pre-checkout check, and the credit", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     const callback = (data: string, from = user()) =>
       handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from, message: { chat: { id: from.id } }, data } } as any);
 
-    await callback(`buy:month:${h.created.license_id}`);
+    expect((await body(stars(h, { plan: "month" }))).url).toStartWith("https://t.me/$invoice");
     const invoice = h.telegram.last("createInvoiceLink");
     expect(invoice).toMatchObject({ currency: "XTR", prices: [{ amount: 500 }], payload: `month:${h.created.license_id}`, subscription_period: 2592000 });
-    expect(h.telegram.last("sendMessage").reply_markup.inline_keyboard[0][0].url).toStartWith("https://t.me/$invoice");
-    await callback(`buy:week:${h.created.license_id}`);
+    await stars(h, { plan: "week" });
     expect(h.telegram.last("createInvoiceLink").subscription_period).toBeUndefined();
 
     // Someone else's button does nothing.
-    await callback(`buy:week:${h.created.license_id}`, user(9));
+    await callback(`stop:${h.created.license_id}`, user(9));
     expect(h.telegram.last("answerCallbackQuery")).toMatchObject({ show_alert: true });
 
     const preCheckout = (amount: number) =>
@@ -749,21 +770,17 @@ describe("the Telegram bot", () => {
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     const press = (data: string) =>
       handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(), message: { chat: { id: 7 } }, data } } as any);
-    const offered = () => h.telegram.last("sendMessage").reply_markup?.inline_keyboard.map((row: any) => row[0].callback_data);
     const id = h.created.license_id;
 
     await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
-    await press(`plans:${id}`);
-    expect(offered()).toEqual([`buy:week:${id}`, `buy:year:${id}`, `buy:advanced_month:${id}`, `buy:advanced_year:${id}`, `promo:${id}`]);
     const invoices = h.telegram.calls.filter((c) => c.method === "createInvoiceLink").length;
-    await press(`buy:month:${id}`);
+    expect((await body(stars(h, { plan: "month" }))).error.code).toBe("PLAN_UNAVAILABLE");
     expect(h.telegram.calls.filter((c) => c.method === "createInvoiceLink")).toHaveLength(invoices);
-    expect(h.telegram.last("sendMessage").text).toContain("can’t be paid");
+    expect((await stars(h, { plan: "week" })).status).toBe(200);
 
     // Once renewal stops, a new subscription is for sale again.
     await press(`stop:${id}`);
-    await press(`plans:${id}`);
-    expect(offered()).toEqual([`buy:week:${id}`, `buy:month:${id}`, `buy:year:${id}`, `buy:advanced_month:${id}`, `buy:advanced_year:${id}`, `promo:${id}`]);
+    expect((await stars(h, { plan: "month" })).status).toBe(200);
   });
 
   test("a switch in Stars: the new plan starts today with the old one's worth as a bonus, and the old renewal stops (TASK-10.5)", async () => {
@@ -777,7 +794,7 @@ describe("the Telegram bot", () => {
     const [month] = await h.billing.licenses.grants(id);
     await h.billing.licenses.charge(month!.id, 2);
 
-    await press(`buy:advanced_month:${id}`);
+    await stars(h, { plan: "advanced_month" });
     expect(h.telegram.last("createInvoiceLink")).toMatchObject({ payload: `advanced_month:${id}`, currency: "XTR", subscription_period: 2_592_000 });
     await handleUpdate(h.billing, h.telegram.api, {
       update_id: 4,
@@ -801,10 +818,8 @@ describe("the Telegram bot", () => {
     expect(answer).toMatchObject({ plan: "advanced_month", tier: "advanced", bonus_percent: 14, renews: true, method: "stars" });
     expect(answer.quota.used_percent).toBe(0);
     // The plan that renews now isn't sold twice; Basic's month is a switch again.
-    await press(`plans:${id}`);
-    const offered = h.telegram.last("sendMessage").reply_markup?.inline_keyboard.map((row: any) => row[0].callback_data);
-    expect(offered).toContain(`buy:month:${id}`);
-    expect(offered).not.toContain(`buy:advanced_month:${id}`);
+    expect((await stars(h, { plan: "month" })).status).toBe(200);
+    expect((await stars(h, { plan: "advanced_month" })).status).toBe(409);
   });
 
   describe("another account opens a fresh code (TASK-10.11)", () => {
@@ -868,12 +883,12 @@ describe("the Telegram bot", () => {
       // The new account manages the server, but the previous payer's subscription stays theirs.
       await handleUpdate(h.billing, h.telegram.api, message("/status", user(8)) as any);
       const buttons = h.telegram.last("sendMessage").reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
-      expect(buttons).toContain(`plans:${h.id}`);
+      expect(buttons).not.toContain(`panel:${h.id}`);
       expect(buttons).not.toContain(`resume:${h.id}`);
       const stops = h.telegram.calls.filter((c) => c.method === "editUserStarSubscription").length;
       await h.press(`resume:${h.id}`);
       expect(h.telegram.calls.filter((c) => c.method === "editUserStarSubscription").length).toBe(stops);
-      expect(h.to(8).at(-1)!.text).toContain("can’t be paid right now");
+      expect(h.to(8).at(-1)!.text).toContain("can’t be done right now");
       expect((await h.billing.licenses.get(h.id))!.renews).toBe(false);
     });
 
@@ -983,7 +998,7 @@ describe("the Telegram bot", () => {
       });
     expect((await post("wrong")).status).toBe(401);
     expect((await post("s3cret")).status).toBe(200);
-    expect(h.telegram.last("sendMessage").text).toContain("/allay link");
+    expect(h.telegram.last("sendMessage").text).toContain("/allay panel");
   });
 
   test("someone who comes to the bot first gets the steps and the download, and any message gets an answer", async () => {
@@ -991,8 +1006,9 @@ describe("the Telegram bot", () => {
     await handleUpdate(h.billing, h.telegram.api, message("/start") as any);
     const welcome = h.telegram.last("sendMessage");
     expect(welcome.text).toContain("1. Install Allay");
-    // Since 7.0 the bot says it takes Stars only, and a card is paid on the site.
-    expect(welcome.text).toContain("only takes Stars");
+    // Since TASK-10.9 paying happens in the server panel, and the bot never mentions a card (decision-10).
+    expect(welcome.text).toContain("Open the server panel");
+    for (const code of ["en", "ru", "es", "pt", "de"]) expect(JSON.stringify(textsOf(code))).not.toMatch(/card|карт|tarjeta|cartão|Karte/i);
     expect(welcome.reply_markup.inline_keyboard[0].map((b: any) => b.url)).toEqual(["https://allay.chat/#install", "https://allay.chat/wiki/plugin/installation/"]);
     await handleUpdate(h.billing, h.telegram.api, message("hello?", user(7, "ru")) as any);
     expect(h.telegram.last("sendMessage").text).toContain("Как начать");
@@ -1026,7 +1042,8 @@ describe("the Telegram bot", () => {
     const card = h.telegram.last("editMessageText");
     expect(card).toMatchObject({ chat_id: 7, message_id: 50 });
     expect(card.text).toContain("⚪️ Not paid");
-    expect(card.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`plans:${second.license_id}`, "list"]);
+    expect(card.text).toContain("run /allay panel in the game");
+    expect(card.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual(["list"]);
     await press("list");
     expect(h.telegram.last("editMessageText").text).toContain("Your servers");
   });
@@ -1056,8 +1073,6 @@ describe("payments from another account", () => {
 });
 
 describe("paying by an invoice link (since 7.0, TASK-10.12)", () => {
-  const stars = (h: Awaited<ReturnType<typeof hosted>>, input: object, headers: Record<string, string> = h.auth) =>
-    fetch(`${h.base}/api/v2/license/stars`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(input) });
 
   test("the plugin gets a link for a plan, and whoever pays it becomes the payer without a code", async () => {
     const h = await hosted();
@@ -1171,7 +1186,7 @@ describe("restoring Stars on a new license (since 7.0)", () => {
     const offer = h.telegram.last("sendMessage");
     expect(offer.text).toContain("Lost license.key");
     expect(offer.text).toContain("Moonlands SMP: paid until");
-    expect(buttons(offer)).toEqual([`restore:${h.old}`, `plans:${h.fresh.license_id}`]);
+    expect(buttons(offer)).toEqual([`restore:${h.old}`]);
 
     await h.callback(`restore:${h.old}`);
     expect(h.telegram.last("sendMessage").text).toStartWith("Done: what you paid for Moonlands SMP now runs on Moonlands Two");
@@ -1189,7 +1204,7 @@ describe("restoring Stars on a new license (since 7.0)", () => {
     expect(h.telegram.last("answerCallbackQuery")).toMatchObject({ show_alert: true });
     // Pressing the move again finds nothing left.
     await h.open();
-    expect(buttons(h.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+    expect(h.telegram.last("sendMessage").text).not.toContain("Lost license.key");
   });
 
   test("a renewal with the old payload books on the new license through moved_to, and a refund still finds it", async () => {
@@ -1225,7 +1240,7 @@ describe("restoring Stars on a new license (since 7.0)", () => {
     const h = await lost();
     // Another account opens the new server's code: it has paid for nothing, so it only sees the plans.
     await h.open(h.fresh.claim_code, user(8));
-    expect(buttons(h.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+    expect(h.telegram.last("sendMessage").text).not.toContain("Lost license.key");
     await h.callback(`restore:${h.old}`, user(8));
     expect(h.telegram.last("answerCallbackQuery")).toMatchObject({ show_alert: true });
     // The payer's button without a fresh claim of the new license by the payer moves nothing either.
@@ -1247,7 +1262,7 @@ describe("restoring Stars on a new license (since 7.0)", () => {
     const other = await lost();
     await handleUpdate(other.billing, other.telegram.api, { update_id: 9, message: { message_id: 9, from: user(), chat: dm(), refunded_payment: { telegram_payment_charge_id: "charge-1" } } } as any);
     await other.open();
-    expect(buttons(other.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+    expect(other.telegram.last("sendMessage").text).not.toContain("Lost license.key");
   });
 
   test("a server paid partly by another account or by card goes to support", async () => {
@@ -1259,9 +1274,9 @@ describe("restoring Stars on a new license (since 7.0)", () => {
       await handleUpdate(h.billing, h.telegram.api, stranger as any);
       await h.open();
       const offer = h.telegram.last("sendMessage");
-      expect(offer.text).toContain("partly by card or from another account");
+      expect(offer.text).toContain("not only with your Stars");
       expect(offer.text).toContain("Support: @allay_support");
-      expect(buttons(offer)).toEqual([`plans:${h.fresh.license_id}`]);
+      expect(buttons(offer)).toEqual([]);
       await h.callback(`restore:${h.old}`);
       expect(h.telegram.last("sendMessage").text).toContain("only support can move it");
       expect((await h.billing.licenses.get(h.old))!.revoked_at).toBeUndefined();
@@ -1316,7 +1331,7 @@ describe("restoring Stars on a new license (since 7.0)", () => {
       // A server's license is no source for a Solo one.
       const server = await createLicense(h.billing, "A server");
       await handleUpdate(h.billing, h.telegram.api, message(`/start ${server.claim_code}`) as any);
-      expect(buttons(h.telegram.last("sendMessage"))[0]).toStartWith("buy:");
+      expect(h.telegram.last("sendMessage").text).not.toContain("Lost license.key");
       await handleUpdate(h.billing, h.telegram.api, message(`/start ${fresh.claim_code}`) as any);
       const callback = () => handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(), message: { chat: { id: 7 } }, data: `restore:${solo.license_id}` } } as any);
       await callback();
@@ -1357,25 +1372,19 @@ description = "Three months of Allay, our biggest pool."
   beforeEach(() => settings.useConfig(loadConfig({ ALLAY_CONFIG_TOML: CONFIG })));
   afterEach(() => settings.useConfig(EMPTY_CONFIG));
 
-  test("listed with its own name, invoiced like a built-in plan, and booked", async () => {
+  test("invoiced with its own name like a built-in plan, and booked", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`, user(7, "ru")) as any);
-    const callback = (data: string) => handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from: user(7, "ru"), message: { chat: { id: 7 } }, data } } as any);
-    await callback(`plans:${h.created.license_id}`);
-    const list = h.telegram.last("sendMessage");
-    expect(list.text).toContain("Pro на месяц — 2500 ⭐");
     // A plan off sale isn't offered.
-    const buttons = list.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
-    const id = h.created.license_id;
-    expect(buttons).toEqual([`buy:week:${id}`, `buy:year:${id}`, `buy:advanced_month:${id}`, `buy:advanced_year:${id}`, `buy:pro_month:${id}`, `buy:pro_quarter:${id}`, `promo:${id}`]);
+    expect((await stars(h, { plan: "month", locale: "ru" })).status).toBe(409);
 
-    await callback(`buy:pro_month:${h.created.license_id}`);
+    await stars(h, { plan: "pro_month", locale: "ru" });
     const invoice = h.telegram.last("createInvoiceLink");
     expect(invoice).toMatchObject({ title: "Allay · Pro на месяц", prices: [{ amount: 2500 }], payload: `pro_month:${h.created.license_id}`, subscription_period: 2592000 });
     expect(invoice.description).toBe("Allay отвечает на вопросы игроков на сервере Moonlands SMP. Срок — 30 дн. Продлевается каждые 30 дней, отключить можно в любой момент.");
 
     // Longer than 30 days: bought once in Stars, with the file's own text.
-    await callback(`buy:pro_quarter:${h.created.license_id}`);
+    await stars(h, { plan: "pro_quarter", locale: "ru" });
     expect(h.telegram.last("createInvoiceLink")).toMatchObject({ title: "Allay · pro_quarter", description: "Three months of Allay, our biggest pool.", prices: [{ amount: 6000 }] });
     expect(h.telegram.last("createInvoiceLink").subscription_period).toBeUndefined();
 
@@ -1392,5 +1401,104 @@ description = "Three months of Allay, our biggest pool."
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     await handleUpdate(h.billing, h.telegram.api, { update_id: 4, pre_checkout_query: { id: "pc", from: user(7), currency: "XTR", total_amount: 500, invoice_payload: `month:${h.created.license_id}` } } as any);
     expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+  });
+});
+
+describe("the bot keeps the Stars things only (since 7.0, TASK-10.9)", () => {
+  /** A server whose month account 7 pays in Stars by subscription. */
+  const subscribed = async () => {
+    const h = await hosted();
+    await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
+    const id: string = h.created.license_id;
+    const update = (state: string, from = user(), payload = `month:${id}`) =>
+      handleUpdate(h.billing, h.telegram.api, { update_id: 7, subscription: { user: from, invoice_payload: payload, state } } as any);
+    const press = (data: string, from = user()) =>
+      handleUpdate(h.billing, h.telegram.api, { update_id: 3, callback_query: { id: "cb", from, message: { chat: { id: from.id } }, data } } as any);
+    return { ...h, id, update, press };
+  };
+
+  test("the card shows the plan and tier, and its payer opens the panel and stops renewal there", async () => {
+    const h = await subscribed();
+    await handleUpdate(h.billing, h.telegram.api, message("/status") as any);
+    const card = h.telegram.last("sendMessage");
+    expect(card.text).toContain("Plan: Month · Basic");
+    expect(card.text).toContain("Renews by itself");
+    expect(card.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`panel:${h.id}`, `stop:${h.id}`, "howto"]);
+    await h.press(`panel:${h.id}`);
+    expect(h.telegram.last("sendMessage").reply_markup.inline_keyboard[0][0].url).toMatch(/enter#[A-Za-z0-9_-]{43}$/);
+    // Anyone else's press is refused before a link is made.
+    const links = h.telegram.calls.filter((c) => c.method === "sendMessage").length;
+    await h.press(`panel:${h.id}`, user(9));
+    expect(h.telegram.last("answerCallbackQuery")).toMatchObject({ show_alert: true });
+    expect(h.telegram.calls.filter((c) => c.method === "sendMessage")).toHaveLength(links);
+  });
+
+  test("Telegram's subscription updates: cancelled, resumed, and a failed renewal the payer hears about", async () => {
+    const h = await subscribed();
+    await h.update("canceled");
+    expect(await h.billing.licenses.get(h.id)).toMatchObject({ renews: false });
+    await h.update("active");
+    expect(await h.billing.licenses.get(h.id)).toMatchObject({ renews: true });
+    expect((await h.billing.licenses.get(h.id))!.stopped_at).toBeUndefined();
+    // Another account, or another plan's payload, names no subscription of this license.
+    await h.update("canceled", user(9));
+    await h.update("canceled", user(), `week:${h.id}`);
+    await h.update("canceled", user(), `month:nope`);
+    expect(await h.billing.licenses.get(h.id)).toMatchObject({ renews: true });
+
+    const sent = h.telegram.calls.filter((c) => c.method === "sendMessage").length;
+    await h.update("failed");
+    expect(await h.billing.licenses.get(h.id)).toMatchObject({ renews: false });
+    expect(h.telegram.calls.filter((c) => c.method === "sendMessage")).toHaveLength(sent + 1);
+    const notice = h.telegram.last("sendMessage");
+    expect(notice).toMatchObject({ chat_id: 7 });
+    expect(notice.text).toContain("didn’t go through");
+    expect(notice.text).toContain("November 13, 2026");
+    expect(notice.reply_markup.inline_keyboard[0][0].callback_data).toBe(`panel:${h.id}`);
+    // A renewal that goes through after all turns it back on.
+    h.tick(30 * DAY);
+    await h.pay("month", "charge-2", { is_recurring: true });
+    expect(await h.billing.licenses.get(h.id)).toMatchObject({ renews: true });
+  });
+
+  test("a subscription moved to a new license is found through moved_to", async () => {
+    const h = await subscribed();
+    const fresh = await createLicense(h.billing, "Moonlands Two");
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${fresh.claim_code}`) as any);
+    await h.press(`restore:${h.id}`);
+    expect((await h.billing.licenses.get(h.id))!.moved_to).toBe(fresh.license_id);
+    await h.update("canceled");
+    expect(await h.billing.licenses.get(fresh.license_id)).toMatchObject({ renews: false });
+  });
+
+  test("a plan that ends without renewing: its payer in Stars hears it once, three days before", async () => {
+    const h = await hosted();
+    await h.pay("week", "charge-w");
+    const id = h.created.license_id;
+    const notices = () => h.telegram.calls.filter((c) => c.method === "sendMessage" && c.params.text.includes("doesn’t renew by itself"));
+    h.tick(3 * DAY);
+    expect(await noticeEndings(h.billing)).toBe(0);
+    h.tick(1 * DAY + 60_000);
+    expect(await noticeEndings(h.billing)).toBe(1);
+    expect(notices().at(-1)!.params).toMatchObject({ chat_id: 7 });
+    expect(notices().at(-1)!.params.text).toContain("October 21, 2026");
+    expect(await noticeEndings(h.billing)).toBe(0);
+    // Another week moves the end: the new end gets its own notice.
+    await h.pay("week", "charge-w2");
+    h.tick(7 * DAY);
+    expect(await noticeEndings(h.billing)).toBe(1);
+    expect(notices()).toHaveLength(2);
+
+    // A month that renews, or a server nobody pays in Stars, hears nothing.
+    const other = await hosted();
+    await other.pay("month", "charge-m", { is_recurring: true, is_first_recurring: true });
+    other.tick(28 * DAY);
+    expect(await noticeEndings(other.billing)).toBe(0);
+    await other.billing.licenses.update(other.created.license_id, { renews: false });
+    expect(await noticeEndings(other.billing)).toBe(1);
+    const given = await hosted();
+    await given.billing.licenses.update(given.created.license_id, { telegram_user_id: 7, telegram_chat_id: 7 });
+    await given.billing.licenses.grant(given.created.license_id, { budget: 1, starts: given.billing.now(), ends: new Date(given.billing.now().getTime() + DAY) });
+    expect(await noticeEndings(given.billing)).toBe(0);
   });
 });

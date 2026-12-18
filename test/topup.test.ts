@@ -13,6 +13,7 @@ import { moveLicense } from "../src/features/billing/transfer";
 import { settings } from "../src/features/settings/settings";
 import { handleUpdate } from "../src/features/telegram/telegram.bot";
 import type { TelegramApi } from "../src/features/telegram/telegram.client";
+import { topupAllowed, topupInvoice } from "../src/features/telegram/telegram.invoices";
 import { testBilling } from "./helpers";
 import type { AllayDeps } from "../src/agent/allay";
 import { handlePay } from "../src/features/billing/pay.controller";
@@ -95,11 +96,13 @@ const setup = async () => {
 };
 
 describe("top-ups (TASK-10.6, decision-10)", () => {
-  test("Stars: the button makes an invoice, a paid top-up opens a year on the plan's tier, and the plan's end stays", async () => {
+  test("Stars: the invoice link, a paid top-up opens a year on the plan's tier, and the plan's end stays", async () => {
     const s = await setup();
     await s.pay("month");
     const before = await quotaFor(s.billing, await s.license());
-    await s.update({ callback_query: { id: "cb", from: { id: 7, language_code: "en" }, message: { chat: { id: 7 } }, data: `topup:${s.id}:500` } });
+    // The link the panel and the plugin get (TASK-10.12); the bot's own button went with TASK-10.9.
+    expect(await topupAllowed(s.billing, await s.license(), 500)).toBe(true);
+    await topupInvoice(s.billing.bot.api!, "en", await s.license(), 500);
     expect(s.telegram.find((c) => c.method === "createInvoiceLink")!.params).toMatchObject({ payload: `topup:${s.id}:500`, currency: "XTR", prices: [{ amount: 500 }] });
     expect(s.telegram.find((c) => c.method === "createInvoiceLink")!.params.subscription_period).toBeUndefined();
     expect(await s.starsTopup(500, "t1")).toBe(true);

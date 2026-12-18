@@ -1,6 +1,7 @@
 import { record } from "../admin/admin";
 import { type Door, checkout, read, redeem, release, transfer } from "../billing/pay.controller";
 import { starsInvoice } from "../billing/stars.controller";
+import { restoreLink } from "../telegram/telegram.restore";
 import { settings } from "../settings/settings";
 import type { PanelContext, PanelRoute } from "./panel.http";
 
@@ -15,6 +16,7 @@ import type { PanelContext, PanelRoute } from "./panel.http";
  * - POST /api/panel/billing/checkout `{ plan | topup, locale?, promo? }`: a Polar checkout, back to the cabinet when paid
  * - POST /api/panel/billing/redeem `{ promo }`, /transfer `{ email, order }`, /release: as on the pay page
  * - POST /api/panel/billing/stars `{ plan, promo?, locale? }` or `{ topup: <stars>, locale? }`: a Stars invoice link (`starsInvoice`)
+ * - POST /api/panel/billing/restore: a one-time link into the bot that moves Stars from a lost license here (TASK-10.9), full only
  */
 
 /** The cabinet's door: checkouts come back to the panel, and no claim code rides along. */
@@ -65,5 +67,13 @@ export const billingRoutes: PanelRoute[] = [
     path: "/billing/stars",
     access: "billing",
     handle: async (ctx) => audited(ctx, "panel.billing.stars", await starsInvoice(ctx.deps, ctx.license!, ctx.req, ctx.server)),
+  },
+  {
+    // Since TASK-10.9: the operator's way to the bot's Stars restore, which a claim code was before. Only the full role:
+    // whoever opens the link ties the server to their Telegram account.
+    method: "POST",
+    path: "/billing/restore",
+    access: "full",
+    handle: async (ctx) => audited(ctx, "panel.billing.restore", await restoreLink(ctx.deps.billing, ctx.license!)),
   },
 ];

@@ -308,6 +308,48 @@ describe("the cabinet's billing", () => {
     expect(calls.length).toBe(before);
   });
 
+  test("“Restore in the bot” gives the full role a one-time link that moves Stars from a lost license (TASK-10.9)", async () => {
+    const h = await hosted();
+    const owner = await h.signIn(h.a.license, { role: "full" });
+    expect(((await (await send(h, owner, "/billing/restore")).json()) as any).error.code).toBe("STARS_OFF");
+    const calls: any[] = [];
+    h.billing.bot.api = {
+      async call<T>(method: string, params: Record<string, unknown> = {}) {
+        calls.push({ method, params });
+        return true as T;
+      },
+    };
+    h.billing.bot.username = "allay_test_bot";
+    // Sunlands lost its key: account 7 paid its month in Stars.
+    const from = { id: 7, language_code: "en" };
+    await handleUpdate(h.billing, h.billing.bot.api, {
+      update_id: 1,
+      message: { message_id: 1, from, chat: { id: 7, type: "private" }, successful_payment: { currency: "XTR", total_amount: 500, invoice_payload: `month:${h.b.license_id}`, telegram_payment_charge_id: "c-1", is_recurring: true, is_first_recurring: true } },
+    } as any);
+    // Only the full role: whoever opens the link ties the server to their Telegram account.
+    const viewer = await h.signIn(h.a.license, { role: "view" });
+    const made = await issueLink(h.billing, { tenant: `license:${h.a.license_id}`, role: "payer", issuer: "telegram" });
+    const payer = (await h.enter(made.url.split("#")[1]!)).headers.get("Set-Cookie")!.split(";")[0]!;
+    for (const cookie of [viewer, payer]) expect((await send(h, cookie, "/billing/restore")).status).toBe(403);
+
+    const link = (await (await send(h, owner, "/billing/restore")).json()) as any;
+    expect(link.url).toMatch(/^https:\/\/t\.me\/allay_test_bot\?start=[A-Za-z0-9_-]{43}$/);
+    const entry = (await h.audit.list({ limit: 10, tenant: `license:${h.a.license_id}` })).find((e) => e.action === "panel.billing.restore");
+    expect(entry).toMatchObject({ actor: "panel:console" });
+    const token = link.url.split("start=")[1];
+    const say = (text: string) => handleUpdate(h.billing, h.billing.bot.api!, { update_id: 2, message: { message_id: 2, from, chat: { id: 7, type: "private" }, text } } as any);
+    await say(`/start ${token}`);
+    const offer = calls.filter((c) => c.method === "sendMessage").at(-1)!.params;
+    expect(offer.text).toContain("Lost license.key");
+    expect(offer.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`restore:${h.b.license_id}`]);
+    await handleUpdate(h.billing, h.billing.bot.api, { update_id: 3, callback_query: { id: "cb", from, message: { chat: { id: 7 } }, data: `restore:${h.b.license_id}` } } as any);
+    expect((await h.billing.licenses.get(h.b.license_id))!.moved_to).toBe(h.a.license_id);
+    expect((await h.billing.licenses.get(h.a.license_id))!).toMatchObject({ telegram_user_id: 7, subscription_charge_id: "c-1" });
+    // The token works once.
+    await say(`/start ${token}`);
+    expect(calls.filter((c) => c.method === "sendMessage").at(-1)!.params.text).toContain("expired");
+  });
+
   test("a card checkout comes back to the cabinet, for the session's license", async () => {
     const h = await hosted();
     const calls: any[] = [];

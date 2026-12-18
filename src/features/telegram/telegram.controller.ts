@@ -9,7 +9,8 @@ import { LANGUAGE_CODES, textsOf } from "./telegram.texts";
 
 export const WEBHOOK_PATH = "/api/telegram/webhook";
 
-const ALLOWED_UPDATES = ["message", "callback_query", "pre_checkout_query"];
+/** `subscription` since 7.0 (Bot API 10.2): a Stars subscription cancelled, re-enabled, or failed (TASK-10.9). */
+const ALLOWED_UPDATES = ["message", "callback_query", "pre_checkout_query", "subscription"];
 
 const same = (a: string, b: string) => {
   const x = Buffer.from(a);
@@ -47,7 +48,6 @@ const describe = async (api: TelegramApi) => {
       commands: [
         { command: "status", description: t.command_status },
         { command: "start", description: t.command_start },
-        { command: "promo", description: t.command_promo },
         { command: "panel", description: t.command_panel },
       ],
       ...language,

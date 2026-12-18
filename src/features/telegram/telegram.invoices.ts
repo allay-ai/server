@@ -13,7 +13,7 @@ import { fill, languageOf, textsOf } from "./telegram.texts";
 /**
  * Stars invoices as links (since 7.0): `createInvoiceLink` makes a link that opens Telegram's payment form at once,
  * without a talk with the bot. The bot's buttons used them first; since TASK-10.12 (decision-11) the server's cabinet
- * and the plugin ask for the same links, so a server pays in Stars without a claim code. Pre-checkout checks every
+ * and the plugin ask for the same links, so a server pays in Stars without a claim code, and since TASK-10.9 only they do. Pre-checkout checks every
  * payload again, since a link can be kept or forwarded.
  */
 
@@ -46,7 +46,7 @@ export const invoice = async (api: TelegramApi, language: string, license: Licen
 
 /**
  * A top-up's invoice (since 7.0, TASK-10.6): [stars] once, payload `topup:<license>:<stars>`, which pre-checkout checks
- * again. The bot's screen for it comes with the server's card in TASK-10.9; the `topup:<license>:<stars>` button makes it.
+ * again. The server panel and the plugin ask for it (`billing/stars.controller.ts`); the bot sells nothing since TASK-10.9.
  */
 export const topupInvoice = (api: TelegramApi, language: string, license: LicenseRecord, stars: number) => {
   const t = textsOf(language);

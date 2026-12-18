@@ -54,6 +54,8 @@ export interface LicenseDocument {
    * agrees or after HANDOVER_DAYS from `at` without an answer; until then the license stays the payer's.
    */
   handover?: { to: number; chat: number; language: string; at: Date };
+  /** Since 7.0 (TASK-10.9): the end of the paid period whose payer in Stars heard it was near, so they hear it once. */
+  ending_noticed?: Date;
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -84,6 +86,7 @@ const licenseSchema = new Schema<LicenseDocument>({
   moved_at: Date,
   moved_by: { type: Number, index: { sparse: true } },
   handover: { type: { to: Number, chat: Number, language: String, at: Date }, default: undefined, _id: false },
+  ending_noticed: Date,
 });
 
 // The hourly look for hand-overs nobody answered.
@@ -129,6 +132,8 @@ const grantSchema = new Schema<GrantDocument>({
   topup: Boolean,
 });
 
+// The hourly look for paid plans that end soon (TASK-10.9).
+grantSchema.index({ ends: 1 });
 // The trials' windows read every trial of the last 30 days.
 grantSchema.index({ trial: 1, starts: -1 }, { partialFilterExpression: { trial: true } });
 

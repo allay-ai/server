@@ -59,6 +59,11 @@ export interface Update {
     message?: { message_id?: number; chat: { id: number } };
     data?: string;
   };
+  /**
+   * Since 7.0 (Bot API 10.2): a Stars subscription's payer cancelled or re-enabled it, or a renewal's charge failed.
+   * Telegram names it by the payer and the invoice's payload only.
+   */
+  subscription?: { user: TelegramUser; invoice_payload: string; state: "canceled" | "active" | "failed" | string };
   pre_checkout_query?: {
     id: string;
     from: TelegramUser;

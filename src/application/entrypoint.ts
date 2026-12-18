@@ -12,7 +12,7 @@ import { handleLicense } from "../features/billing/license.controller";
 import { handleLicenseStars } from "../features/billing/stars.controller";
 import { handleHealth } from "../features/health/health.controller";
 import { handleTelegram, startTelegram, watchTelegram } from "../features/telegram/telegram.controller";
-import { finishHandovers } from "../features/telegram/telegram.bot";
+import { finishHandovers, noticeEndings } from "../features/telegram/telegram.bot";
 import { handlePolar } from "../features/billing/card/polar.controller";
 import { handlePay } from "../features/billing/pay.controller";
 import { handlePanel, handlePanelLink } from "../features/panel/panel.controller";
@@ -101,10 +101,14 @@ const server = serve({
 logger.info(deps.billing.enabled ? "Billing is on: servers pay with a subscription or bring their own key" : "Billing is off (SELFHOSTED): everyone runs on this backend's key");
 await startTelegram(deps.billing).catch((error) => logger.error(`The Telegram bot didn't start: ${String(error)}`));
 watchTelegram(deps.billing);
-// Hand-overs a payer didn't answer in HANDOVER_DAYS go through (TASK-10.11); hourly is close enough for days.
+// Hand-overs a payer didn't answer in HANDOVER_DAYS go through (TASK-10.11), and payers in Stars hear that a plan
+// ends soon (TASK-10.9); hourly is close enough for days.
 if (deps.billing.enabled) {
-  const handovers = () => finishHandovers(deps.billing).catch((error) => logger.warn(`Couldn't finish hand-overs: ${String(error)}`));
-  setInterval(handovers, 3_600_000).unref();
+  const hourly = async () => {
+    await finishHandovers(deps.billing).catch((error) => logger.warn(`Couldn't finish hand-overs: ${String(error)}`));
+    await noticeEndings(deps.billing).catch((error) => logger.warn(`Couldn't tell payers their plans end: ${String(error)}`));
+  };
+  setInterval(hourly, 3_600_000).unref();
 }
 
 // A hosted backend has no /allay init: its first admin comes from a code only the operator sees, in this log.

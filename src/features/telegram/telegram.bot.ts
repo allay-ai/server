@@ -2,20 +2,19 @@ import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
 import { type Billing, quotaFor, serverName, sha256 } from "../billing/billing";
 import { accountOf } from "../billing/account";
-import { type BuiltInPlan, type Plan, customName, kindOf, planOf, soloOn, starPlans } from "../billing/plans";
-import { isOfferPlan, offersFor, planFor, resolvePlan } from "../billing/offers";
-import { checkPromo, countUse, redeemGift, starsWith } from "../billing/promos";
-import { tierName, tierOf, tiers } from "../billing/tiers";
-import type { PromoRecord } from "../../infrastructure/billing/commerce";
-import { sells } from "../billing/providers";
+import { type BuiltInPlan, type Plan, customName, kindOf, planOf, soloOn } from "../billing/plans";
+import { planFor, resolvePlan } from "../billing/offers";
+import { checkPromo, countUse } from "../billing/promos";
+import { tierName, tierOf } from "../billing/tiers";
 import { methodOf } from "../billing/methods";
 import { releaseSolo } from "../billing/solo";
-import { alongside, book, bookTopup, refundPayment, stopRenewal, unbook } from "../billing/payments";
+import { book, bookTopup, refundPayment, servingLicense, stopRenewal, unbook } from "../billing/payments";
 import { TOPUP_PLAN, starTopupUsd } from "../billing/topups";
 import { limitOf } from "../billing/account";
 import { MoveRefused, moveLicense } from "../billing/transfer";
 import { issueLink } from "../panel/panel";
-import { invoice, priceOf, topupAllowed, topupInvoice } from "./telegram.invoices";
+import { priceOf, topupAllowed } from "./telegram.invoices";
+import { RESTORE_TOKEN, takeRestore } from "./telegram.restore";
 import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
 import { settings } from "../settings/settings";
 import { PLAN_NAMES, dateIn, fill, languageOf, textsOf } from "./telegram.texts";
@@ -44,9 +43,6 @@ const onboarding = (api: TelegramApi, chat: number, language: string, hasServers
   return say(api, chat, t.welcome, buttons);
 };
 
-/** A license buys the plans of its kind with a price in Stars; Solo ones only while SOLO_PLANS is on, none while PAYMENT_PROVIDERS leaves Stars out. */
-const forSale = (license: LicenseRecord): Plan[] => (!sells("stars") || (kindOf(license) === "solo" && !soloOn()) ? [] : starPlans(kindOf(license)));
-
 /**
  * Whether [plan] may be paid for [license] at pre-checkout: a plan of its kind with a price in Stars, on sale or not, so
  * a subscription to a plan taken off sale (or bought before Stars were turned off) still renews. A personal offer only
@@ -56,136 +52,58 @@ const payable = async (billing: Billing, license: LicenseRecord, plan: Plan) =>
   plan.kind === kindOf(license) && plan.stars !== null && (kindOf(license) !== "solo" || soloOn()) && (await planFor(billing, license, plan));
 
 /** A plan's name in the bot: its text for a built-in one, the name allay.toml or the offer gives one of your own. */
-const nameOf = (language: string, plan: Plan, form: "button" | "list" = "button") =>
-  plan.custom ? customName(plan, languageOf(language)) : form === "list" ? textsOf(language).plan[plan.id as BuiltInPlan] : PLAN_NAMES[languageOf(language)][plan.id as BuiltInPlan];
+const nameOf = (language: string, plan: Plan) =>
+  plan.custom ? customName(plan, languageOf(language)) : PLAN_NAMES[languageOf(language)][plan.id as BuiltInPlan];
 
 /**
- * What the bot offers [license] now: no second subscription to the plan that renews, since Telegram would charge both.
- * Another plan is a switch (TASK-10.5), whose payment ends the running subscription. Pre-checkout doesn't ask this, so
- * the running subscription's renewals pass.
+ * Since 7.0 (TASK-10.9, decision-11) the bot sells nothing itself: plans, switches, top-ups, and promo codes live in
+ * the server panel, and Stars open there as invoice links. The bot keeps what needs Telegram: restoring Stars on a new
+ * license, the payer's own subscription, hand-overs, notices, and /panel for whoever pays in Stars.
  */
-const offered = async (billing: Billing, license: LicenseRecord): Promise<Plan[]> => {
-  // The license's personal offers first (since 7.0), then the plans, each tier after the one below it.
-  const offers = forSale(license).length ? (await offersFor(billing, license)).filter((plan) => plan.stars !== null) : [];
-  const all = [...offers, ...forSale(license)];
-  const second = await Promise.all(all.map((plan) => (plan.subscription ? alongside(billing, license, plan) : false)));
-  return all.filter((_, i) => !second[i]);
-};
-
-/**
- * Promo codes in the bot (since 7.0). A code someone entered stays with their account and that license for an hour,
- * and the plans, the buttons, and the invoice use it. In memory, as the backend runs as one instance: a restart only
- * means entering it again.
- */
-const PROMO_TTL = 3_600_000;
-const entered = new Map<string, { code: string; at: number }>();
-/** Accounts that pressed “Enter a promo code” and owe the code in their next message, with the license it's for. */
-const awaiting = new Map<number, { license: string; at: number }>();
-/** A code /promo got from an account with several servers, until it picks one. */
-const picking = new Map<number, { code: string; at: number }>();
-
-const fresh = <T extends { at: number }>(entry: T | undefined, now: number) => (entry && now - entry.at < PROMO_TTL ? entry : undefined);
 const prune = (now: number) => {
-  for (const map of [entered, awaiting, picking, restoring, asking] as Array<Map<unknown, { at: number }>>) {
-    if (map.size > 10_000) for (const [key, value] of map) if (now - value.at >= PROMO_TTL) map.delete(key);
+  for (const map of [restoring, asking, opened] as Array<Map<unknown, { at: number }>>) {
+    if (map.size > 10_000) for (const [key, value] of map) if (now - value.at >= ASK_TTL) map.delete(key);
   }
 };
 
-/** The discount code an account entered for a license and that still works, or nothing. */
-const promoFor = async (billing: Billing, user: number, license: LicenseRecord): Promise<PromoRecord | undefined> => {
-  const code = fresh(entered.get(`${user}:${license.id}`), billing.now().getTime())?.code;
-  if (!code) return undefined;
-  const checked = await checkPromo(billing, code, license);
-  return checked.ok && checked.promo.kind !== "gift" ? checked.promo : undefined;
+/** Whether [user] paid for [license] in Stars, nothing refunded, and still holds it in the bot: /panel's rule. */
+const paysInStars = async (billing: Billing, license: LicenseRecord, user: number) => {
+  if (license.revoked_at || license.blocked_at || license.telegram_user_id !== user) return false;
+  const payments = await billing.licenses.payments({ license: license.id, limit: 1000 });
+  return payments.some((p) => methodOf(p) === "stars" && p.telegram_user_id === user && !p.refunded_at);
 };
 
-const planButtons = (language: string, license: LicenseRecord, offer: Plan[], promo?: PromoRecord): Button[][] => [
-  ...offer.map((plan) => [
-    {
-      text: isOfferPlan(plan.id)
-        ? fill(textsOf(language).offer_button, { stars: priceOf(plan) })
-        : fill(textsOf(language).plan_button, { plan: nameOf(language, plan), stars: priceOf(plan, promo) }),
-      callback_data: `buy:${plan.id}:${license.id}`,
-    },
-  ]),
-  [{ text: textsOf(language).promo_button, callback_data: `promo:${license.id}` }],
-];
+/** The server panel's button: a one-time link with the payer's role for whoever pays in Stars (TASK-10.7). */
+const panelButton = (language: string, license: LicenseRecord): Button => ({ text: textsOf(language).panel_button, callback_data: `panel:${license.id}` });
 
-/** The heading of a tier in the list: Basic's and Advanced's own lines, a tier of your own by its name. */
-const tierHeading = (language: string, id: string) => {
-  const t = textsOf(language);
-  return id === "basic" ? t.tier_basic : id === "advanced" ? t.tier_advanced : tierName(tierOf(id), languageOf(language));
-};
-
-const planList = (language: string, offer: Plan[], promo?: PromoRecord) => {
-  const t = textsOf(language);
-  const contact = settings.get("SUPPORT_CONTACT")?.trim();
-  const price = (plan: Plan) => {
-    const now = priceOf(plan, promo);
-    return now !== plan.stars ? fill(t.price_promo, { stars: now, old: plan.stars ?? 0 }) : `${now} ⭐`;
-  };
-  const offers = offer.filter((plan) => isOfferPlan(plan.id));
-  const rest = offer.filter((plan) => !isOfferPlan(plan.id));
-  // Plans by tier, Basic first; a heading only when there's more than one tier to tell apart.
-  const sold = tiers().filter((tier) => rest.some((plan) => plan.tier === tier.id));
-  const lines = sold.flatMap((tier, i) => [
-    ...(sold.length > 1 ? [...(i ? [""] : []), tierHeading(language, tier.id)] : []),
-    ...rest.filter((plan) => plan.tier === tier.id).map((plan) => `• ${nameOf(language, plan, "list")} — ${price(plan)}`),
-  ]);
-  const personal = offers.map((plan) => fill(t.offer_line, { tier: tierName(tierOf(plan.tier), languageOf(language)), days: plan.days, stars: priceOf(plan) }));
-  return [
-    t.plans,
-    "",
-    ...(personal.length ? [...personal, ""] : []),
-    ...lines,
-    ...(promo ? ["", fill(t.promo_applied, { code: promo.code })] : []),
-    ...(contact ? ["", fill(t.more, { contact })] : []),
-  ].join("\n");
-};
-
-const showPlans = async (billing: Billing, api: TelegramApi, chat: number, language: string, license: LicenseRecord, user?: number) => {
-  const offer = await offered(billing, license);
-  const promo = user !== undefined ? await promoFor(billing, user, license) : undefined;
-  return offer.length ? say(api, chat, `${planList(language, offer, promo)}`, planButtons(language, license, offer, promo)) : say(api, chat, `⚠️ ${textsOf(language).unavailable}`);
-};
-
-/**
- * A code someone entered for [license]: a gift adds its days and budget at once, a discount stays for an hour and
- * shows the plans with it. A few tries an hour per account, so codes aren't guessed one by one.
- */
-const applyPromo = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, license: LicenseRecord, raw: string) => {
-  const language = languageOf(from.language_code);
-  const t = textsOf(language);
-  const now = billing.now().getTime();
-  prune(now);
-  const take = billing.limits.promos.take(`telegram:${from.id}`, now);
-  if (!take.ok) return say(api, chat, `⚠️ ${t.promo_bad}`);
+/** The `panel:<license>` button: a fresh link each time, since one lasts 10 minutes and opens once. */
+const openPanel = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, license: LicenseRecord) => {
+  const t = textsOf(languageOf(from.language_code));
+  if (!(await paysInStars(billing, license, from.id))) return say(api, chat, t.panel_none);
+  const take = billing.limits.panelLinks.take(license.id, billing.now().getTime());
+  if (!take.ok) return say(api, chat, `⚠️ ${t.panel_later}`);
   take.release();
-  const checked = await checkPromo(billing, raw, license);
-  if (!checked.ok) return say(api, chat, `⚠️ ${t.promo_bad}`);
-  const { promo } = checked;
-  if (promo.kind === "gift") {
-    const done = await redeemGift(billing, promo.code, license);
-    if (!done.ok) return say(api, chat, `⚠️ ${t.promo_bad}`);
-    const tier = tierName(tierOf(promo.gift?.tier), languageOf(language));
-    return say(api, chat, fill(t.promo_gift, { code: promo.code, days: promo.gift?.days ?? 0, tier, server: serverName(license) }), [[{ text: t.servers_button, callback_data: "list" }]]);
-  }
-  entered.set(`${from.id}:${license.id}`, { code: promo.code, at: now });
-  return showPlans(billing, api, chat, language, license, from.id);
+  const link = await issueLink(billing, { tenant: `license:${license.id}`, role: "payer", issuer: "telegram" });
+  return say(api, chat, t.panel_links, [[{ text: serverName(license).slice(0, 64), url: link.url }]]);
 };
 
 /**
- * /start <claim code>: ties the server to this Telegram account and offers the plans. Since 7.0 a promo code may follow
- * the claim code's 16 characters, when the pay page sends someone here with one.
+ * /start <claim code>, from plugins before 7.0 and the pay page's Stars button: ties the server to this Telegram
+ * account for restoring Stars and hand-overs, and points to the server panel, where paying happens since TASK-10.9.
+ * Whatever follows the code's 16 characters (a promo code the old pay page sent) is ignored: the panel takes codes.
  */
 const claim = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, start: string) => {
-  const language = languageOf(from.language_code);
-  const t = textsOf(language);
-  const code = start.slice(0, 16);
-  const promo = start.slice(16);
+  const t = textsOf(languageOf(from.language_code));
+  // Since TASK-10.9 the server panel's “Restore in the bot” sends a one-time token instead (`telegram.restore.ts`).
+  const restoring = RESTORE_TOKEN.test(start);
+  const code = restoring ? undefined : start.slice(0, 16);
   // Since 7.0 the code isn't used up here: the site's pay page reads the same one for its 24 hours.
-  const license = await billing.licenses.byClaim(sha256(code), billing.now());
-  if (!license || license.revoked_at) return say(api, chat, `⌛ ${t.claim_failed}`);
+  const found = code ? await billing.licenses.byClaim(sha256(code), billing.now()) : await licenseOf(billing, takeRestore(billing, start));
+  const license = found && !found.revoked_at && (code || !found.blocked_at) ? found : null;
+  if (!license) return say(api, chat, `⌛ ${t.claim_failed}`);
+  // How long this account may go on with what it opened: the code's own end, or the token's 15 minutes of a restore.
+  const until = code ? (license.claim_expires ?? billing.now()) : new Date(billing.now().getTime() + RESTORE_TTL);
+  opened.set(from.id, { license: license.id, at: billing.now().getTime(), until });
   // The code came from an operator's /allay link: it proves access to the server, not that this account pays for it.
   // While the previous account's own Stars hold the server, the new one only sees it and may ask for it (TASK-10.11).
   const previous = license.telegram_user_id;
@@ -193,22 +111,40 @@ const claim = async (billing: Billing, api: TelegramApi, chat: number, from: Tel
     if (await holds(billing, license, previous)) return viewOnly(billing, api, chat, from, license);
     await handOver(billing, api, license);
   }
-  return take(billing, api, chat, from, license, promo);
+  return take(billing, api, chat, from, license, code);
 };
 
-/** Ties [license] to this account and goes on as a claim does: a promo code, a restore, or the plans. */
-const take = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, license: LicenseRecord, promo = "") => {
+const licenseOf = async (billing: Billing, id: string | null) => (id ? billing.licenses.get(id) : null);
+
+/**
+ * The server each account opened last by a claim code or a restore token, and until when that counts: the restore
+ * offer and the hand-over request work only while it does, so a newer /allay link or an old token ends them.
+ */
+const opened = new Map<number, { license: string; at: number; until: Date }>();
+const openedNow = (billing: Billing, user: number, license: string) => {
+  const entry = opened.get(user);
+  return !!entry && entry.license === license && entry.until > billing.now();
+};
+
+/**
+ * Ties [license] to this account, then offers a restore when this account paid for another server, and otherwise the
+ * server's card. With the claim [code] in hand the panel's button opens the site's page by that code, which an
+ * operator's code opens with the full role anyway; without one, the card's own button decides.
+ */
+const take = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, license: LicenseRecord, code?: string) => {
   const language = languageOf(from.language_code);
   const t = textsOf(language);
   const moved = license.telegram_user_id !== from.id;
   await billing.licenses.update(license.id, { telegram_user_id: from.id, telegram_chat_id: chat, language, ...(moved ? { handover: undefined } : {}) });
   logger.info(`License ${license.id} claimed in Telegram`);
-  await say(api, chat, `${fill(t.claimed, { server: serverName(license) })}`);
-  const claimed = { ...license, telegram_user_id: from.id };
-  if (promo) return applyPromo(billing, api, chat, from, claimed, promo);
+  const claimed = { ...license, telegram_user_id: from.id, telegram_chat_id: chat, language };
+  const door: Button[][] = code ? [[{ text: t.panel_button, url: `${settings.get("PAY_URL")}${code}/` }]] : [];
+  await say(api, chat, fill(t.claimed, { server: serverName(license) }), door.length ? door : undefined);
   const sources = await sourcesFor(billing, from.id, claimed);
   if (sources.length) return offerRestore(billing, api, chat, from, claimed, sources);
-  return showPlans(billing, api, chat, language, claimed, from.id);
+  if (code) return;
+  const one = card(language, await cardOf(billing, claimed, from.id), false);
+  return say(api, chat, one.text, one.buttons);
 };
 
 /**
@@ -267,7 +203,6 @@ const offerRestore = (billing: Billing, api: TelegramApi, chat: number, from: Te
   const buttons: Button[][] = sources
     .filter((s) => !s.mixed)
     .map((s) => [{ text: fill(t.restore_button, { server: serverName(s.license) }).slice(0, 64), callback_data: `restore:${s.license.id}` }]);
-  buttons.push([{ text: t.restore_plans_button, callback_data: `plans:${to.id}` }]);
   return say(api, chat, lines.join("\n"), buttons);
 };
 
@@ -278,8 +213,8 @@ const restore = async (billing: Billing, api: TelegramApi, chat: number, from: T
   const now = billing.now();
   const wanted = restoring.get(from.id);
   const to = wanted && now.getTime() - wanted.at < RESTORE_TTL ? await billing.licenses.get(wanted.license) : null;
-  // The new license is still this account's, and its code from /allay link still works.
-  if (!to || to.revoked_at || to.telegram_user_id !== from.id || !to.claim_hash || !to.claim_expires || to.claim_expires <= now) {
+  // The new license is still this account's, and what opened it (a code from /allay link or the panel's token) still counts.
+  if (!to || to.revoked_at || to.telegram_user_id !== from.id || !openedNow(billing, from.id, to.id)) {
     return say(api, chat, `⌛ ${t.restore_expired}`);
   }
   const found = (await sourcesFor(billing, from.id, to)).find((s) => s.license.id === source.id);
@@ -358,7 +293,7 @@ const viewOnly = async (billing: Billing, api: TelegramApi, chat: number, from: 
   const language = languageOf(from.language_code);
   const t = textsOf(language);
   asking.set(from.id, { license: license.id, at: billing.now().getTime() });
-  const view = card(language, { license, quota: (await accountOf(billing, license)).quota, mine: false }, false).text;
+  const view = card(language, { ...(await cardOf(billing, license, from.id)), mine: false, payer: false }, false).text;
   const mine = license.handover?.to === from.id ? license.handover : undefined;
   if (mine) return say(api, chat, [view, "", fill(t.handover_asked, { server: serverName(license), date: dateIn(language, dueOf(mine.at)) })].join("\n"));
   return say(api, chat, [view, "", fill(t.handover_view, { server: serverName(license), date: dateIn(language, dueOf(billing.now())) })].join("\n"), [
@@ -373,7 +308,7 @@ const askHandover = async (billing: Billing, api: TelegramApi, chat: number, fro
   const now = billing.now();
   const wanted = asking.get(from.id);
   const license = wanted && wanted.license === licenseId && now.getTime() - wanted.at < ASK_TTL ? await billing.licenses.get(licenseId) : null;
-  if (!license || license.revoked_at || license.blocked_at || !license.claim_expires || license.claim_expires <= now) return say(api, chat, `⌛ ${t.claim_failed}`);
+  if (!license || license.revoked_at || license.blocked_at || !openedNow(billing, from.id, license.id)) return say(api, chat, `⌛ ${t.claim_failed}`);
   const payer = license.telegram_user_id;
   // The payer's Stars ran out or it's this account's already: the server is free to take.
   if (payer === undefined || payer === from.id || !(await holds(billing, license, payer))) {
@@ -462,27 +397,40 @@ export const finishHandovers = async (billing: Billing) => {
   return done;
 };
 
-/** [mine]: the license's subscription is this account's own Stars, which only its payer stops or resumes. */
-type Card = { license: LicenseRecord; quota: Awaited<ReturnType<typeof quotaFor>>; mine: boolean };
+/**
+ * [mine]: the license's subscription is this account's own Stars, which only its payer stops or resumes. [payer]: this
+ * account paid for it in Stars and gets the panel's link here, as /panel gives it.
+ */
+type Card = { license: LicenseRecord; quota: Awaited<ReturnType<typeof quotaFor>>; tier: string | null; mine: boolean; payer: boolean };
+
+const cardOf = async (billing: Billing, license: LicenseRecord, user: number): Promise<Card> => {
+  // The same account the plugin and the site read (TASK-10.4); the bot sells nothing, so no country.
+  const account = await accountOf(billing, license);
+  return { license, quota: account.quota, tier: account.tier, mine: !!(await ownSubscription(billing, license, user)), payer: await paysInStars(billing, license, user) };
+};
 
 const cardsOf = async (billing: Billing, from: TelegramUser): Promise<Card[]> => {
   const licenses = (await billing.licenses.ofTelegram(from.id)).filter((l) => !l.revoked_at);
-  // The same account the plugin and the site read (TASK-10.4); the bot sells Stars only, so no country.
-  return Promise.all(
-    licenses.map(async (license) => ({ license, quota: (await accountOf(billing, license)).quota, mine: !!(await ownSubscription(billing, license, from.id)) })),
-  );
+  return Promise.all(licenses.map((license) => cardOf(billing, license, from.id)));
 };
 
 /** 🟢 paid with limit left, 🔴 paid but spent, ⚪️ not paid. */
 const mark = ({ quota }: Card) => (!quota.active || !quota.paidUntil ? "⚪️" : quota.remaining > 0 ? "🟢" : "🔴");
 
-/** One server: its state, its limit, and what can be done with it. */
-const card = (language: string, { license, quota, mine }: Card, back: boolean) => {
+/**
+ * One server: its plan and tier, its state, its limit, and what the bot can do with it. Paying is the panel's: the
+ * payer in Stars opens it from here, anyone else from the game.
+ */
+const card = (language: string, { license, quota, tier, mine, payer }: Card, back: boolean) => {
   const t = textsOf(language);
   const lines = [`${serverName(license)}`, ""];
   if (!quota.active || !quota.paidUntil) {
     lines.push(`⚪️ ${t.status_inactive}`);
   } else {
+    const plan = license.plan ? planOf(license.plan) : undefined;
+    const tierLine = tier ? tierName(tierOf(tier), languageOf(language)) : undefined;
+    const named = [plan ? nameOf(language, plan) : undefined, tierLine].filter(Boolean).join(" · ");
+    if (named) lines.push(fill(t.status_plan, { plan: named }));
     lines.push(`🟢 ${fill(t.status_active, { date: dateIn(language, quota.paidUntil) })}`);
     lines.push(
       quota.remaining > 0 && quota.resetsAt
@@ -492,7 +440,9 @@ const card = (language: string, { license, quota, mine }: Card, back: boolean) =
     if (license.renews) lines.push(`${t.status_renews}`);
   }
   if (kindOf(license) === "solo") lines.push(`${license.player ? t.status_solo_bound : t.status_solo_free}`);
-  const buttons: Button[][] = [[{ text: t.renew_button, callback_data: `plans:${license.id}` }]];
+  if (!payer) lines.push("", t.status_pay_in_game);
+  const buttons: Button[][] = [];
+  if (payer) buttons.push([panelButton(language, license)]);
   if (mine && quota.active) {
     buttons.push([
       license.renews
@@ -528,6 +478,9 @@ const status = async (billing: Billing, api: TelegramApi, chat: number, from: Te
   return show(api, chat, message, lines.join("\n"), buttons);
 };
 
+/** The bot's menus before TASK-10.9: plans, a plan, a top-up, and promo codes. */
+const LEGACY = new Set(["plans", "buy", "topup", "promo", "promofor"]);
+
 const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["callback_query"]>) => {
   const language = languageOf(query.from.language_code);
   const t = textsOf(language);
@@ -552,35 +505,14 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
   await api.call("answerCallbackQuery", { callback_query_id: query.id });
 
   if (action === "server") {
-    const one = card(language, { license, quota: (await accountOf(billing, license)).quota, mine: !!(await ownSubscription(billing, license, query.from.id)) }, true);
+    const one = card(language, await cardOf(billing, license, query.from.id), true);
     return show(api, chat, query.message?.message_id, one.text, one.buttons);
   }
-  if (action === "plans") return showPlans(billing, api, chat, language, license, query.from.id);
-  if (action === "buy") {
-    const plan = a ? await resolvePlan(billing, a) : undefined;
-    if (!plan || !(await offered(billing, license)).some((p) => p.id === plan.id)) return say(api, chat, `⚠️ ${t.unavailable}`);
-    // The code entered for this license, where it lowers this plan.
-    const entered = await promoFor(billing, query.from.id, license);
-    const promo = entered && starsWith(plan, entered) !== null ? entered : undefined;
-    const link = await invoice(api, language, license, plan, promo);
-    return say(api, chat, `${t.invoice_ready}`, [[{ text: fill(t.pay_button, { stars: priceOf(plan, promo) }), url: link }]]);
-  }
-  // Since 7.0: the next message is a promo code for this license; or the code /promo got goes to the server picked.
-  if (action === "promo") {
-    awaiting.set(query.from.id, { license: license.id, at: billing.now().getTime() });
-    return api.call("sendMessage", { chat_id: chat, text: t.promo_ask, reply_markup: { force_reply: true } });
-  }
-  if (action === "promofor") {
-    const wanted = fresh(picking.get(query.from.id), billing.now().getTime());
-    picking.delete(query.from.id);
-    if (!wanted) return say(api, chat, t.promo_ask);
-    return applyPromo(billing, api, chat, query.from, license, wanted.code);
-  }
-  if (action === "topup") {
-    const stars = Number(b);
-    if (!(await topupAllowed(billing, license, stars))) return say(api, chat, `⚠️ ${t.unavailable}`);
-    const link = await topupInvoice(api, language, license, stars);
-    return say(api, chat, `${t.invoice_ready}`, [[{ text: fill(t.pay_button, { stars }), url: link }]]);
+  if (action === "panel") return openPanel(billing, api, chat, query.from, license);
+  // Buttons of the bot's old menus in chats from before TASK-10.9: the server's card, which says where paying went.
+  if (LEGACY.has(action ?? "")) {
+    const one = card(language, await cardOf(billing, license, query.from.id), false);
+    return say(api, chat, `${t.moved_to_panel}\n\n${one.text}`, one.buttons);
   }
   if (action === "release") return release(billing, api, chat, language, license);
   if (action === "restore") return restore(billing, api, chat, query.from, license);
@@ -746,6 +678,7 @@ const refund = async (billing: Billing, api: TelegramApi, chat: number, from: Te
 
 /** One update from the webhook or from polling. */
 export const handleUpdate = async (billing: Billing, api: TelegramApi, update: Update): Promise<void> => {
+  if (update.subscription) return subscriptionUpdated(billing, api, update.subscription);
   if (update.pre_checkout_query) return preCheckout(billing, api, update.pre_checkout_query);
   if (update.callback_query) return void (await callback(billing, api, update.callback_query));
   const message = update.message;
@@ -759,6 +692,7 @@ export const handleUpdate = async (billing: Billing, api: TelegramApi, update: U
   const language = languageOf(message.from.language_code);
   const t = textsOf(language);
   const hasServers = async () => (await billing.licenses.ofTelegram(message.from!.id)).some((l) => !l.revoked_at);
+  prune(billing.now().getTime());
   switch (command?.[1]) {
     case "start":
       if (command[2]) return void (await claim(billing, api, chat, message.from, command[2]));
@@ -768,19 +702,11 @@ export const handleUpdate = async (billing: Billing, api: TelegramApi, update: U
     case "refund":
       if (command[2]) return void (await refund(billing, api, chat, message.from, command[2]));
       return;
-    case "promo":
-      return void (await promoCommand(billing, api, chat, message.from, command[2]));
     case "panel":
       return void (await panelCommand(billing, api, chat, message.from));
     default: {
-      // The code someone owes after “Enter a promo code” (since 7.0).
-      const waiting = fresh(awaiting.get(message.from.id), billing.now().getTime());
-      if (waiting && !command) {
-        awaiting.delete(message.from.id);
-        const license = await billing.licenses.get(waiting.license);
-        if (license && !license.revoked_at && license.telegram_user_id === message.from.id) return void (await applyPromo(billing, api, chat, message.from, license, message.text));
-      }
-      // Anything else: the steps for someone who came here first, the way to their servers for the rest.
+      // Anything else, /promo from before TASK-10.9 too: the steps for someone who came here first, the way to their
+      // servers for the rest.
       if (!(await hasServers())) return void (await onboarding(api, chat, language, false));
       return void (await say(api, chat, t.chatter, [
         [{ text: t.servers_button, callback_data: "list" }],
@@ -788,6 +714,71 @@ export const handleUpdate = async (billing: Billing, api: TelegramApi, update: U
       ]));
     }
   }
+};
+
+/**
+ * A Stars subscription changed in Telegram (Bot API 10.2, `BotSubscriptionUpdated`, since TASK-10.9): its payer
+ * cancelled or resumed it in Telegram's settings, or a renewal's charge failed. Telegram names it by the payer and the
+ * invoice's payload only, so it counts when that's the license's current subscription, paid by that account, for the
+ * plan the payload names; the license follows `moved_to` as a renewal does. A failure stops `renews` and tells the
+ * payer; a later renewal that goes through turns it on again in `book()`.
+ */
+const subscriptionUpdated = async (billing: Billing, api: TelegramApi, update: NonNullable<Update["subscription"]>) => {
+  const [planId, licenseId] = update.invoice_payload.split(":");
+  if (!planId || !licenseId || planId === TOPUP_PLAN) return;
+  const license = await servingLicense(billing, licenseId);
+  const payment = license ? await ownSubscription(billing, license, update.user.id) : null;
+  if (!license || !payment || license.revoked_at) return;
+  if (payment.plan !== planId) return;
+  if (update.state === "active") {
+    await billing.licenses.update(license.id, { renews: true, stopped_at: undefined });
+    logger.info(`License ${license.id}: its Stars subscription renews again`);
+    return;
+  }
+  if (update.state !== "canceled" && update.state !== "failed") return;
+  if (license.renews) await billing.licenses.update(license.id, { renews: false, stopped_at: billing.now() });
+  logger.info(`License ${license.id}: its Stars subscription ${update.state === "failed" ? "failed to renew" : "was cancelled in Telegram"}`);
+  if (update.state !== "failed") return;
+  const language = license.language ?? languageOf(update.user.language_code);
+  const t = textsOf(language);
+  const quota = await quotaFor(billing, license);
+  const text = quota.active && quota.paidUntil
+    ? fill(t.renew_failed, { server: serverName(license), date: dateIn(language, quota.paidUntil) })
+    : fill(t.renew_failed_ended, { server: serverName(license) });
+  await say(api, license.telegram_chat_id ?? update.user.id, `⚠️ ${text}`, [[panelButton(language, license)]]).catch(() => undefined);
+};
+
+/** How long before a paid plan ends without renewing its payer in Stars hears it. */
+const ENDING_NOTICE = 3 * DAY;
+
+/**
+ * Plans that end within ENDING_NOTICE and don't renew (a week, a year in Stars, a stopped month): the account that
+ * pays for the server in Stars and still holds it hears it once per end (`ending_noticed`), with the panel's button.
+ * Card payers and servers someone else took over hear nothing here. The backend looks every hour.
+ */
+export const noticeEndings = async (billing: Billing) => {
+  const api = billing.bot.api;
+  if (!api) return 0;
+  const now = billing.now();
+  const soon = new Date(now.getTime() + ENDING_NOTICE);
+  const ids = [...new Set((await billing.licenses.endingGrants(now, soon)).map((g) => g.license))];
+  let sent = 0;
+  for (const id of ids) {
+    const license = await billing.licenses.get(id);
+    if (!license || license.revoked_at || license.blocked_at || license.renews) continue;
+    const payer = license.telegram_user_id;
+    if (payer === undefined || license.telegram_chat_id === undefined) continue;
+    const quota = await quotaFor(billing, license);
+    if (!quota.active || !quota.paidUntil || quota.paidUntil > soon) continue;
+    if (license.ending_noticed && license.ending_noticed.getTime() === quota.paidUntil.getTime()) continue;
+    if (!(await holds(billing, license, payer))) continue;
+    await billing.licenses.update(license.id, { ending_noticed: quota.paidUntil });
+    const language = license.language ?? "en";
+    const t = textsOf(language);
+    await say(api, license.telegram_chat_id, fill(t.ending, { server: serverName(license), date: dateIn(language, quota.paidUntil) }), [[panelButton(language, license)]]).catch(() => undefined);
+    sent++;
+  }
+  return sent;
 };
 
 /**
@@ -800,9 +791,7 @@ const panelCommand = async (billing: Billing, api: TelegramApi, chat: number, fr
   const now = billing.now().getTime();
   const buttons: Button[][] = [];
   for (const license of await billing.licenses.ofTelegram(from.id)) {
-    if (license.revoked_at || license.blocked_at || license.telegram_user_id !== from.id) continue;
-    const payments = await billing.licenses.payments({ license: license.id, limit: 1000 });
-    if (!payments.some((p) => methodOf(p) === "stars" && p.telegram_user_id === from.id && !p.refunded_at)) continue;
+    if (!(await paysInStars(billing, license, from.id))) continue;
     const take = billing.limits.panelLinks.take(license.id, now);
     if (!take.ok) continue;
     take.release();
@@ -810,23 +799,4 @@ const panelCommand = async (billing: Billing, api: TelegramApi, chat: number, fr
     buttons.push([{ text: serverName(license).slice(0, 64), url: link.url }]);
   }
   return buttons.length ? say(api, chat, t.panel_links, buttons) : say(api, chat, t.panel_none);
-};
-
-/** /promo <code> (since 7.0): for the one server of this account, or the one it picks; without a code, it asks for one. */
-const promoCommand = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, code?: string) => {
-  const language = languageOf(from.language_code);
-  const t = textsOf(language);
-  const licenses = (await billing.licenses.ofTelegram(from.id)).filter((l) => !l.revoked_at);
-  if (!licenses.length) return onboarding(api, chat, language, false);
-  if (!code) {
-    if (licenses.length === 1) {
-      awaiting.set(from.id, { license: licenses[0]!.id, at: billing.now().getTime() });
-      return api.call("sendMessage", { chat_id: chat, text: t.promo_ask, reply_markup: { force_reply: true } });
-    }
-    // Several servers: the code goes to the one picked, whose button asks for it.
-    return say(api, chat, t.promo_button, licenses.map((l) => [{ text: serverName(l), callback_data: `promo:${l.id}` }]));
-  }
-  if (licenses.length === 1) return applyPromo(billing, api, chat, from, licenses[0]!, code);
-  picking.set(from.id, { code, at: billing.now().getTime() });
-  return say(api, chat, fill(t.promo_pick, { code: code.toUpperCase().slice(0, 32) }), licenses.map((l) => [{ text: serverName(l), callback_data: `promofor:${l.id}` }]));
 };

@@ -11,6 +11,7 @@ import { checkPromo, codeOf, countUse, eurWith, newCodes, redeemGift, starsWith 
 import { modelsOf, runningTier, tierOf, tiers } from "../src/features/billing/tiers";
 import { handleUpdate } from "../src/features/telegram/telegram.bot";
 import type { TelegramApi } from "../src/features/telegram/telegram.client";
+import { invoice } from "../src/features/telegram/telegram.invoices";
 import type { OfferRecord, PromoRecord } from "../src/infrastructure/billing/commerce";
 import type { GrantRecord } from "../src/infrastructure/billing/licenses";
 import { memoryServers } from "../src/infrastructure/servers/servers";
@@ -321,23 +322,21 @@ describe("the pay page with tiers, offers, and promo codes (since 7.0)", () => {
   });
 });
 
-describe("the bot with tiers, offers, and promo codes (since 7.0)", () => {
-  const claim = async (h: Awaited<ReturnType<typeof setup>>, suffix = "") => {
-    await h.say(`/start ${h.made.claim_code}${suffix}`);
-    return h.telegram.last("sendMessage");
+describe("offers and promo codes in Stars (since 7.0)", () => {
+  /** The invoice link the panel and the plugin get (TASK-10.12); since TASK-10.9 the bot itself sells nothing. */
+  const link = async (h: Awaited<ReturnType<typeof setup>>, planId: string, code?: string) => {
+    const license = (await h.billing.licenses.get(h.made.license_id))!;
+    const plan = (await resolvePlan(h.billing, planId))!;
+    const promo = code ? await h.billing.commerce.promo(code) : undefined;
+    await invoice(h.telegram.api, "en", license, plan, promo ?? undefined);
+    return h.telegram.last("createInvoiceLink");
   };
 
-  test("lists plans by tier with the offer first, and invoices the offer for its license only", async () => {
+  test("an offer is invoiced for its license only", async () => {
     const h = await setup();
     await h.billing.commerce.createOffer(offer(h.made.license_id));
-    const list = await claim(h);
-    expect(list.text).toContain("Personal offer");
-    expect(list.text).toContain("Advanced");
-    expect(list.text.indexOf("Basic")).toBeLessThan(list.text.lastIndexOf("Advanced"));
     const id = h.made.license_id;
-    expect(list.reply_markup.inline_keyboard[0][0].callback_data).toBe(`buy:offer_abcdefgh12:${id}`);
-    await h.press(`buy:offer_abcdefgh12:${id}`);
-    expect(h.telegram.last("createInvoiceLink")).toMatchObject({ payload: `offer_abcdefgh12:${id}`, prices: [{ amount: 2500 }], subscription_period: 2592000 });
+    expect(await link(h, "offer_abcdefgh12")).toMatchObject({ payload: `offer_abcdefgh12:${id}`, prices: [{ amount: 2500 }], subscription_period: 2592000 });
     await h.preCheckout(`offer_abcdefgh12:${id}`, 2500);
     expect(h.telegram.last("answerPreCheckoutQuery").ok).toBe(true);
     // Another license can't pay for it with a forged payload.
@@ -350,18 +349,11 @@ describe("the bot with tiers, offers, and promo codes (since 7.0)", () => {
     expect(grants.at(-1)).toMatchObject({ budget: 20, tier: "advanced" });
   });
 
-  test("a code from the pay page or the button lowers the invoice, the pre-checkout checks it, and the payment counts it", async () => {
+  test("a code lowers the invoice, the pre-checkout checks it, and the payment counts it", async () => {
     const h = await setup();
     await h.billing.commerce.createPromos([promo({ plans: ["month"] })]);
     const id = h.made.license_id;
-    const list = await claim(h, "WINTER");
-    expect(list.text).toContain("WINTER");
-    expect(list.reply_markup.inline_keyboard.flat().find((b: any) => b.callback_data === `buy:month:${id}`).text).toContain("400");
-    await h.press(`buy:month:${id}`);
-    expect(h.telegram.last("createInvoiceLink")).toMatchObject({ payload: `month:${id}:WINTER`, prices: [{ amount: 400 }] });
-    // A plan the code doesn't lower keeps its price and payload.
-    await h.press(`buy:year:${id}`);
-    expect(h.telegram.last("createInvoiceLink")).toMatchObject({ payload: `year:${id}`, prices: [{ amount: 5000 }] });
+    expect(await link(h, "month", "WINTER")).toMatchObject({ payload: `month:${id}:WINTER`, prices: [{ amount: 400 }] });
     // The full price with the code's payload, or the low price without it, is refused.
     await h.preCheckout(`month:${id}:WINTER`, 500);
     expect(h.telegram.last("answerPreCheckoutQuery").ok).toBe(false);
@@ -378,19 +370,17 @@ describe("the bot with tiers, offers, and promo codes (since 7.0)", () => {
     expect((await h.billing.licenses.payments({ license: id, limit: 10 })).map((p) => p.charge_id).sort()).toEqual(["c-1", "c-2"]);
   });
 
-  test("“Enter a promo code” takes the next message, and /promo a gift", async () => {
+  test("the bot takes no codes since TASK-10.9: /promo and the old buttons point to the server panel", async () => {
     const h = await setup();
-    await h.billing.commerce.createPromos([promo(), promo({ code: "GIFT", kind: "gift", percent: undefined, gift: { days: 7, budget: 2, tier: "advanced" } })]);
+    await h.billing.commerce.createPromos([promo({ code: "GIFT", kind: "gift", percent: undefined, gift: { days: 7, budget: 2, tier: "advanced" } })]);
     const id = h.made.license_id;
-    await claim(h);
-    await h.press(`promo:${id}`);
-    expect(h.telegram.last("sendMessage")).toMatchObject({ reply_markup: { force_reply: true } });
-    await h.say("winter");
-    expect(h.telegram.last("sendMessage").text).toContain("WINTER");
-    await h.say("/promo nope");
-    expect(h.telegram.last("sendMessage").text).toStartWith("⚠️");
+    await h.say(`/start ${h.made.claim_code}GIFT`);
     await h.say("/promo GIFT");
-    expect(h.telegram.last("sendMessage").text).toContain("7");
-    expect((await h.billing.licenses.grants(id)).at(-1)).toMatchObject({ budget: 2, tier: "advanced" });
+    expect(await h.billing.licenses.grants(id)).toHaveLength(0);
+    for (const data of [`promo:${id}`, `plans:${id}`, `buy:month:${id}`, `topup:${id}:500`]) {
+      await h.press(data);
+      expect(h.telegram.last("sendMessage").text).toStartWith("Plans, a switch, and top-ups have moved to the server panel");
+    }
+    expect(h.telegram.last("createInvoiceLink")).toBeUndefined();
   });
 });

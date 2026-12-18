@@ -17,7 +17,7 @@
 - **An admin panel.** Every setting, accounts with roles, and statistics on questions, cost, models, and tools.
 - **One settings file.** `allay.toml` holds every setting, with a profile for each machine, `${VAR}` for secrets, and plans of your own ([Configuration file](https://github.com/allay-ai/server/wiki/Configuration-file)).
 - **OpenTelemetry.** Traces of every run, metrics per server, and events go to any OTLP collector, with ready Grafana dashboards. Numbers only: no question or answer leaves.
-- **Your key or a subscription.** Bring any OpenAI-compatible key, subscribe by card or in Telegram Stars, or self-host with no limits. A subscription outlives a lost `license.key`: a card moves on the pay page, Stars in the bot.
+- **Your key or a subscription.** Bring any OpenAI-compatible key, subscribe by card or in Telegram Stars from the server panel, or self-host with no limits. A subscription outlives a lost `license.key`: a card moves on the pay page, Stars in the bot. The bot also tells a Stars payer when a renewal fails or the paid time runs out.
 - **Two tiers of plans.** Basic gives quick answers for everyday play, Advanced thinks deeper over hard questions, and `allay.toml` adds tiers of your own. Switching plans carries what's left of the old one over as a bonus, and a top-up adds to the limit once, near cost. The admin panel makes promo codes and personal offers ([Who pays for the model](https://github.com/allay-ai/server/wiki/Who-pays-for-the-model)).
 
 ## Get started
