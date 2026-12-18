@@ -63,6 +63,10 @@ type Texts = {
   /** To the previous account when someone else claims its server. */
   taken: string;
   taken_paid: string;
+  /** Since 7.0 (TASK-10.12): another account paid by an invoice link and became the payer. */
+  taken_payer: string;
+  /** Since 7.0 (TASK-10.12): pre-checkout refuses a server another account holds with its Stars. */
+  paid_elsewhere: string;
   /**
    * Since 7.0 (TASK-10.11): another account opened a server's code while its payer's Stars hold it. It sees the server
    * and asks for control of it in the bot (never the license), the payer gives or keeps it, and without an answer it moves
@@ -195,6 +199,8 @@ const en: Texts = {
   revoked: "Your payments for {server} were refunded: {stars} ⭐ are back on your balance, and its Allay license is revoked. To use Allay there again, an operator deletes plugins/Allay/license.key and runs /allay link.",
   taken: "Server {server} is now linked to another Telegram account: someone opened a newer link from /allay link. Nothing renews for it on your account any more.",
   taken_paid: "Server {server} is now linked to another Telegram account: someone opened a newer link from /allay link. What you paid keeps Allay active there until {date}, and nothing renews for it on your account any more.",
+  taken_payer: "Another Telegram account paid for server {server} and is now its payer. Nothing renews for it on your account.",
+  paid_elsewhere: "Another Telegram account pays for this server in Stars, so only that account can pay for it now.",
   handover_view: "{server} is managed in this bot by another Telegram account, which pays for it in Stars. You can ask that account for control of the server in the bot: you get it when they agree, or on {date} if they don’t answer. What they paid keeps working until its end, their subscription stays theirs, and Allay keeps working on the server either way.",
   handover_ask_button: "🤝 Ask for control in the bot",
   handover_asked: "Request sent. You get control of {server} in the bot when the payer agrees, or on {date} if they don’t answer.",
@@ -313,6 +319,8 @@ const ru: Texts = {
   revoked: "Платежи за {server} возвращены: {stars} ⭐ снова на вашем балансе, а лицензия Allay этого сервера аннулирована. Чтобы Allay снова работал там, оператор удаляет plugins/Allay/license.key и выполняет /allay link.",
   taken: "Сервер {server} теперь привязан к другому аккаунту Telegram: кто-то открыл более новую ссылку из /allay link. С вашего аккаунта за него больше ничего не продлевается.",
   taken_paid: "Сервер {server} теперь привязан к другому аккаунту Telegram: кто-то открыл более новую ссылку из /allay link. Оплаченное вами действует там до {date}, а с вашего аккаунта за него больше ничего не продлевается.",
+  taken_payer: "За сервер {server} заплатил другой аккаунт Telegram, теперь он плательщик сервера. С вашего аккаунта за него ничего не продлевается.",
+  paid_elsewhere: "За этот сервер платит звёздами другой аккаунт Telegram, поэтому сейчас оплатить его может только он.",
   handover_view: "Сервером {server} в этом боте управляет другой аккаунт Telegram, который оплачивает его звёздами. Можно попросить у него управление сервером в боте: оно перейдёт к вам, когда плательщик согласится, или {date}, если он не ответит. Оплаченное им действует до конца срока, подписка остаётся его, а Allay на сервере работает в любом случае.",
   handover_ask_button: "🤝 Попросить управление в боте",
   handover_asked: "Запрос отправлен. Управление сервером {server} в боте перейдёт к вам, когда плательщик согласится, или {date}, если он не ответит.",
@@ -431,6 +439,8 @@ const es: Texts = {
   revoked: "Te devolvimos los pagos de {server}: {stars} ⭐ vuelven a tu saldo y su licencia de Allay queda revocada. Para usar Allay allí otra vez, un operador borra plugins/Allay/license.key y ejecuta /allay link.",
   taken: "El servidor {server} ahora está vinculado a otra cuenta de Telegram: alguien abrió un enlace más reciente de /allay link. Ya no se renueva nada para él en tu cuenta.",
   taken_paid: "El servidor {server} ahora está vinculado a otra cuenta de Telegram: alguien abrió un enlace más reciente de /allay link. Lo que pagaste mantiene Allay activo allí hasta el {date}, y ya no se renueva nada para él en tu cuenta.",
+  taken_payer: "Otra cuenta de Telegram pagó el servidor {server} y ahora es quien lo paga. En tu cuenta no se renueva nada para él.",
+  paid_elsewhere: "Otra cuenta de Telegram paga este servidor con Stars, así que ahora solo esa cuenta puede pagarlo.",
   handover_view: "El servidor {server} lo gestiona en este bot otra cuenta de Telegram, que lo paga con Stars. Puedes pedirle el control del servidor en el bot: será tuyo cuando acepte, o el {date} si no responde. Lo que pagó sigue funcionando hasta su final, su suscripción sigue siendo suya y Allay sigue funcionando en el servidor en cualquier caso.",
   handover_ask_button: "🤝 Pedir el control en el bot",
   handover_asked: "Solicitud enviada. El control de {server} en el bot será tuyo cuando quien paga acepte, o el {date} si no responde.",
@@ -549,6 +559,8 @@ const pt: Texts = {
   revoked: "Os pagamentos de {server} foram devolvidos: {stars} ⭐ voltaram para o seu saldo, e a licença do Allay desse servidor foi revogada. Para usar o Allay lá de novo, um operador apaga plugins/Allay/license.key e executa /allay link.",
   taken: "O servidor {server} agora está vinculado a outra conta do Telegram: alguém abriu um link mais recente do /allay link. Nada mais se renova para ele na sua conta.",
   taken_paid: "O servidor {server} agora está vinculado a outra conta do Telegram: alguém abriu um link mais recente do /allay link. O que você pagou mantém o Allay ativo lá até {date}, e nada mais se renova para ele na sua conta.",
+  taken_payer: "Outra conta do Telegram pagou o servidor {server} e agora é quem paga por ele. Nada se renova para ele na sua conta.",
+  paid_elsewhere: "Outra conta do Telegram paga este servidor com Stars, então agora só ela pode pagar por ele.",
   handover_view: "O servidor {server} é gerenciado neste bot por outra conta do Telegram, que paga por ele com Stars. Você pode pedir a essa conta o controle do servidor no bot: ele vira seu quando ela aceitar, ou em {date} se ela não responder. O que ela pagou continua valendo até o fim, a assinatura continua sendo dela, e o Allay segue funcionando no servidor de qualquer forma.",
   handover_ask_button: "🤝 Pedir o controle no bot",
   handover_asked: "Pedido enviado. O controle de {server} no bot vira seu quando quem paga aceitar, ou em {date} se não houver resposta.",
@@ -667,6 +679,8 @@ const de: Texts = {
   revoked: "Deine Zahlungen für {server} sind zurückerstattet: {stars} ⭐ liegen wieder auf deinem Guthaben, und die Allay-Lizenz des Servers ist widerrufen. Damit Allay dort wieder läuft, löscht ein Operator plugins/Allay/license.key und führt /allay link aus.",
   taken: "Server {server} ist jetzt mit einem anderen Telegram-Konto verknüpft: Jemand hat einen neueren Link aus /allay link geöffnet. Auf deinem Konto verlängert sich dafür nichts mehr.",
   taken_paid: "Server {server} ist jetzt mit einem anderen Telegram-Konto verknüpft: Jemand hat einen neueren Link aus /allay link geöffnet. Was du bezahlt hast, hält Allay dort bis {date} aktiv, und auf deinem Konto verlängert sich dafür nichts mehr.",
+  taken_payer: "Ein anderes Telegram-Konto hat für Server {server} bezahlt und ist jetzt sein Zahler. Auf deinem Konto verlängert sich dafür nichts.",
+  paid_elsewhere: "Ein anderes Telegram-Konto bezahlt diesen Server mit Stars, deshalb kann gerade nur dieses Konto zahlen.",
   handover_view: "Server {server} wird in diesem Bot von einem anderen Telegram-Konto verwaltet, das ihn mit Stars bezahlt. Du kannst dieses Konto um die Verwaltung des Servers im Bot bitten: Du bekommst sie, sobald es zustimmt, oder am {date}, wenn es nicht antwortet. Was es bezahlt hat, gilt bis zum Ende, sein Abo bleibt seins, und Allay läuft auf dem Server so oder so weiter.",
   handover_ask_button: "🤝 Um Verwaltung im Bot bitten",
   handover_asked: "Anfrage gesendet. Du verwaltest {server} im Bot, sobald die zahlende Person zustimmt, oder ab dem {date}, wenn sie nicht antwortet.",

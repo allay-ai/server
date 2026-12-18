@@ -48,7 +48,7 @@ export const CLAIM = /^[A-Za-z0-9_-]{16}$/;
 export interface Door {
   /** The page a checkout returns to. */
   page: string;
-  /** The pay page's claim code; the cabinet has none and asks for a Stars link on its own (POST /api/panel/billing/stars). */
+  /** The pay page's claim code; the cabinet has none and asks for a Stars invoice link instead (POST /api/panel/billing/stars). */
   code?: string;
 }
 
@@ -137,7 +137,7 @@ export const view = async (deps: AllayDeps, license: LicenseRecord, door: Door, 
       last_seen: s.last_seen.toISOString(),
     })),
     // A discount code rides along to the bot, which prices its invoices with it (the start parameter: the claim, then the code).
-    // The cabinet keeps no code: its Stars button asks POST /api/panel/billing/stars for a link (TASK-10.7).
+    // The cabinet keeps no code: its Stars buttons ask POST /api/panel/billing/stars for an invoice link (TASK-10.12).
     stars_url: door.code ? botUrl(billing, valid && valid.kind !== "gift" ? `${door.code}${valid.code}` : door.code) : null,
     // Since 7.0: whether a Telegram account manages the server in the bot, never which one.
     in_bot: license.telegram_user_id !== undefined,

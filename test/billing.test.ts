@@ -8,6 +8,7 @@ import { handleAskX } from "../src/features/askx/askx.controller";
 import { type Billing, createLicense, refreshClaim } from "../src/features/billing/billing";
 import { isPrivateAddress, resetChecks } from "../src/features/billing/byok";
 import { handleLicense } from "../src/features/billing/license.controller";
+import { handleLicenseStars } from "../src/features/billing/stars.controller";
 import { Limiter } from "../src/features/billing/limits";
 import { allocate, planOf, quotaOf, windowsFor } from "../src/features/billing/plans";
 import { handleChat, handleToolResult } from "../src/features/chat/chat.controller";
@@ -25,7 +26,7 @@ import { settings } from "../src/features/settings/settings";
 import { AUTH, fakeNet, finish, readSse, scripted, testBilling, testDeps, text, toolCall } from "./helpers";
 
 const handlers = {
-  handleAsk, handleAskX, handleChat, handleToolResult, handleHealth, handleUser, handleSession, handleConsent, handleMemories, handleMemory, handleLicense, handleTelegram,
+  handleAsk, handleAskX, handleChat, handleToolResult, handleHealth, handleUser, handleSession, handleConsent, handleMemories, handleMemory, handleLicense, handleLicenseStars, handleTelegram,
 };
 let server: Server<undefined> | undefined;
 
@@ -1032,25 +1033,115 @@ describe("the Telegram bot", () => {
 });
 
 describe("payments from another account", () => {
-  test("pre-checkout refuses anyone but the license's own account, and a stranger's subscription never becomes the license's", async () => {
+
+  test("a server another account holds with its Stars can't be paid by a stranger, and a stranger's subscription never becomes the license's", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
     const id = h.created.license_id;
-    const preCheckout = (from: object) =>
-      handleUpdate(h.billing, h.telegram.api, {
-        update_id: 5,
-        pre_checkout_query: { id: "pc", from, currency: "XTR", total_amount: planOf("month")!.stars, invoice_payload: `month:${id}` },
-      } as any);
-    await preCheckout(user(8));
-    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false });
-    await preCheckout(user(7));
+    // Tied to 7, but nothing of 7's holds it yet: anyone may pay (TASK-10.12).
+    await checkout(h, user(8));
     expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
-    const stranger = payment("month", id, "charge-x", { is_recurring: true, is_first_recurring: true });
-    stranger.message.from = user(8);
-    await handleUpdate(h.billing, h.telegram.api, stranger as any);
-    expect((await h.billing.licenses.get(id))!.subscription_charge_id).toBeUndefined();
+    await h.pay("month", "charge-7", { is_recurring: true, is_first_recurring: true });
+    // 7's own subscription holds it now (TASK-10.11): only 7 pays, and a stranger hears why.
+    await checkout(h, user(8));
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false, error_message: textsOf("en").paid_elsewhere });
+    await checkout(h, user(8), `topup:${id}:500`, 500);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false, error_message: textsOf("en").paid_elsewhere });
+    await checkout(h, user(7), `advanced_month:${id}`, 1200);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+    // A payment that slipped past pre-checkout counts, but takes neither the server nor its subscription.
+    await handleUpdate(h.billing, h.telegram.api, paidBy(payment("month", id, "charge-x", { is_recurring: true, is_first_recurring: true }), user(8)) as any);
+    expect(await h.billing.licenses.get(id)).toMatchObject({ telegram_user_id: 7, subscription_charge_id: "charge-7" });
   });
 });
+
+describe("paying by an invoice link (since 7.0, TASK-10.12)", () => {
+  const stars = (h: Awaited<ReturnType<typeof hosted>>, input: object, headers: Record<string, string> = h.auth) =>
+    fetch(`${h.base}/api/v2/license/stars`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(input) });
+
+  test("the plugin gets a link for a plan, and whoever pays it becomes the payer without a code", async () => {
+    const h = await hosted();
+    const id = h.created.license_id;
+    expect((await stars(h, { plan: "month" }, {})).status).toBe(401);
+    const made = await body(stars(h, { plan: "month", locale: "de" }));
+    expect(made).toMatchObject({ url: expect.stringMatching(/^https:\/\/t\.me\/\$invoice/), stars: 500, renews: true });
+    expect(h.telegram.last("createInvoiceLink")).toMatchObject({ payload: `month:${id}`, currency: "XTR", prices: [{ amount: 500 }], subscription_period: 2_592_000 });
+    expect(h.telegram.last("createInvoiceLink").title).toBe(textsOf("de").invoice_title.month);
+    // Nobody in Telegram knows this server yet, and nobody needed /start.
+    expect((await h.billing.licenses.get(id))!.telegram_user_id).toBeUndefined();
+    await checkout(h, user(9));
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+    await handleUpdate(h.billing, h.telegram.api, paidBy(payment("month", id, "charge-9", { is_recurring: true, is_first_recurring: true }), user(9, "ru")) as any);
+    expect(await h.billing.licenses.get(id)).toMatchObject({ telegram_user_id: 9, telegram_chat_id: 9, language: "ru", subscription_charge_id: "charge-9", renews: true });
+    // The payer's /panel opens this server now.
+    await handleUpdate(h.billing, h.telegram.api, message("/panel", user(9)) as any);
+    expect(h.telegram.last("sendMessage").reply_markup.inline_keyboard[0][0].url).toMatch(/\/panel\/enter#/);
+    // The month renews already: a second subscription to it isn't sold, a switch is.
+    expect((await body(stars(h, { plan: "month" }))).error.code).toBe("PLAN_UNAVAILABLE");
+    expect(await body(stars(h, { plan: "advanced_month" }))).toMatchObject({ stars: 1200, renews: true });
+  });
+
+  test("an account that holds nothing gives way to the one that paid, and hears it", async () => {
+    const h = await hosted();
+    const id = h.created.license_id;
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    await body(stars(h, { plan: "week" }));
+    await checkout(h, user(9), `week:${id}`, planOf("week")!.stars!);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+    await handleUpdate(h.billing, h.telegram.api, paidBy(payment("week", id, "charge-w"), user(9)) as any);
+    expect((await h.billing.licenses.get(id))!.telegram_user_id).toBe(9);
+    const told = h.telegram.calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === 7).at(-1)!.params.text;
+    expect(told).toBe(fill(textsOf("en").taken_payer, { server: "Moonlands SMP" }));
+    // 9's week holds it now: 7 can't take it back by paying.
+    await checkout(h, user(7), `week:${id}`, planOf("week")!.stars!);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false, error_message: textsOf("en").paid_elsewhere });
+  });
+
+  test("a top-up by link goes on a paid plan, paid by the account that may pay", async () => {
+    const h = await hosted();
+    const id = h.created.license_id;
+    expect((await body(stars(h, { topup: 500 }))).error.code).toBe("TOPUP_UNAVAILABLE");
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    await h.pay("month", "charge-7", { is_recurring: true, is_first_recurring: true });
+    const preset = (await body(fetch(`${h.base}/api/v2/license`, { headers: h.auth }))).topups.presets.find((p: any) => p.method === "stars");
+    expect(await body(stars(h, { topup: preset.stars }))).toMatchObject({ stars: preset.stars, renews: false });
+    expect(h.telegram.last("createInvoiceLink")).toMatchObject({ payload: `topup:${id}:${preset.stars}` });
+    expect(h.telegram.last("createInvoiceLink").subscription_period).toBeUndefined();
+    await checkout(h, user(9), `topup:${id}:${preset.stars}`, preset.stars);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false, error_message: textsOf("en").paid_elsewhere });
+    await checkout(h, user(7), `topup:${id}:${preset.stars}`, preset.stars);
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
+  });
+
+  test("a renewal never changes the payer, and a bad request makes no link", async () => {
+    const h = await hosted();
+    const id = h.created.license_id;
+    const made = h.telegram.calls.length;
+    for (const input of [{}, { plan: "month", topup: 500 }, { topup: 500, promo: "X" }, { plan: 5 }]) expect((await stars(h, input)).status).toBe(400);
+    expect((await body(stars(h, { plan: "nope" }))).error.code).toBe("PLAN_UNAVAILABLE");
+    expect(h.telegram.calls.length).toBe(made);
+    await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
+    await handleUpdate(h.billing, h.telegram.api, paidBy(payment("month", id, "charge-r", { is_recurring: true, is_first_recurring: false }), user(9)) as any);
+    expect((await h.billing.licenses.get(id))!.telegram_user_id).toBe(7);
+  });
+
+  test("without the bot there's no link", async () => {
+    const h = await hosted();
+    h.billing.bot.api = undefined;
+    expect((await body(stars(h, { plan: "month" }))).error.code).toBe("STARS_OFF");
+  });
+});
+
+/** A pre-checkout of [from] for [payload]. */
+const checkout = (h: Awaited<ReturnType<typeof hosted>>, from: object, payload = `month:${h.created.license_id}`, amount = planOf("month")!.stars!) =>
+  handleUpdate(h.billing, h.telegram.api, { update_id: 6, pre_checkout_query: { id: "pc", from, currency: "XTR", total_amount: amount, invoice_payload: payload } } as any);
+
+/** A payment update sent by [from] from its own chat. */
+const paidBy = (update: ReturnType<typeof payment>, from: { id: number; language_code: string }) => {
+  update.message.from = from;
+  update.message.chat = dm(from.id);
+  return update;
+};
 
 test("a Russian date at the end of a sentence keeps one full stop", () => {
   const ru = fill(textsOf("ru").renewed, { server: "Moonlands", date: dateIn("ru", new Date("2027-02-15T00:00:00Z")) });

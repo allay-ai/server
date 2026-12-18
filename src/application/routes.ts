@@ -9,6 +9,7 @@ import type { handleAsk } from "../features/ask/ask.controller";
 import type { handleAskX } from "../features/askx/askx.controller";
 import type { handleChat, handleRun, handleRunEvents, handleToolResult } from "../features/chat/chat.controller";
 import type { handleLicense } from "../features/billing/license.controller";
+import type { handleLicenseStars } from "../features/billing/stars.controller";
 import type { handleHealth } from "../features/health/health.controller";
 import type { handleTelegram } from "../features/telegram/telegram.controller";
 import type { handlePolar } from "../features/billing/card/polar.controller";
@@ -33,6 +34,8 @@ interface Handlers {
   handleMemories: typeof handleMemories;
   handleMemory: typeof handleMemory;
   handleLicense: typeof handleLicense;
+  /** Since 7.0 (TASK-10.12): the plugin's Stars invoice link. */
+  handleLicenseStars?: typeof handleLicenseStars;
   handleTelegram: typeof handleTelegram;
   /** Since 7.0: Polar's webhook for card payments. */
   handlePolar?: typeof handlePolar;
@@ -102,6 +105,7 @@ export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
     "/api/v2/users/:userId/memories": h.handleMemories(deps),
     "/api/v2/users/:userId/memories/:memoryId": h.handleMemory(deps),
     "/api/v2/license": h.handleLicense(deps),
+    ...(h.handleLicenseStars ? { "/api/v2/license/stars": h.handleLicenseStars(deps) } : {}),
     "/api/telegram/webhook": h.handleTelegram(deps),
     ...(h.handlePolar ? { "/api/polar/webhook": h.handlePolar(deps) } : {}),
     ...(h.handlePay

@@ -9,6 +9,7 @@ import { handleAsk } from "../features/ask/ask.controller";
 import { handleAskX } from "../features/askx/askx.controller";
 import { handleChat, handleRun, handleRunEvents, handleToolResult } from "../features/chat/chat.controller";
 import { handleLicense } from "../features/billing/license.controller";
+import { handleLicenseStars } from "../features/billing/stars.controller";
 import { handleHealth } from "../features/health/health.controller";
 import { handleTelegram, startTelegram, watchTelegram } from "../features/telegram/telegram.controller";
 import { finishHandovers } from "../features/telegram/telegram.bot";
@@ -89,7 +90,7 @@ const server = serve({
   routes: routes(deps, {
     handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handleMemories, handleMemory, handlePrivacy, handleServer, handleChatHistory,
     handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
-    handleLicense, handleTelegram, handlePolar, handlePay, handleAdminInit, handleAdmin, handlePanel, handlePanelLink, adminPages: adminPages(),
+    handleLicense, handleLicenseStars, handleTelegram, handlePolar, handlePay, handleAdminInit, handleAdmin, handlePanel, handlePanelLink, adminPages: adminPages(),
   }),
   error: (error: Error) => {
     logger.error("Server error:", error);

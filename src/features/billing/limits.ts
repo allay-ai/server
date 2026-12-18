@@ -91,7 +91,7 @@ export const licenseLimiter = () =>
   new Limiter(() => ({ windows: [{ ms: 86_400_000, max: settings.get("LICENSES_PER_ADDRESS_DAY") }], concurrent: Number.POSITIVE_INFINITY }));
 /** Moving a subscription by email and order number (since 7.0), per license and per address: no guessing at receipts. */
 export const transferLimiter = () => new Limiter([{ ms: 3_600_000, max: 5 }]);
-/** Card checkouts per license (since 7.0): each one is a call to Polar. */
+/** Card checkouts and Stars invoice links per license (since 7.0), 20 an hour together: each one is a call to Polar or Telegram. */
 export const checkoutLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);
 /** Promo codes tried (since 7.0), per license, per address, and per Telegram account: codes aren't guessed one by one. */
 export const promoLimiter = () => new Limiter([{ ms: 3_600_000, max: 20 }]);

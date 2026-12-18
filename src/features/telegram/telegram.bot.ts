@@ -11,16 +11,14 @@ import { sells } from "../billing/providers";
 import { methodOf } from "../billing/methods";
 import { releaseSolo } from "../billing/solo";
 import { alongside, book, bookTopup, refundPayment, stopRenewal, unbook } from "../billing/payments";
-import { TOPUP_PLAN, checkTopup, starAmountOk, starTopupUsd } from "../billing/topups";
+import { TOPUP_PLAN, starTopupUsd } from "../billing/topups";
 import { limitOf } from "../billing/account";
 import { MoveRefused, moveLicense } from "../billing/transfer";
 import { issueLink } from "../panel/panel";
+import { invoice, priceOf, topupAllowed, topupInvoice } from "./telegram.invoices";
 import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
 import { settings } from "../settings/settings";
 import { PLAN_NAMES, dateIn, fill, languageOf, textsOf } from "./telegram.texts";
-
-/** Telegram allows only this period for Stars subscriptions: 30 days. */
-const SUBSCRIPTION_PERIOD = 2_592_000;
 
 type Button = { text: string; callback_data?: string; url?: string };
 
@@ -100,9 +98,6 @@ const promoFor = async (billing: Billing, user: number, license: LicenseRecord):
   const checked = await checkPromo(billing, code, license);
   return checked.ok && checked.promo.kind !== "gift" ? checked.promo : undefined;
 };
-
-/** A plan's price in Stars, lowered by [promo] where it lowers that plan. */
-const priceOf = (plan: Plan, promo?: PromoRecord) => (promo ? (starsWith(plan, promo) ?? plan.stars) : plan.stars) ?? 0;
 
 const planButtons = (language: string, license: LicenseRecord, offer: Plan[], promo?: PromoRecord): Button[][] => [
   ...offer.map((plan) => [
@@ -533,46 +528,6 @@ const status = async (billing: Billing, api: TelegramApi, chat: number, from: Te
   return show(api, chat, message, lines.join("\n"), buttons);
 };
 
-/** An invoice for [plan], lowered by [promo] (since 7.0), whose code rides in the payload so the payment counts it. */
-const invoice = async (api: TelegramApi, language: string, license: LicenseRecord, plan: Plan, promo?: PromoRecord) => {
-  const t = textsOf(language);
-  const offer = isOfferPlan(plan.id);
-  const title = offer ? t.offer_title : plan.custom ? `Allay · ${customName(plan, languageOf(language))}`.slice(0, 32) : t.invoice_title[plan.id as BuiltInPlan];
-  const renews = plan.subscription ? [t.custom_renews] : [];
-  const description = offer
-    ? [fill(t.offer_description, { server: serverName(license), days: plan.days, tier: tierName(tierOf(plan.tier), languageOf(language)) }), ...renews].join(" ")
-    : plan.custom
-      ? plan.description ?? [fill(plan.kind === "solo" ? t.custom_solo : t.custom_server, { server: serverName(license), days: plan.days }), ...renews].join(" ")
-      : fill(t.invoice_description[plan.id as BuiltInPlan], { server: serverName(license) });
-  return api.call<string>("createInvoiceLink", {
-    title,
-    description: description.slice(0, 255),
-    payload: `${plan.id}:${license.id}${promo ? `:${promo.code}` : ""}`,
-    currency: "XTR",
-    prices: [{ label: title, amount: priceOf(plan, promo) }],
-    ...(plan.subscription ? { subscription_period: SUBSCRIPTION_PERIOD } : {}),
-  });
-};
-
-/**
- * A top-up's invoice (since 7.0, TASK-10.6): [stars] once, payload `topup:<license>:<stars>`, which pre-checkout checks
- * again. The bot's screen for it comes with the server's card in TASK-10.9; the `topup:<license>:<stars>` button makes it.
- */
-const topupInvoice = (api: TelegramApi, language: string, license: LicenseRecord, stars: number) => {
-  const t = textsOf(language);
-  return api.call<string>("createInvoiceLink", {
-    title: t.topup_title,
-    description: fill(t.topup_description, { server: serverName(license) }).slice(0, 255),
-    payload: `${TOPUP_PLAN}:${license.id}:${stars}`,
-    currency: "XTR",
-    prices: [{ label: t.topup_title, amount: stars }],
-  });
-};
-
-/** Whether [stars] may top [license] up now: in the bounds, on a paid plan, within 30 days' room, in Stars at all. */
-const topupAllowed = async (billing: Billing, license: LicenseRecord, stars: number) =>
-  sells("stars") && (await checkTopup(billing, license, starTopupUsd(stars), starAmountOk(stars))).ok;
-
 const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["callback_query"]>) => {
   const language = languageOf(query.from.language_code);
   const t = textsOf(language);
@@ -669,35 +624,62 @@ const preCheckout = async (billing: Billing, api: TelegramApi, query: NonNullabl
   // A promo code in the payload (since 7.0) must still lower this plan for this license, and the price must be its.
   const checked = promo && plan && known ? await checkPromo(billing, promo, known, plan) : undefined;
   const price = plan ? (checked?.ok ? priceOf(plan, checked.promo) : plan.stars) : null;
-  // Only the license's own Telegram account pays for it: an invoice link someone kept or was forwarded can't tie another
-  // account's subscription to the license, and a subscription that outlived a handover stops renewing.
+  // The license's own account pays, or since 7.0 anyone while no other account's Stars hold it (TASK-10.12): an invoice
+  // link someone kept or was forwarded can't take a server another account pays for (TASK-10.11).
+  const allowed = !!known && (await mayPay(billing, known, query.from.id));
   const ok =
-    !!plan && !!known && (await payable(billing, known, plan)) && !known.blocked_at && !known.revoked_at && known.telegram_user_id === query.from.id &&
+    !!plan && !!known && (await payable(billing, known, plan)) && !known.blocked_at && !known.revoked_at && allowed &&
     (!promo || !!checked?.ok) && query.currency === "XTR" && query.total_amount === price;
-  await api.call("answerPreCheckoutQuery", {
-    pre_checkout_query_id: query.id,
-    ok,
-    ...(ok ? {} : { error_message: textsOf(languageOf(query.from.language_code)).unavailable }),
-  });
+  await answerPreCheckout(api, query, ok, !!known && !allowed);
 };
 
-/** A top-up's pre-checkout: the license's own account, the Stars the payload names, and everything `checkTopup` asks. */
+/** Telegram shows [error_message] in the payment form; a server another account pays for says so. */
+const answerPreCheckout = (api: TelegramApi, query: NonNullable<Update["pre_checkout_query"]>, ok: boolean, elsewhere: boolean) => {
+  const t = textsOf(languageOf(query.from.language_code));
+  return api.call("answerPreCheckoutQuery", { pre_checkout_query_id: query.id, ok, ...(ok ? {} : { error_message: elsewhere ? t.paid_elsewhere : t.unavailable }) });
+};
+
+/** A top-up's pre-checkout: an account that may pay (`mayPay`), the Stars the payload names, and everything `checkTopup` asks. */
 const topupPreCheckout = async (billing: Billing, api: TelegramApi, query: NonNullable<Update["pre_checkout_query"]>) => {
   const [, licenseId, raw] = query.invoice_payload.split(":");
   const stars = Number(raw);
   const known = licenseId ? await billing.licenses.get(licenseId) : null;
-  const ok =
-    !!known && known.telegram_user_id === query.from.id && query.currency === "XTR" && query.total_amount === stars && (await topupAllowed(billing, known, stars));
-  await api.call("answerPreCheckoutQuery", {
-    pre_checkout_query_id: query.id,
-    ok,
-    ...(ok ? {} : { error_message: textsOf(languageOf(query.from.language_code)).unavailable }),
-  });
+  const allowed = !!known && !known.revoked_at && (await mayPay(billing, known, query.from.id));
+  const ok = !!known && allowed && query.currency === "XTR" && query.total_amount === stars && (await topupAllowed(billing, known, stars));
+  await answerPreCheckout(api, query, ok, !!known && !allowed);
+};
+
+/**
+ * Whether [user] may pay for [license] in Stars. Before 7.0 only the license's own account did, tied by a claim code
+ * in the bot. Since TASK-10.12 (decision-11) the cabinet and the plugin hand out invoice links without a code, so
+ * whoever pays first becomes the payer: anyone may pay while the license has no account, or its account's own Stars
+ * don't hold it (`holds`, TASK-10.11). A server another account pays for stays that account's.
+ */
+const mayPay = async (billing: Billing, license: LicenseRecord, user: number) =>
+  license.telegram_user_id === undefined || license.telegram_user_id === user || !(await holds(billing, license, license.telegram_user_id));
+
+/**
+ * The account that paid becomes the license's payer (since 7.0, TASK-10.12): the bot's /panel, the stop and resume
+ * buttons, and the payer's notices follow it. Not when the license moved on or another account's Stars took hold
+ * between pre-checkout and the payment; the payment still counts. The previous account hears it.
+ */
+const becomePayer = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, license: LicenseRecord): Promise<LicenseRecord> => {
+  if (license.revoked_at || license.telegram_user_id === from.id || !(await mayPay(billing, license, from.id))) return license;
+  const language = languageOf(from.language_code);
+  await billing.licenses.update(license.id, { telegram_user_id: from.id, telegram_chat_id: chat, language, handover: undefined });
+  logger.info(`License ${license.id}: the Telegram account that paid became its payer`);
+  if (license.telegram_user_id !== undefined && license.telegram_chat_id !== undefined) {
+    const theirs = license.language ?? "en";
+    await say(api, license.telegram_chat_id, fill(textsOf(theirs).taken_payer, { server: serverName(license) })).catch(() => undefined);
+  }
+  return { ...license, telegram_user_id: from.id, telegram_chat_id: chat, language, handover: undefined };
 };
 
 /** A top-up paid in Stars: what the Stars paid buy, once per charge id. */
 const paidTopup = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, payment: SuccessfulPayment) => {
   const [, licenseId] = payment.invoice_payload.split(":");
+  const license = licenseId ? await billing.licenses.get(licenseId) : null;
+  if (license) await becomePayer(billing, api, chat, from, license);
   const booked = await bookTopup(billing, {
     method: "stars",
     charge_id: payment.telegram_payment_charge_id,
@@ -723,7 +705,10 @@ const paidTopup = async (billing: Billing, api: TelegramApi, chat: number, from:
 const paid = async (billing: Billing, api: TelegramApi, chat: number, from: TelegramUser, payment: SuccessfulPayment) => {
   if (payment.invoice_payload.startsWith(`${TOPUP_PLAN}:`)) return paidTopup(billing, api, chat, from, payment);
   const [plan, licenseId, promo] = payment.invoice_payload.split(":");
-  const license = licenseId ? await billing.licenses.get(licenseId) : null;
+  const known = licenseId ? await billing.licenses.get(licenseId) : null;
+  // A first payment by link makes its account the payer; a renewal changes nobody (TASK-10.12).
+  const first = !payment.is_recurring || !!payment.is_first_recurring;
+  const license = known && first ? await becomePayer(billing, api, chat, from, known) : known;
   const booked = await book(billing, {
     method: "stars",
     charge_id: payment.telegram_payment_charge_id,

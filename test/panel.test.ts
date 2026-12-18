@@ -85,16 +85,29 @@ describe("a one-time link from the plugin", () => {
     expect(((await blocked.json()) as any).error.code).toBe("LICENSE_BLOCKED");
   });
 
-  test("a self-hosted backend says it has no panel, to its own plugins only", async () => {
-    const { admin } = testAdmin({ selfHosted: true });
+  test("a self-hosted backend answers with its Allay panel, as /allay init did, to its own plugins only (TASK-10.12)", async () => {
+    const { admin } = testAdmin({ selfHosted: true, env: { PUBLIC_URL: "https://mc.example/allay" } });
     const deps = { ...testDeps(scripted([]).model), admin };
     const server = serve({ port: 0, routes: routes(deps, handlers) });
     servers.push(server);
     const url = `http://localhost:${server.port}/api/v2/panel/link`;
+    const ask = async (body: Record<string, unknown>) => (await (await fetch(url, { method: "POST", headers: AUTH, body: JSON.stringify(body) })).json()) as any;
     expect((await fetch(url, { method: "POST" })).status).toBe(401);
-    const answer = await fetch(url, { method: "POST", headers: AUTH });
-    expect(answer.status).toBe(404);
-    expect(((await answer.json()) as any).error.code).toBe("PANEL_UNAVAILABLE");
+    // A read-only operator never gets a code: only the sign-in page.
+    expect(await ask({ role: "view" })).toEqual({ panel: "allay", mode: "signin", url: "https://mc.example/allay/admin", expires_at: null, role: "view" });
+    // Nobody can sign in yet: the setup link, for 30 minutes.
+    const setup = await ask({ role: "full" });
+    expect(setup).toMatchObject({ panel: "allay", mode: "setup", role: "full" });
+    expect(setup.url).toStartWith("https://mc.example/allay/admin/setup?code=");
+    expect(admin.setup.check(new URL(setup.url).searchParams.get("code")!)).toBe(true);
+    await admin.accounts.create({ username: "owner", password_hash: await hashPassword("correct horse battery staple"), role: "owner", created_at: new Date() });
+    // Someone can sign in: the sign-in page, and a recovery link only when asked.
+    expect(await ask({ role: "full" })).toMatchObject({ panel: "allay", mode: "signin", url: "https://mc.example/allay/admin" });
+    const recover = await ask({ role: "full", recover: true });
+    expect(recover).toMatchObject({ panel: "allay", mode: "recover" });
+    expect(recover.url).toStartWith("https://mc.example/allay/admin/recover?code=");
+    expect(await ask({ role: "view", recover: true })).toMatchObject({ mode: "signin" });
+    // The server panel itself stays allay.chat's.
     expect((await fetch(`http://localhost:${server.port}/api/panel/me`)).status).toBe(404);
   });
 
@@ -267,21 +280,32 @@ describe("the cabinet's billing", () => {
     expect(entries.some((e) => e.action.startsWith("panel.billing."))).toBe(false);
   });
 
-  test("a Stars link makes a fresh claim code for this server only, and the journal says so", async () => {
+  test("a Stars button gets an invoice link for this server, with no claim code, and the journal says so (TASK-10.12)", async () => {
     const h = await hosted();
+    expect(((await (await send(h, await h.signIn(h.a.license, { role: "full" }), "/billing/stars", { plan: "month" })).json()) as any).error.code).toBe("STARS_OFF");
+    const calls: any[] = [];
+    h.billing.bot.api = {
+      async call<T>(method: string, params: Record<string, unknown> = {}) {
+        calls.push({ method, params });
+        return (method === "createInvoiceLink" ? "https://t.me/$invoice-1" : true) as T;
+      },
+    };
     const cookie = await h.signIn(h.a.license, { role: "full" });
-    const made = (await (await send(h, cookie, "/billing/stars")).json()) as any;
-    expect(made.url).toMatch(/^https:\/\/t\.me\/allay_test_bot\?start=[A-Za-z0-9_-]{16}$/);
-    const code = made.url.split("start=")[1];
-    expect((await h.billing.licenses.byClaim(sha256(code), h.billing.now()))?.id).toBe(h.a.license_id);
-    // The old code gave way, as after a new /allay link; the other server's stays.
-    expect(await h.billing.licenses.byClaim(sha256(h.a.claim_code), h.billing.now())).toBeNull();
-    expect((await h.billing.licenses.byClaim(sha256(h.b.claim_code), h.billing.now()))?.id).toBe(h.b.license_id);
+    const made = (await (await send(h, cookie, "/billing/stars", { plan: "month", locale: "ru" })).json()) as any;
+    expect(made).toEqual({ url: "https://t.me/$invoice-1", stars: 500, renews: true });
+    expect(calls.at(-1)).toMatchObject({ method: "createInvoiceLink", params: { payload: `month:${h.a.license_id}`, currency: "XTR", subscription_period: 2_592_000 } });
+    expect(calls.at(-1).params.title).toMatch(/[а-я]/);
+    // The server's code from /allay link stays as it was: old plugins keep their pay page.
+    expect((await h.billing.licenses.byClaim(sha256(h.a.claim_code), h.billing.now()))?.id).toBe(h.a.license_id);
     const entry = (await h.audit.list({ limit: 10, tenant: `license:${h.a.license_id}` })).find((e) => e.action === "panel.billing.stars");
     expect(entry).toMatchObject({ actor: "panel:console" });
-    expect(JSON.stringify(entry)).not.toContain(code);
-    // A gift code isn't a discount in Stars.
-    expect(((await (await send(h, cookie, "/billing/stars", { promo: "NOPE" })).json()) as any).error.code).toBe("PROMO_INVALID");
+    // Not a plan this server buys, a top-up without a paid plan, a gift code, or both at once: refused, nothing made.
+    const before = calls.length;
+    expect(((await (await send(h, cookie, "/billing/stars", { plan: "nope" })).json()) as any).error.code).toBe("PLAN_UNAVAILABLE");
+    expect(((await (await send(h, cookie, "/billing/stars", { topup: 500 })).json()) as any).error.code).toBe("TOPUP_UNAVAILABLE");
+    expect(((await (await send(h, cookie, "/billing/stars", { plan: "month", promo: "NOPE" })).json()) as any).error.code).toBe("PROMO_INVALID");
+    expect((await send(h, cookie, "/billing/stars", { plan: "month", topup: 500 })).status).toBe(400);
+    expect(calls.length).toBe(before);
   });
 
   test("a card checkout comes back to the cabinet, for the session's license", async () => {

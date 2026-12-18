@@ -9,6 +9,7 @@ import { handleAskX } from "../src/features/askx/askx.controller";
 import { createLicense } from "../src/features/billing/billing";
 import { hashPassword } from "../src/features/admin/admin";
 import { handleLicense } from "../src/features/billing/license.controller";
+import { handleLicenseStars } from "../src/features/billing/stars.controller";
 import { handleChat, handleRun, handleRunEvents, handleToolResult } from "../src/features/chat/chat.controller";
 import { handleHealth } from "../src/features/health/health.controller";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
@@ -23,7 +24,7 @@ import { handleChatHistory } from "../src/features/chathistory/chathistory.contr
 import { AUTH, finish, owner, readSse, scripted, testAdmin, testBilling, testDeps, text, thread, toolCall } from "./helpers";
 
 const handlers = {
-  handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handlePrivacy, handleServer, handleMemories, handleMemory, handleLicense, handleTelegram, handlePolar, handlePay,
+  handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handlePrivacy, handleServer, handleMemories, handleMemory, handleLicense, handleLicenseStars, handleTelegram, handlePolar, handlePay,
   handleAdminInit, handleAdmin, handlePanel, handlePanelLink, handleChatHistory, handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
 };
 let servers: Array<Server<undefined>> = [];
