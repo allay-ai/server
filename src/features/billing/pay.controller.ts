@@ -48,7 +48,7 @@ export const CLAIM = /^[A-Za-z0-9_-]{16}$/;
 export interface Door {
   /** The page a checkout returns to. */
   page: string;
-  /** The pay page's claim code; the cabinet has none and asks for a Stars link on its own (POST /api/panel/billing/stars). */
+  /** The pay page's claim code; the cabinet has none and sends Stars to the bot itself. */
   code?: string;
 }
 
@@ -137,7 +137,10 @@ export const view = async (deps: AllayDeps, license: LicenseRecord, door: Door, 
       last_seen: s.last_seen.toISOString(),
     })),
     // A discount code rides along to the bot, which prices its invoices with it (the start parameter: the claim, then the code).
-    stars_url: door.code ? botUrl(billing, valid && valid.kind !== "gift" ? `${door.code}${valid.code}` : door.code) : null,
+    // The cabinet has no code to give (TASK-10.7): the bot itself, where the account the server is tied to finds it.
+    stars_url: door.code ? botUrl(billing, valid && valid.kind !== "gift" ? `${door.code}${valid.code}` : door.code) : billing.bot.username ? `https://t.me/${billing.bot.username}` : null,
+    // Since 7.0: whether a Telegram account manages the server in the bot, never which one.
+    in_bot: license.telegram_user_id !== undefined,
     card: plans.some((p) => p.eur !== null),
     // Moving a card subscription from a lost license needs Polar to check the receipt.
     transfer: !!billing.polar && !license.blocked_at,

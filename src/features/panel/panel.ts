@@ -49,7 +49,6 @@ export const mayChange = (role?: PanelRole) => role === "full";
 
 /**
  * Who may pay, switch, top up, move a subscription, or hand a Solo license on in the cabinet (since 7.0, TASK-10.7):
- * `full` and `payer`. A read-only session only reads, since a Stars link mints a claim code, and a claim code takes
- * the server over in the bot.
+ * `full` and `payer`. A read-only session only reads (the owner, 2026-12-18).
  */
 export const mayPay = (role?: PanelRole) => role === "full" || role === "payer";

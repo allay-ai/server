@@ -19,6 +19,7 @@ import { handleConsent, handleMemories, handleMemory, handleSession, handleUser 
 import { handlePanel, handlePanelLink } from "../src/features/panel/panel.controller";
 import { memoryPlayers } from "../src/infrastructure/privacy/players";
 import { logger } from "../src/shared/logging/logger";
+import { issueLink } from "../src/features/panel/panel";
 import { polarMethod } from "../src/features/billing/card/polar.method";
 import { AUTH, scripted, testAdmin, testBilling, testDeps } from "./helpers";
 
@@ -189,11 +190,11 @@ describe("the cabinet: entering by the claim code of /allay link", () => {
   const enterClaim = (h: Awaited<ReturnType<typeof hosted>>, claim: string) =>
     fetch(`${h.base}/api/panel/enter`, { method: "POST", headers: { Origin: h.base, "Content-Type": "application/json" }, body: JSON.stringify({ claim }) });
 
-  test("the code opens a payer's session and stays alive for the pay page; the cabinet opens again without it", async () => {
+  test("the code opens a full session and stays alive for the pay page; the cabinet opens again without it", async () => {
     const h = await hosted();
     const entered = await enterClaim(h, h.a.claim_code);
     expect(entered.status).toBe(200);
-    expect(((await entered.json()) as any).me).toMatchObject({ server: { name: "Moonlands" }, role: "payer", issuer: { kind: "claim", name: null } });
+    expect(((await entered.json()) as any).me).toMatchObject({ server: { name: "Moonlands" }, role: "full", issuer: { kind: "claim", name: null } });
     const cookie = entered.headers.get("Set-Cookie")!.split(";")[0]!;
     // Reading the code never used it up: the pay page and a second tab still open with it.
     expect(await h.billing.licenses.byClaim(sha256(h.a.claim_code), h.billing.now())).not.toBeNull();
@@ -233,7 +234,9 @@ describe("the cabinet's billing", () => {
     expect(body.status).toMatchObject({ active: false, blocked: false });
     expect(body.plans.length).toBeGreaterThan(0);
     expect(body.methods).toEqual(["stars"]);
-    expect(body.stars_url).toBeNull();
+    // The bot itself: no code is made, and none rides along.
+    expect(body.stars_url).toBe("https://t.me/allay_test_bot");
+    expect(body.in_bot).toBe(false);
     expect(body.expires_at).toBeNull();
     expect(JSON.stringify(body)).not.toContain(h.a.claim_code);
   });
@@ -241,35 +244,30 @@ describe("the cabinet's billing", () => {
   test("a read-only session reads but neither pays nor moves anything; full and payer may", async () => {
     const h = await hosted();
     const viewer = await h.signIn(h.a.license, { role: "view" });
-    for (const path of ["/billing/checkout", "/billing/redeem", "/billing/transfer", "/billing/release", "/billing/stars"]) {
+    for (const path of ["/billing/checkout", "/billing/redeem", "/billing/transfer", "/billing/release"]) {
       expect((await send(h, viewer, path, { plan: "month" })).status).toBe(403);
     }
     const owner = await h.signIn(h.a.license, { role: "full" });
-    const payer = (await fetch(`${h.base}/api/panel/enter`, { method: "POST", headers: { Origin: h.base }, body: JSON.stringify({ claim: h.a.claim_code }) })).headers.get("Set-Cookie")!.split(";")[0]!;
+    // The bot's /panel link: the payer's role.
+    const made = await issueLink(h.billing, { tenant: `license:${h.a.license_id}`, role: "payer", issuer: "telegram" });
+    const payer = (await h.enter(made.url.split("#")[1]!)).headers.get("Set-Cookie")!.split(";")[0]!;
     for (const cookie of [owner, payer]) {
       // A server's license has no player to hand on: the pay page's own answer, past the role check.
       expect(((await (await send(h, cookie, "/billing/release")).json()) as any).error.code).toBe("NOT_SOLO");
     }
     // A change from another origin never reaches the action.
-    const foreign = await fetch(`${h.base}/api/panel/billing/stars`, { method: "POST", headers: { Cookie: owner, Origin: "https://evil.example" }, body: "{}" });
+    const foreign = await fetch(`${h.base}/api/panel/billing/release`, { method: "POST", headers: { Cookie: owner, Origin: "https://evil.example" }, body: "{}" });
     expect(foreign.status).toBe(403);
   });
 
-  test("a Stars link makes a fresh claim code for this server only, and the journal says so", async () => {
+  test("a gift, a move, or a Solo hand-on goes to the journal; a refusal doesn't", async () => {
     const h = await hosted();
     const cookie = await h.signIn(h.a.license, { role: "full" });
-    const made = (await (await send(h, cookie, "/billing/stars")).json()) as any;
-    expect(made.url).toMatch(/^https:\/\/t\.me\/allay_test_bot\?start=[A-Za-z0-9_-]{16}$/);
-    const code = made.url.split("start=")[1];
-    expect((await h.billing.licenses.byClaim(sha256(code), h.billing.now()))?.id).toBe(h.a.license_id);
-    // The old code gave way, as after a new /allay link; the other server's stays.
-    expect(await h.billing.licenses.byClaim(sha256(h.a.claim_code), h.billing.now())).toBeNull();
-    expect((await h.billing.licenses.byClaim(sha256(h.b.claim_code), h.billing.now()))?.id).toBe(h.b.license_id);
-    const entry = (await h.audit.list({ limit: 10, tenant: `license:${h.a.license_id}` })).find((e) => e.action === "panel.billing.stars");
-    expect(entry).toMatchObject({ actor: "panel:console" });
-    expect(JSON.stringify(entry)).not.toContain(code);
-    // A gift code isn't a discount in Stars.
-    expect(((await (await send(h, cookie, "/billing/stars", { promo: "NOPE" })).json()) as any).error.code).toBe("PROMO_INVALID");
+    expect((await send(h, cookie, "/billing/release")).status).toBe(409);
+    const entries = await h.audit.list({ limit: 20, tenant: `license:${h.a.license_id}` });
+    expect(entries.some((e) => e.action.startsWith("panel.billing."))).toBe(false);
+    // No route makes a new claim code: the operator's stays.
+    expect((await h.billing.licenses.byClaim(sha256(h.a.claim_code), h.billing.now()))?.id).toBe(h.a.license_id);
   });
 
   test("a card checkout comes back to the cabinet, for the session's license", async () => {

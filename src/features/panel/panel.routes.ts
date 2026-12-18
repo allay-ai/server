@@ -12,8 +12,9 @@ import { PANEL_IDLE, PANEL_MAX, TOKEN, actorOf, issuerOf, panelLicense } from ".
 import { type PanelContext, type PanelRoute, panelCookie } from "./panel.http";
 
 /**
- * A one-time link's token, or since 7.0 (TASK-10.7) the claim code of /allay link: whoever holds it may pay for the
- * server on the pay page already, so it opens the cabinet with the payer's role and is never used up, as on that page.
+ * A one-time link's token, or since 7.0 (TASK-10.7) the claim code of /allay link. Only an operator sees that code, in
+ * the game or the console, so it proves the server is theirs and opens the full role (the owner, 2026-12-18). It's never
+ * used up, as on the pay page, which keeps working with it.
  */
 const enterSchema = z.union([z.object({ token: z.string().regex(TOKEN) }).strict(), z.object({ claim: z.string().regex(CLAIM) }).strict()]);
 
@@ -36,12 +37,12 @@ const meOf = async (deps: AllayDeps, session: AdminSession & { tenant: string },
   };
 };
 
-/** What the body opens: a one-time link, taken, or the license a live claim code names, with the payer's role. */
+/** What the body opens: a one-time link, taken, or the license a live claim code names, with the full role. */
 const linkOf = async (deps: AllayDeps, input: { token: string } | { claim: string }): Promise<{ tenant: string; role: PanelRole; issuer: string } | null> => {
   const { billing } = deps;
   if ("token" in input) return billing.panel.take(sha256(input.token), billing.now());
   const license = await billing.licenses.byClaim(sha256(input.claim), billing.now());
-  return license ? { tenant: `license:${license.id}`, role: "payer", issuer: "claim" } : null;
+  return license ? { tenant: `license:${license.id}`, role: "full", issuer: "claim" } : null;
 };
 
 const LINK_INVALID = () => error(400, "LINK_INVALID", "This link was used or has expired; ask for a new one with /allay panel");
