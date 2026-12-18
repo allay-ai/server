@@ -19,7 +19,7 @@ import { type PanelContext, type PanelRoute, panelCookie } from "./panel.http";
 const enterSchema = z.union([z.object({ token: z.string().regex(TOKEN) }).strict(), z.object({ claim: z.string().regex(CLAIM) }).strict()]);
 
 /** Who opened the link: the console, the bot, or a player named from the directory (a private player has no name). */
-const issuerView = async (deps: AllayDeps, tenant: string, issuer: string) => {
+export const issuerView = async (deps: AllayDeps, tenant: string, issuer: string) => {
   if (issuer === "console" || issuer === "telegram" || issuer === "claim") return { kind: issuer, name: null };
   const known = await deps.players?.get(tenant, issuer).catch(() => null);
   return { kind: "player", name: known?.name ?? null };

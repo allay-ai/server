@@ -49,6 +49,11 @@ export interface HistoryStore {
   calibrate(thread: Thread, ratio: number): Promise<void>;
   /** `/ask new`: the player's own session and pending outcomes go; their memories and agents' threads stay. */
   clear(owner: Owner): Promise<void>;
+  /**
+   * The server panel's “clear the server's context” (since 7.0): the shared thread of public questions on one server of
+   * [tenant], or on every server of it. Players' own sessions, memories, and agents' threads stay. Says how many went.
+   */
+  clearPublic(tenant: string, serverId?: string): Promise<number>;
   /** Keeps how one of the player's automations ended, until their next question carries it to the chat. */
   noteOutcome(owner: Owner, outcome: string): Promise<void>;
   /** The outcomes kept since the player's last question, oldest first; each is handed out once. */
@@ -90,6 +95,8 @@ export const threadOf = (owner: Owner, visibility?: string, serverId?: string, t
 };
 
 const privateThread = (owner: Owner) => threadOf(owner);
+/** The key of [tenant]'s public thread on [serverId], or the start every public thread of [tenant] shares. */
+const publicKey = (tenant: string, serverId = "") => `${tenant}:p:${serverId}`;
 const taskPrefix = (owner: Owner) => `${owner.tenant}:t:${owner.userId}:`;
 
 /**
@@ -304,6 +311,10 @@ export const mongoHistory = (now: () => number = Date.now): HistoryStore => {
     async clear(owner) {
       await Promise.all([sessions().deleteOne({ key: privateThread(owner).key }), outcomes().deleteOne({ key: privateThread(owner).key })]);
     },
+    async clearPublic(tenant, serverId) {
+      const key = serverId ? publicKey(tenant, serverId) : startingWith(publicKey(tenant));
+      return (await sessions().deleteMany({ key, expires_at: alive() })).deletedCount;
+    },
     async noteOutcome(owner, outcome) {
       const at = new Date(now());
       try {
@@ -405,6 +416,15 @@ export const memoryHistory = (now: () => number = Date.now): HistoryStore & { ke
     async clear(owner) {
       store.delete(privateThread(owner).key);
       outcomes.delete(privateThread(owner).key);
+    },
+    async clearPublic(tenant, serverId) {
+      let cleared = 0;
+      for (const at of [...store.keys()]) {
+        if (serverId ? at !== publicKey(tenant, serverId) : !at.startsWith(publicKey(tenant))) continue;
+        if (live(store, at)) cleared++;
+        store.delete(at);
+      }
+      return cleared;
     },
     async noteOutcome(owner, outcome) {
       const at = privateThread(owner).key;

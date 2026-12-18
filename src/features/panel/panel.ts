@@ -48,6 +48,12 @@ export const issueLink = async (billing: Billing, link: Omit<PanelLink, "expires
 export const mayChange = (role?: PanelRole) => role === "full";
 
 /**
+ * Who may see the server's players, bans, usage, sessions, and journal (since 7.0, TASK-2.4): the server's own operators,
+ * `full` and `view`. A payer from the bot sees what it paid for and never the players (the owner, 2026-12-18).
+ */
+export const mayRead = (role?: PanelRole) => role === "full" || role === "view";
+
+/**
  * Who may pay, switch, top up, move a subscription, or hand a Solo license on in the cabinet (since 7.0, TASK-10.7):
  * `full` and `payer`. A read-only session only reads (the owner, 2026-12-18).
  */

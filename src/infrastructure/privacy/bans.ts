@@ -15,8 +15,8 @@ export interface BanStore {
   has(tenant: string, pseudonym: string): Promise<boolean>;
   /** Every tenant that blocked each of [pseudonyms]. */
   of(pseudonyms: string[]): Promise<Map<string, Ban[]>>;
-  /** Every ban, newest first, for the panel's list. */
-  list(limit: number): Promise<Array<{ pseudonym: string } & Ban>>;
+  /** Every ban, newest first, for the panel's list; with [tenant], that tenant's only (the server panel's, since 7.0). */
+  list(limit: number, tenant?: string): Promise<Array<{ pseudonym: string } & Ban>>;
   /** Whether the player wasn't blocked there before. */
   block(tenant: string, pseudonym: string, by: string): Promise<boolean>;
   /** Whether there was a ban to lift. */
@@ -37,8 +37,8 @@ export const mongoBans: BanStore = {
     const docs = await BanModel.find({ pseudonym: { $in: pseudonyms } }).lean();
     return grouped(docs.map((d) => ({ pseudonym: d.pseudonym, tenant: d.tenant, by: d.by, blocked_at: d.blocked_at.toISOString() })));
   },
-  async list(limit) {
-    const docs = await BanModel.find({}).sort({ blocked_at: -1 }).limit(limit).lean();
+  async list(limit, tenant) {
+    const docs = await BanModel.find(tenant ? { tenant } : {}).sort({ blocked_at: -1 }).limit(limit).lean();
     return docs.map((d) => ({ pseudonym: d.pseudonym, tenant: d.tenant, by: d.by, blocked_at: d.blocked_at.toISOString() }));
   },
   async block(tenant, pseudonym, by) {
@@ -61,8 +61,8 @@ export const memoryBans = (): BanStore => {
     async of(pseudonyms) {
       return grouped([...store.values()].filter((b) => pseudonyms.includes(b.pseudonym)));
     },
-    async list(limit) {
-      return [...store.values()].sort((a, b) => b.blocked_at.localeCompare(a.blocked_at)).slice(0, limit);
+    async list(limit, tenant) {
+      return [...store.values()].filter((b) => !tenant || b.tenant === tenant).sort((a, b) => b.blocked_at.localeCompare(a.blocked_at)).slice(0, limit);
     },
     async block(tenant, pseudonym, by) {
       if (store.has(at(tenant, pseudonym))) return false;

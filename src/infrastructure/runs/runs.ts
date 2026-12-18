@@ -128,6 +128,19 @@ export interface RunFilter {
   limit: number;
 }
 
+/** One day of one tenant's runs (since 7.0, the server panel): counts, money by who paid, models, and tools; never words. */
+export interface TenantDay {
+  day: string;
+  questions: number;
+  errors: number;
+  cancelled: number;
+  searches: number;
+  /** Dollars by who paid; the server panel shows a license's as a share of its limit, never as dollars. */
+  cost: Record<RunRecord["payer"], number>;
+  models: Array<{ model: string; payer: RunRecord["payer"]; runs: number; cost: number }>;
+  tools: Array<{ name: string; calls: number; failed: number }>;
+}
+
 export interface RunStore {
   /** Keeps a run and adds it to its day. */
   add(run: RunRecord): Promise<void>;
@@ -138,6 +151,8 @@ export interface RunStore {
   days(from: string, to: string): Promise<DayRollup[]>;
   players(options: PlayerQuery): Promise<{ players: PlayerSummary[]; total: number }>;
   servers(options: ServerQuery): Promise<ServerSummary[]>;
+  /** One tenant's runs since [from] by UTC day, oldest first; days without runs are left out (since 7.0). */
+  usage(server: string, from: Date): Promise<TenantDay[]>;
   /** These runs, for the traces of the panel; missing ones are left out. */
   many(ids: string[]): Promise<RunRecord[]>;
   /** The numbers of a player's runs on one tenant, newest first, for their copy of what's kept. */
@@ -348,6 +363,54 @@ export const mongoRuns: RunStore = {
       { $limit: limit },
     ]);
   },
+  async usage(server, from) {
+    const day = { $dateToString: { format: "%Y-%m-%d", date: "$at" } };
+    const paid = (payer: string) => ({ $sum: { $cond: [{ $eq: ["$payer", payer] }, "$cost", 0] } });
+    const [result] = await RunModel.aggregate<{
+      days: Array<Omit<TenantDay, "cost" | "models" | "tools"> & { license: number; byok: number; self: number }>;
+      models: Array<{ day: string; model: string; payer: RunRecord["payer"]; runs: number; cost: number }>;
+      tools: Array<{ day: string; name: string; calls: number; failed: number }>;
+    }>([
+      { $match: { server, at: { $gte: from } } },
+      {
+        $facet: {
+          days: [
+            {
+              $group: {
+                _id: day,
+                questions: { $sum: { $cond: [{ $eq: ["$kind", "summary"] }, 0, 1] } },
+                errors: { $sum: { $cond: [{ $eq: ["$result", "error"] }, 1, 0] } },
+                cancelled: { $sum: { $cond: [{ $eq: ["$result", "cancelled"] }, 1, 0] } },
+                searches: { $sum: { $ifNull: ["$searches", 0] } },
+                license: paid("license"),
+                byok: paid("byok"),
+                self: paid("self"),
+              },
+            },
+            { $addFields: { day: "$_id" } },
+            { $project: { _id: 0 } },
+          ],
+          models: [
+            { $group: { _id: { day, model: "$model", payer: "$payer" }, runs: { $sum: 1 }, cost: { $sum: { $ifNull: ["$cost", 0] } } } },
+            { $project: { _id: 0, day: "$_id.day", model: "$_id.model", payer: "$_id.payer", runs: 1, cost: 1 } },
+          ],
+          tools: [
+            { $unwind: "$tools" },
+            { $group: { _id: { day, name: "$tools.name" }, calls: { $sum: 1 }, failed: { $sum: { $cond: ["$tools.ok", 0, 1] } } } },
+            { $project: { _id: 0, day: "$_id.day", name: "$_id.name", calls: 1, failed: 1 } },
+          ],
+        },
+      },
+    ]);
+    return result.days
+      .map(({ license, byok, self, ...d }) => ({
+        ...d,
+        cost: { license, byok, self },
+        models: result.models.filter((m) => m.day === d.day).map(({ day: _, ...m }) => m),
+        tools: result.tools.filter((t) => t.day === d.day).map(({ day: _, ...t }) => t),
+      }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+  },
   async many(ids) {
     return ids.length ? RunModel.find({ id: { $in: ids } }, PROJECTION).lean<RunRecord[]>() : [];
   },
@@ -466,6 +529,29 @@ export const memoryRuns = (): RunStore & { all: RunRecord[] } => {
         .map(({ users: _, ...s }) => s)
         .sort((a, b) => b.last_seen.getTime() - a.last_seen.getTime())
         .slice(0, limit);
+    },
+    async usage(server, from) {
+      const byDay = new Map<string, TenantDay>();
+      for (const run of all) {
+        if (run.server !== server || run.at < from) continue;
+        const day = dayOf(run.at);
+        const d = byDay.get(day) ?? { day, questions: 0, errors: 0, cancelled: 0, searches: 0, cost: { license: 0, byok: 0, self: 0 }, models: [], tools: [] };
+        if (run.kind !== "summary") d.questions++;
+        if (run.result === "error") d.errors++;
+        if (run.result === "cancelled") d.cancelled++;
+        d.searches += run.searches ?? 0;
+        d.cost[run.payer] += run.cost ?? 0;
+        const model = d.models.find((m) => m.model === run.model && m.payer === run.payer) ?? d.models[d.models.push({ model: run.model, payer: run.payer, runs: 0, cost: 0 }) - 1];
+        model.runs++;
+        model.cost += run.cost ?? 0;
+        for (const call of run.tools) {
+          const tool = d.tools.find((t) => t.name === call.name) ?? d.tools[d.tools.push({ name: call.name, calls: 0, failed: 0 }) - 1];
+          tool.calls++;
+          if (!call.ok) tool.failed++;
+        }
+        byDay.set(day, d);
+      }
+      return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
     },
     async many(ids) {
       return structuredClone(all.filter((r) => ids.includes(r.id)));

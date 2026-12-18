@@ -33,6 +33,8 @@ export interface SessionStore {
   removeAll(username: string): Promise<void>;
   /** Ends every server panel session of [tenant]: “Sign out everywhere”, a block, a deletion. Says how many. */
   removeTenant(tenant: string): Promise<number>;
+  /** The live server panel sessions of [tenant], newest first, [current] (a cookie's id) marked (since 7.0). */
+  ofTenant(tenant: string, current?: string): Promise<Array<AdminSession & { current: boolean }>>;
 }
 
 const digest = (id: string) => new Bun.CryptoHasher("sha256").update(id).digest("hex");
@@ -111,6 +113,11 @@ export const mongoSessions = (now: () => number = Date.now): SessionStore => {
     async removeTenant(tenant) {
       return (await sessions().deleteMany({ tenant })).deletedCount;
     },
+    async ofTenant(tenant, current) {
+      const docs = await sessions().find<SessionDoc>({ tenant, expires_at: { $gt: new Date(now()) } }).sort({ created_at: -1 }).limit(100).toArray();
+      const mine = current ? digest(current) : undefined;
+      return docs.map((doc) => ({ ...viewOf(doc, doc.expires_at), current: doc.hash === mine }));
+    },
   };
 };
 
@@ -148,6 +155,13 @@ export const memorySessions = (now: () => number = Date.now): SessionStore => {
       let removed = 0;
       for (const [hash, session] of sessions) if (session.tenant === tenant && sessions.delete(hash)) removed++;
       return removed;
+    },
+    async ofTenant(tenant, current) {
+      const mine = current ? digest(current) : undefined;
+      return [...sessions]
+        .filter(([, s]) => s.tenant === tenant && s.expires_at.getTime() > now())
+        .sort(([, a], [, b]) => b.created_at.getTime() - a.created_at.getTime())
+        .map(([hash, s]) => ({ ...viewOf(s, s.expires_at), current: hash === mine }));
     },
   };
 };
