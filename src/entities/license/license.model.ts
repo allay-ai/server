@@ -56,6 +56,8 @@ export interface LicenseDocument {
   handover?: { to: number; chat: number; language: string; at: Date };
   /** Since 7.0 (TASK-10.9): the end of the paid period whose payer in Stars heard it was near, so they hear it once. */
   ending_noticed?: Date;
+  /** Since 7.0 (TASK-10.9): the same end, once its last day's notice went out. */
+  ending_today?: Date;
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -87,6 +89,7 @@ const licenseSchema = new Schema<LicenseDocument>({
   moved_by: { type: Number, index: { sparse: true } },
   handover: { type: { to: Number, chat: Number, language: String, at: Date }, default: undefined, _id: false },
   ending_noticed: Date,
+  ending_today: Date,
 });
 
 // The hourly look for hand-overs nobody answered.

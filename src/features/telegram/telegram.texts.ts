@@ -21,8 +21,9 @@ type Texts = {
   /** Since 7.0 (TASK-10.9, Bot API 10.2): a Stars renewal failed, while paid time is left or after it. */
   renew_failed: string;
   renew_failed_ended: string;
-  /** Since 7.0 (TASK-10.9): a paid plan that doesn't renew ends within three days. */
+  /** Since 7.0 (TASK-10.9): a paid plan that doesn't renew ends within three days, and within its last day. */
   ending: string;
+  ending_today: string;
   /** The onboarding: what Allay is and the three steps to a linked server; /start, and any message from an account without one. */
   welcome: string;
   download_button: string;
@@ -120,6 +121,7 @@ const en: Texts = {
   panel_links: "Your server's panel. Each link opens it once within 10 minutes:",
   panel_none: "The panel opens here for whoever paid for a server in Stars. An operator opens it in the game with /allay panel.",
   ending: "What you paid for {server} ends on {date} and doesn’t renew by itself. Extend it in the server panel.",
+  ending_today: "What you paid for {server} ends within a day, on {date}, and doesn’t renew by itself. Extend it in the server panel.",
   renew_failed_ended: "The renewal for {server} didn’t go through: Telegram couldn’t take the Stars. Pay again in the server panel.",
   renew_failed: "The renewal for {server} didn’t go through: Telegram couldn’t take the Stars. Allay stays active until {date}. Pay again in the server panel.",
   moved_to_panel: "Plans, a switch, and top-ups have moved to the server panel. Stars open right in Telegram from there.",
@@ -217,6 +219,7 @@ const ru: Texts = {
   panel_links: "Панель вашего сервера. Каждая ссылка открывает её один раз в течение 10 минут:",
   panel_none: "Здесь панель открывается тому, кто оплатил сервер звёздами. Оператор открывает её в игре командой /allay panel.",
   ending: "Оплаченное для {server} заканчивается {date} и само не продлится. Продлить можно в панели управления сервером.",
+  ending_today: "Оплаченное для {server} закончится меньше чем через сутки, {date}, и само не продлится. Продлить можно в панели управления сервером.",
   renew_failed_ended: "Продление {server} не прошло: Telegram не смог списать звёзды. Оплатить заново можно в панели управления сервером.",
   renew_failed: "Продление {server} не прошло: Telegram не смог списать звёзды. Allay работает до {date}. Оплатить заново можно в панели управления сервером.",
   moved_to_panel: "Тарифы, смена тарифа и пополнения переехали в панель управления сервером. Оплата звёздами открывается оттуда прямо в Telegram.",
@@ -314,6 +317,7 @@ const es: Texts = {
   panel_links: "El panel de tu servidor. Cada enlace lo abre una vez en los próximos 10 minutos:",
   panel_none: "Aquí el panel se abre para quien pagó un servidor con estrellas. Un operador lo abre en el juego con /allay panel.",
   ending: "Lo que pagaste por {server} termina el {date} y no se renueva solo. Amplíalo en el panel del servidor.",
+  ending_today: "Lo que pagaste por {server} termina en menos de un día, el {date}, y no se renueva solo. Amplíalo en el panel del servidor.",
   renew_failed_ended: "La renovación de {server} no se completó: Telegram no pudo cobrar las Stars. Vuelve a pagar en el panel del servidor.",
   renew_failed: "La renovación de {server} no se completó: Telegram no pudo cobrar las Stars. Allay sigue activo hasta el {date}. Vuelve a pagar en el panel del servidor.",
   moved_to_panel: "Los planes, el cambio de plan y las recargas pasaron al panel del servidor. Desde allí, Stars se abre directamente en Telegram.",
@@ -411,6 +415,7 @@ const pt: Texts = {
   panel_links: "O painel do seu servidor. Cada link o abre uma vez nos próximos 10 minutos:",
   panel_none: "Aqui o painel abre para quem pagou um servidor com estrelas. Um operador o abre no jogo com /allay panel.",
   ending: "O que você pagou por {server} termina em {date} e não se renova sozinho. Estenda no painel do servidor.",
+  ending_today: "O que você pagou por {server} termina em menos de um dia, em {date}, e não se renova sozinho. Estenda no painel do servidor.",
   renew_failed_ended: "A renovação de {server} não passou: o Telegram não conseguiu cobrar as Stars. Pague de novo no painel do servidor.",
   renew_failed: "A renovação de {server} não passou: o Telegram não conseguiu cobrar as Stars. O Allay fica ativo até {date}. Pague de novo no painel do servidor.",
   moved_to_panel: "Planos, troca de plano e recargas foram para o painel do servidor. De lá, as Stars abrem direto no Telegram.",
@@ -508,6 +513,7 @@ const de: Texts = {
   panel_links: "Das Panel deines Servers. Jeder Link öffnet es einmal innerhalb von 10 Minuten:",
   panel_none: "Hier öffnet sich das Panel für alle, die einen Server mit Sternen bezahlt haben. Ein Operator öffnet es im Spiel mit /allay panel.",
   ending: "Was du für {server} bezahlt hast, endet am {date} und verlängert sich nicht von selbst. Verlängere es im Server-Panel.",
+  ending_today: "Was du für {server} bezahlt hast, endet in weniger als einem Tag, am {date}, und verlängert sich nicht von selbst. Verlängere es im Server-Panel.",
   renew_failed_ended: "Die Verlängerung für {server} hat nicht geklappt: Telegram konnte die Stars nicht abbuchen. Zahle im Server-Panel erneut.",
   renew_failed: "Die Verlängerung für {server} hat nicht geklappt: Telegram konnte die Stars nicht abbuchen. Allay bleibt bis {date} aktiv. Zahle im Server-Panel erneut.",
   moved_to_panel: "Tarife, Tarifwechsel und Aufladungen sind ins Server-Panel umgezogen. Von dort öffnen sich Stars direkt in Telegram.",

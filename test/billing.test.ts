@@ -1471,11 +1471,11 @@ describe("the bot keeps the Stars things only (since 7.0, TASK-10.9)", () => {
     expect(await h.billing.licenses.get(fresh.license_id)).toMatchObject({ renews: false });
   });
 
-  test("a plan that ends without renewing: its payer in Stars hears it once, three days before", async () => {
+  test("a plan that ends without renewing: its payer in Stars hears it three days before and on its last day", async () => {
     const h = await hosted();
     await h.pay("week", "charge-w");
     const id = h.created.license_id;
-    const notices = () => h.telegram.calls.filter((c) => c.method === "sendMessage" && c.params.text.includes("doesn’t renew by itself"));
+    const notices = () => h.telegram.calls.filter((c) => c.method === "sendMessage" && c.params.text.includes("doesn’t renew by itself") && !c.params.text.includes("within a day"));
     h.tick(3 * DAY);
     expect(await noticeEndings(h.billing)).toBe(0);
     h.tick(1 * DAY + 60_000);
@@ -1483,11 +1483,31 @@ describe("the bot keeps the Stars things only (since 7.0, TASK-10.9)", () => {
     expect(notices().at(-1)!.params).toMatchObject({ chat_id: 7 });
     expect(notices().at(-1)!.params.text).toContain("October 21, 2026");
     expect(await noticeEndings(h.billing)).toBe(0);
-    // Another week moves the end: the new end gets its own notice.
+    // Within the last day, a second notice, once.
+    const today = () => h.telegram.calls.filter((c) => c.method === "sendMessage" && c.params.text.includes("ends within a day"));
+    h.tick(2 * DAY);
+    expect(await noticeEndings(h.billing)).toBe(1);
+    expect(today()).toHaveLength(1);
+    expect(await noticeEndings(h.billing)).toBe(0);
+    // Another week moves the end: the new end gets its own notices.
     await h.pay("week", "charge-w2");
-    h.tick(7 * DAY);
+    h.tick(5 * DAY);
     expect(await noticeEndings(h.billing)).toBe(1);
     expect(notices()).toHaveLength(2);
+    // Its last day comes too.
+    h.tick(2.5 * DAY);
+    expect(await noticeEndings(h.billing)).toBe(1);
+    expect(today()).toHaveLength(2);
+    expect(notices()).toHaveLength(2);
+    expect(await noticeEndings(h.billing)).toBe(0);
+
+    // A plan first seen within its last day gets that notice only.
+    const late = await hosted();
+    await late.pay("week", "charge-l");
+    late.tick(6.5 * DAY);
+    expect(await noticeEndings(late.billing)).toBe(1);
+    expect(late.telegram.last("sendMessage").text).toContain("ends within a day");
+    expect(await noticeEndings(late.billing)).toBe(0);
 
     // A month that renews, or a server nobody pays in Stars, hears nothing.
     const other = await hosted();

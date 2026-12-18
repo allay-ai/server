@@ -753,8 +753,10 @@ const ENDING_NOTICE = 3 * DAY;
 
 /**
  * Plans that end within ENDING_NOTICE and don't renew (a week, a year in Stars, a stopped month): the account that
- * pays for the server in Stars and still holds it hears it once per end (`ending_noticed`), with the panel's button.
- * Card payers and servers someone else took over hear nothing here. The backend looks every hour.
+ * pays for the server in Stars and still holds it hears it three days before (`ending_noticed`) and again within the
+ * last day (`ending_today`, the owner's call of 2026-12-18), once each per end, with the panel's button. A plan first
+ * seen within its last day gets that notice only. Card payers and servers someone else took over hear nothing here.
+ * The backend looks every hour.
  */
 export const noticeEndings = async (billing: Billing) => {
   const api = billing.bot.api;
@@ -770,12 +772,16 @@ export const noticeEndings = async (billing: Billing) => {
     if (payer === undefined || license.telegram_chat_id === undefined) continue;
     const quota = await quotaFor(billing, license);
     if (!quota.active || !quota.paidUntil || quota.paidUntil > soon) continue;
-    if (license.ending_noticed && license.ending_noticed.getTime() === quota.paidUntil.getTime()) continue;
+    const end = quota.paidUntil.getTime();
+    const last = end - now.getTime() <= DAY;
+    const told = last ? license.ending_today : license.ending_noticed;
+    if (told && told.getTime() === end) continue;
     if (!(await holds(billing, license, payer))) continue;
-    await billing.licenses.update(license.id, { ending_noticed: quota.paidUntil });
+    await billing.licenses.update(license.id, last ? { ending_noticed: quota.paidUntil, ending_today: quota.paidUntil } : { ending_noticed: quota.paidUntil });
     const language = license.language ?? "en";
     const t = textsOf(language);
-    await say(api, license.telegram_chat_id, fill(t.ending, { server: serverName(license), date: dateIn(language, quota.paidUntil) }), [[panelButton(language, license)]]).catch(() => undefined);
+    const text = fill(last ? t.ending_today : t.ending, { server: serverName(license), date: dateIn(language, quota.paidUntil) });
+    await say(api, license.telegram_chat_id, text, [[panelButton(language, license)]]).catch(() => undefined);
     sent++;
   }
   return sent;
