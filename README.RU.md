@@ -52,6 +52,8 @@
 2. Укажите в `config.yml` плагина `server.url` как `http://localhost:3000` и `server.token` — ваш `PLUGIN_TOKEN`, затем выполните `/allay reload`. После этого `/allay init` откроет панель администратора, где вы вставите ключ OpenRouter. Бэкенд слушает только эту машину, а сервер Minecraft на другой машине достучится до него через обратный прокси с TLS.
 3. Дальше — [Self-hosting with Docker](https://github.com/allay-ai/server/wiki/Self-hosting-with-Docker) в вики: прокси, пароли и обновления.
 
+Бэкенд, который продаёт подписки, как allay.chat (без `SELFHOSTED`), не знает `/allay init`. При старте он пишет код настройки в лог: откройте `<PUBLIC_URL>/admin/setup` и введите его — вы станете владельцем панели. Или задайте владельца в `ADMIN_USERNAME` и `ADMIN_PASSWORD_HASH`, а хеш получите командой `docker compose run --rm allay bun dist/application/config.js hash`, введя пароль в её запросе.
+
 ## Документация
 
 Полное руководство — в [вики](https://github.com/allay-ai/server/wiki), на английском.

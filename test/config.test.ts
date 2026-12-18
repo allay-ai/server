@@ -1,3 +1,4 @@
+import { envAdminOf } from "../src/features/admin/admin";
 import { afterEach, describe, expect, test } from "bun:test";
 import { ConfigError, EMPTY_CONFIG, deprecations, expand, loadConfig } from "../src/features/settings/config";
 import { configSchema } from "../src/features/settings/schema";
@@ -350,5 +351,26 @@ product = "44444444-4444-4444-8444-444444444444"
   test("still can't make half a plan", () => {
     expect(() => toml(FILE, { ALLAY__PLANS__TINY__SALE: "false" })).toThrow("plans.tiny.days");
     expect(() => toml(FILE, { ALLAY__PLANS__PRO_MONTH__SALE: "maybe" })).toThrow("plans.pro_month.sale");
+  });
+});
+
+describe("the config command's hash", () => {
+  const hash = async (input: string) => {
+    const child = Bun.spawn(["bun", `${import.meta.dir}/../src/application/config.ts`, "hash"], { stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+    return { code: await child.exited, out: (await new Response(child.stdout).text()).trim(), err: await new Response(child.stderr).text() };
+  };
+
+  test("prints an argon2id hash of the password piped in, which signs in as ADMIN_PASSWORD_HASH", async () => {
+    const made = await hash("a long password\n");
+    expect(made.code).toBe(0);
+    expect(made.out).toStartWith("$argon2id$");
+    expect(await Bun.password.verify("a long password", made.out)).toBe(true);
+    expect(envAdminOf({ ADMIN_USERNAME: "root", ADMIN_PASSWORD_HASH: made.out })).toBeDefined();
+  });
+
+  test("refuses a password the panel wouldn't take", async () => {
+    const short = await hash("short\n");
+    expect(short.code).toBe(1);
+    expect(short.out).toBe("");
   });
 });
