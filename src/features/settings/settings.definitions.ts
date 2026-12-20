@@ -509,7 +509,7 @@ export const DEFINITIONS = {
     default: "https://allay.chat/panel/",
     pattern: "^https://[^\\s?#]+/$",
     max: 200,
-    description: "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return here (since 7.0)",
+    description: "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0)",
   },
 
   PLUGIN_TOKEN: {

@@ -368,7 +368,7 @@ describe("the cabinet's billing", () => {
       expect(((await response.json()) as any).url).toBe("https://sandbox.polar.sh/checkout/chk_1");
       const made = calls.find((c) => c.path === "/v1/checkouts/")!.body;
       expect(made.metadata.license).toBe(h.a.license_id);
-      expect(made.success_url).toBe("https://allay.chat/panel/?checkout={CHECKOUT_ID}");
+      expect(made.success_url).toBe("https://allay.chat/panel/license?checkout={CHECKOUT_ID}");
     } finally {
       delete process.env.POLAR_PRODUCT_MONTH;
     }

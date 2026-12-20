@@ -19,8 +19,8 @@ import type { PanelContext, PanelRoute } from "./panel.http";
  * - POST /api/panel/billing/restore: a one-time link into the bot that moves Stars from a lost license here (TASK-10.9), full only
  */
 
-/** The cabinet's door: checkouts come back to the panel, and no claim code rides along. */
-const door = (): Door => ({ page: settings.get("PANEL_URL") });
+/** The cabinet's door: checkouts come back to the panel's license page (TASK-10.8), and no claim code rides along. */
+const door = (): Door => ({ page: `${settings.get("PANEL_URL")}license` });
 
 /** Writes a change to the tenant's journal when it went through; a refusal changes nothing. */
 const audited = async (ctx: PanelContext, action: string, response: Response, changes: Array<{ field: string; old: string; new: string }> = []) => {

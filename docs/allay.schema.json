@@ -741,7 +741,7 @@
           "type": "string",
           "pattern": "^https://[^\\s?#]+/$",
           "default": "https://allay.chat/panel/",
-          "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return here (since 7.0). Environment: PANEL_URL"
+          "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0). Environment: PANEL_URL"
         },
         "port": {
           "type": "integer",
@@ -2532,7 +2532,7 @@
                 "type": "string",
                 "pattern": "^https://[^\\s?#]+/$",
                 "default": "https://allay.chat/panel/",
-                "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return here (since 7.0). Environment: PANEL_URL"
+                "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0). Environment: PANEL_URL"
               },
               "port": {
                 "type": "integer",
