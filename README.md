@@ -53,7 +53,7 @@
 2. Set `server.url` in the plugin’s `config.yml` to `http://localhost:3000` and `server.token` to your `PLUGIN_TOKEN`, then run `/allay reload`. Then `/allay init` opens the admin panel, where you paste your OpenRouter key. The backend listens on this machine only: a Minecraft server elsewhere reaches it through a reverse proxy with TLS.
 3. [Self-hosting with Docker](https://github.com/allay-ai/server/wiki/Self-hosting-with-Docker) goes further: proxies, passwords, and upgrades.
 
-Running a backend that sells subscriptions, as allay.chat does (no `SELFHOSTED`)? It has no `/allay init`. It prints a setup code to its log at start: open `<PUBLIC_URL>/admin/setup` and enter it to become the panel's owner. Or name the owner in `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`, and make the hash with `docker compose run --rm allay bun dist/application/config.js hash`, typing the password at its prompt.
+Running a backend that sells subscriptions, as allay.chat does (no `SELFHOSTED`)? It has no `/allay init`. It prints a setup code to its log at start: open `<PUBLIC_URL>/admin/setup` and enter it to become the panel's owner. Or name the owner in `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`, and make the hash with `docker compose run --rm allay bun dist/application/config.js hash`, typing the password at its prompt. Set `API_URL` and `PUBLIC_URL` to your domain: the server control panel at `/panel/` and old pay links at `/pay/` follow them, so no link leads to allay.chat ([A copy of allay.chat on your own domain](https://github.com/allay-ai/server/wiki/Self-hosting-with-Docker#a-copy-of-allaychat-on-your-own-domain)).
 
 ## Documentation
 

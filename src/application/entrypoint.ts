@@ -16,6 +16,7 @@ import { finishHandovers, noticeEndings } from "../features/telegram/telegram.bo
 import { handlePolar } from "../features/billing/card/polar.controller";
 import { handlePay } from "../features/billing/pay.controller";
 import { handlePanel, handlePanelLink } from "../features/panel/panel.controller";
+import { payLinks } from "../features/panel/panel.pay";
 import {
   handleWorkState, handleConsent, handleDeaths, handleExport, handleExportDownload, handleMemories, handleMemory, handlePrivacy, handleSession, handleState, handleUser,
 } from "../features/users/users.controller";
@@ -90,7 +91,7 @@ const server = serve({
   routes: routes(deps, {
     handleAsk, handleAskX, handleChat, handleToolResult, handleRun, handleRunEvents, handleHealth, handleUser, handleSession, handleConsent, handleMemories, handleMemory, handlePrivacy, handleServer, handleChatHistory,
     handleDeaths, handleState, handleWorkState, handleExport, handleExportDownload,
-    handleLicense, handleLicenseStars, handleTelegram, handlePolar, handlePay, handleAdminInit, handleAdmin, handlePanel, handlePanelLink, adminPages: adminPages(), panelPages: panelPages(),
+    handleLicense, handleLicenseStars, handleTelegram, handlePolar, handlePay, handleAdminInit, handleAdmin, handlePanel, handlePanelLink, adminPages: adminPages(), panelPages: panelPages(), payLinks: payLinks(),
   }),
   error: (error: Error) => {
     logger.error("Server error:", error);

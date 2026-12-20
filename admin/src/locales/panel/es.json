@@ -40,7 +40,7 @@
     "claim": "un enlace de pago",
     "player": "{{name}}",
     "private": "un jugador privado",
-    "allay": "allay.chat"
+    "allay": "{{service}}"
   },
   "kinds": {
     "server": "Servidor",
@@ -73,7 +73,7 @@
     "readOnly": "Puedes mirar, pero no cambiar nada: tu enlace era solo de lectura."
   },
   "errors": {
-    "network": "No se pudo conectar con allay.chat. Revisa tu conexión y vuelve a intentarlo."
+    "network": "No se pudo conectar con {{service}}. Revisa tu conexión y vuelve a intentarlo."
   },
   "apiErrors": {
     "LINK_INVALID": "Este enlace ya se usó o caducó. Pide uno nuevo con /allay panel.",
@@ -85,7 +85,7 @@
     "BAD_ORIGIN": "Esta petición no vino del panel. Recarga la página y vuelve a intentarlo.",
     "NOT_FOUND": "No hay nada así en este servidor.",
     "UNKNOWN_PLAYER": "Nada de lo guardado en este servidor dice quién es este jugador, así que no hay conversación que borrar.",
-    "PANEL_ERROR": "Algo salió mal en allay.chat. Inténtalo de nuevo en un minuto.",
+    "PANEL_ERROR": "Algo salió mal en {{service}}. Inténtalo de nuevo en un minuto.",
     "PLAN_UNAVAILABLE": "Ahora no se puede comprar este plan de esta forma. Recarga la página.",
     "PROMO_INVALID": "Este código promocional no funciona aquí.",
     "PROMO_NOT_GIFT": "Este código baja un precio. Elige un plan para usarlo.",
@@ -243,7 +243,7 @@
     "noRuns": "Aún no hay preguntas.",
     "actions": {
       "title": "Acciones",
-      "description": "Actúan solo en tus servidores. Borrar los datos de un jugador queda en manos del propio jugador (/allay forget) y de allay.chat.",
+      "description": "Actúan solo en tus servidores. Borrar los datos de un jugador queda en manos del propio jugador (/allay forget) y de {{service}}.",
       "block": "Bloquear",
       "blockTitle": "¿Bloquear a este jugador?",
       "blockText": "Allay deja de responderle en tus servidores hasta que lo desbloquees. Los demás servidores no cambian.",
@@ -290,7 +290,7 @@
     "tier": "Nivel",
     "active": "Activo",
     "inactive": "Inactivo",
-    "blocked": "Bloqueada por allay.chat",
+    "blocked": "Bloqueada por {{service}}",
     "trial": "Prueba",
     "trialActive": "En curso, hasta el {{date}}",
     "trialEnded": "Terminada",
@@ -417,7 +417,7 @@
     "waitCard": "Pago recibido",
     "waitStars": "Esperando el pago en Telegram",
     "waitStarsHint": "Paga en la pestaña de Telegram. Esta página se actualiza cuando llegue el pago.",
-    "waitHint": "allay.chat lo está confirmando. Esta página se actualiza sola.",
+    "waitHint": "{{service}} lo está confirmando. Esta página se actualiza sola.",
     "waitSlow": "Tarda más de lo normal. Deja la página abierta o mira /allay panel en el juego dentro de unos minutos.",
     "done": "Pagado",
     "doneHint": "Allay responde enseguida, sin reiniciar. Polar envía el recibo de la tarjeta por correo: guárdalo, su número de pedido restaura la suscripción si pierdes license.key.",

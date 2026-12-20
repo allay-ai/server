@@ -48,7 +48,8 @@ void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, ru: { translation: ru }, es: { translation: es } },
   lng: stored() ?? preferred(),
   fallbackLng: "en",
-  interpolation: { escapeValue: false },
+  // {{service}} is the backend's own address: allay.chat there, a copy's own domain elsewhere (TASK-2.7).
+  interpolation: { escapeValue: false, defaultVariables: { service: window.location.host } },
   returnNull: false,
 });
 

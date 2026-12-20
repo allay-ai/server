@@ -374,8 +374,7 @@
         "pay_url": {
           "type": "string",
           "pattern": "^https://[^\\s?#]+/$",
-          "default": "https://allay.chat/pay/",
-          "description": "The site's pay page that /allay link opens, with the claim code after it (since 7.0). Environment: PAY_URL"
+          "description": "The pay link that /allay link of a plugin before 7.0 and the bot open, with the claim code after it. It leads into the server panel (since 7.0). PUBLIC_URL/pay/ when empty, which the backend answers itself. Environment: PAY_URL"
         },
         "on_site": {
           "type": "boolean",
@@ -740,8 +739,7 @@
         "panel_url": {
           "type": "string",
           "pattern": "^https://[^\\s?#]+/$",
-          "default": "https://allay.chat/panel/",
-          "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0). Environment: PANEL_URL"
+          "description": "The server panel, PUBLIC_URL/panel/ when empty; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0). Environment: PANEL_URL"
         },
         "port": {
           "type": "integer",
@@ -2165,8 +2163,7 @@
               "pay_url": {
                 "type": "string",
                 "pattern": "^https://[^\\s?#]+/$",
-                "default": "https://allay.chat/pay/",
-                "description": "The site's pay page that /allay link opens, with the claim code after it (since 7.0). Environment: PAY_URL"
+                "description": "The pay link that /allay link of a plugin before 7.0 and the bot open, with the claim code after it. It leads into the server panel (since 7.0). PUBLIC_URL/pay/ when empty, which the backend answers itself. Environment: PAY_URL"
               },
               "on_site": {
                 "type": "boolean",
@@ -2531,8 +2528,7 @@
               "panel_url": {
                 "type": "string",
                 "pattern": "^https://[^\\s?#]+/$",
-                "default": "https://allay.chat/panel/",
-                "description": "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0). Environment: PANEL_URL"
+                "description": "The server panel, PUBLIC_URL/panel/ when empty; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0). Environment: PANEL_URL"
               },
               "port": {
                 "type": "integer",

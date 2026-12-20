@@ -63,6 +63,8 @@ interface Handlers {
   adminPages?: (req: Request) => Promise<Response>;
   /** Since 7.0: the same build as the server panel, served at /panel. */
   panelPages?: (req: Request) => Promise<Response>;
+  /** Since 7.0: an older plugin's pay link at /pay/<claim code>/, sent on into the server panel. */
+  payLinks?: (req: Request) => Promise<Response>;
 }
 
 type Route = (req: Request, server: Server<undefined>) => Promise<Response>;
@@ -129,5 +131,6 @@ export const routes = (deps: AllayDeps, h: Handlers): Record<string, Route> => {
     ...Object.fromEntries(Object.entries(api).map(([path, route]) => [path, observed(path, secured(route))])),
     ...(h.adminPages ? { "/admin": h.adminPages, "/admin/*": h.adminPages } : {}),
     ...(h.panelPages ? { "/panel": h.panelPages, "/panel/*": h.panelPages } : {}),
+    ...(h.payLinks ? { "/pay": h.payLinks, "/pay/*": h.payLinks } : {}),
   };
 };

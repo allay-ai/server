@@ -40,7 +40,7 @@
     "claim": "a pay link",
     "player": "{{name}}",
     "private": "a private player",
-    "allay": "allay.chat"
+    "allay": "{{service}}"
   },
   "kinds": {
     "server": "Server",
@@ -73,7 +73,7 @@
     "readOnly": "You can look but not change anything: your link was for viewing only."
   },
   "errors": {
-    "network": "Couldn’t reach allay.chat. Check your connection and try again."
+    "network": "Couldn’t reach {{service}}. Check your connection and try again."
   },
   "apiErrors": {
     "LINK_INVALID": "This link was used or has expired. Ask for a new one with /allay panel.",
@@ -85,7 +85,7 @@
     "BAD_ORIGIN": "This request didn’t come from the panel. Reload the page and try again.",
     "NOT_FOUND": "Nothing like that on this server.",
     "UNKNOWN_PLAYER": "Nothing kept on this server tells who this player is, so there’s no conversation to clear.",
-    "PANEL_ERROR": "Something went wrong on allay.chat. Try again in a minute.",
+    "PANEL_ERROR": "Something went wrong on {{service}}. Try again in a minute.",
     "PLAN_UNAVAILABLE": "This plan can’t be bought this way now. Reload the page.",
     "PROMO_INVALID": "This promo code doesn’t work here.",
     "PROMO_NOT_GIFT": "This code lowers a price. Pick a plan to use it.",
@@ -158,7 +158,7 @@
     "noRuns": "No questions yet.",
     "actions": {
       "title": "Actions",
-      "description": "Act on this player on your servers only. Erasing a player’s data stays with the player (/allay forget) and allay.chat.",
+      "description": "Act on this player on your servers only. Erasing a player’s data stays with the player (/allay forget) and {{service}}.",
       "block": "Block",
       "blockTitle": "Block this player?",
       "blockText": "Allay stops answering them on your servers until you unblock them. Other servers aren’t affected.",
@@ -290,7 +290,7 @@
     "tier": "Tier",
     "active": "Active",
     "inactive": "Inactive",
-    "blocked": "Blocked by allay.chat",
+    "blocked": "Blocked by {{service}}",
     "trial": "Trial",
     "trialActive": "Running, until {{date}}",
     "trialEnded": "Over",
@@ -417,7 +417,7 @@
     "waitCard": "Payment received",
     "waitStars": "Waiting for the payment in Telegram",
     "waitStarsHint": "Pay in the Telegram tab. This page updates once the payment arrives.",
-    "waitHint": "allay.chat is confirming it. This page updates by itself.",
+    "waitHint": "{{service}} is confirming it. This page updates by itself.",
     "waitSlow": "It takes longer than usual. Keep this page open, or check /allay panel in the game in a few minutes.",
     "done": "Paid",
     "doneHint": "Allay answers right away, no restart needed. Polar emails a card receipt: keep it, its order number restores the subscription if you ever lose license.key.",

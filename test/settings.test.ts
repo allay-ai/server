@@ -100,6 +100,19 @@ describe("settings", () => {
     expect(settings.get("PUBLIC_URL")).toBe("https://mc.example/allay");
   });
 
+  test("a copy of allay.chat gets its panel and pay links from its own address (TASK-2.7)", async () => {
+    expect(fresh().get("PANEL_URL")).toBe("https://allay.chat/panel/");
+    expect(fresh().get("PAY_URL")).toBe("https://allay.chat/pay/");
+    const copy = fresh({ API_URL: "https://api.allay.example", PUBLIC_URL: "https://allay.example/" });
+    expect(copy.get("PANEL_URL")).toBe("https://allay.example/panel/");
+    expect(copy.get("PAY_URL")).toBe("https://allay.example/pay/");
+    expect(copy.source("PANEL_URL")).toBe("default");
+    // Its own pages win, as before.
+    const own = fresh({ PUBLIC_URL: "https://allay.example", PANEL_URL: "https://panel.allay.example/", PAY_URL: "https://allay.example/buy/" });
+    expect(own.get("PANEL_URL")).toBe("https://panel.allay.example/");
+    expect(own.get("PAY_URL")).toBe("https://allay.example/buy/");
+  });
+
   test("listeners hear which keys changed", async () => {
     const settings = fresh();
     const heard: string[][] = [];

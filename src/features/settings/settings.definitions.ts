@@ -17,6 +17,9 @@ const UUID = "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9
 /** Reads another setting, for a default that follows it. */
 export type Getter = (key: string) => unknown;
 
+/** A page of this backend under PUBLIC_URL, with the slash after it: how a copy of allay.chat on its own domain gets its own links. */
+const under = (get: Getter, page: string) => `${String(get("PUBLIC_URL")).replace(/\/+$/, "")}/${page}/`;
+
 interface Base {
   /** Where it sits in allay.toml, as dotted keys (since 7.0); `ALLAY__` with the same path upper-cased and `__` for the dots overrides it. */
   path: string;
@@ -299,10 +302,10 @@ export const DEFINITIONS = {
     path: "payments.pay_url",
     type: "string",
     group: "billing",
-    default: "https://allay.chat/pay/",
+    default: (get: Getter) => under(get, "pay"),
     pattern: "^https://[^\\s?#]+/$",
     max: 200,
-    description: "The site's pay page that /allay link opens, with the claim code after it (since 7.0)",
+    description: "The pay link that /allay link of a plugin before 7.0 and the bot open, with the claim code after it. It leads into the server panel (since 7.0). PUBLIC_URL/pay/ when empty, which the backend answers itself",
   },
   PAY_ON_SITE: {
     path: "payments.on_site",
@@ -506,10 +509,10 @@ export const DEFINITIONS = {
     path: "server.panel_url",
     type: "string",
     group: "address",
-    default: "https://allay.chat/panel/",
+    default: (get: Getter) => under(get, "panel"),
     pattern: "^https://[^\\s?#]+/$",
     max: 200,
-    description: "The site's server panel; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0)",
+    description: "The server panel, PUBLIC_URL/panel/ when empty; /allay panel and the bot's /panel open its enter page with a one-time token after #, and the cabinet's card checkouts return to its license page (since 7.0)",
   },
 
   PLUGIN_TOKEN: {
