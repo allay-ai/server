@@ -4,7 +4,6 @@ import type { Billing } from "../../../entities/license/lib/billing";
 import { type Booking, book, bookTopup, record, servingLicense, subscriptionOf, unbook } from "../payments";
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";
-import { countUse } from "../promos";
 import { cardTopupUsd } from "../topups";
 
 /** The parts of Polar's Order the backend reads. Amounts are in cents. */
@@ -105,11 +104,14 @@ const paid = async (billing: Billing, order: PolarOrder) => {
     logger.warn(`Polar order ${order.id} names no license; left alone`);
     return;
   }
+  // A promo code (since 7.0) counts once, on the payment it first lowered; Polar keeps the discount on renewals itself.
+  const promo = (!known || known.charge_id === order.id) && order.billing_reason !== "subscription_cycle" ? text(metadata.promo) : undefined;
   const booking: Booking = {
     method: "card",
     charge_id: order.id,
     license,
     plan,
+    ...(promo ? { promo } : {}),
     stars: 0,
     ...(typeof order.total_amount === "number" ? { amount: order.total_amount } : {}),
     ...(order.currency ? { currency: order.currency.toUpperCase() } : {}),
@@ -127,14 +129,12 @@ const paid = async (billing: Billing, order: PolarOrder) => {
     return;
   }
   const booked = await book(billing, booking);
-  if (booked.kind !== "booked") return;
-  // A promo code (since 7.0) counts once, on the payment it first lowered; Polar keeps the discount on renewals itself.
-  const promo = text(metadata.promo);
-  if (promo && !known && order.billing_reason !== "subscription_cycle") await countUse(billing, promo, booked.license.id, order.id, "card", booked.plan.id);
+  if (booked.kind === "returned") return;
   // decision-7: the payer's email stays with the license, to move the subscription to a new license and for notices
-  // the terms or a breach require. It goes when the license does.
+  // the terms or a breach require. It goes when the license does. A delivery again after a failure keeps it too.
+  const target = booked.kind === "booked" ? booked.license : await servingLicense(billing, license);
   const email = emailOf(order.customer?.email);
-  if (email && email !== booked.license.payer_email) await billing.licenses.update(booked.license.id, { payer_email: email });
+  if (target && email && email !== target.payer_email) await billing.licenses.update(target.id, { payer_email: email });
 };
 
 /**

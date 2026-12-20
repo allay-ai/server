@@ -74,6 +74,18 @@ export const countUse = async (billing: Billing, code: string, license: string, 
 };
 
 /**
+ * Whether a payment with [code] for [license] would go past the code's limits: the uses per license, and for Stars the
+ * uses in all (Polar holds a card discount to its own `max_redemptions`). A code gone since counts as not spent: the
+ * payer saw the price when it was valid.
+ */
+export const promoSpent = async (billing: Billing, code: string, license: string, method: "stars" | "card") => {
+  const promo = await billing.commerce.promo(codeOf(code));
+  if (!promo) return false;
+  if ((await billing.commerce.usedBy(promo.code, license)) >= promo.per_license) return true;
+  return method === "stars" && promo.max_uses !== undefined && promo.uses >= promo.max_uses;
+};
+
+/**
  * Redeems a gift code for [license]: a budget window of its days and dollars on its tier, from now, without a payment.
  * Null when the code isn't a gift or doesn't work for this license; the use counts at once.
  */

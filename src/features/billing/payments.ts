@@ -9,6 +9,7 @@ import { TOPUP_DAYS, TOPUP_PLAN, topupBase, topupRoom } from "./topups";
 import { resolvePlan } from "./offers";
 import { closeSwitched, switchOf } from "./switch";
 import { oneAtATime } from "./queue";
+import { countUse, promoSpent } from "./promos";
 
 /**
  * The rules about money that hold however a server pays (the billing audit of 6.18.4, lifted above Stars in 7.0):
@@ -105,6 +106,11 @@ export interface Booking {
   subscription?: string;
   customer?: string;
   telegram_user_id?: number;
+  /**
+   * The promo code that lowered a first payment (since 7.0): its use counts once the payment is booked, and a payment
+   * past the code's limits goes back (TASK-11).
+   */
+  promo?: string;
   /** A top-up (since 7.0, TASK-10.6): the dollars of budget it buys; `bookTopup` books it. */
   topup?: number;
   /** Part of a subscription, the first payment or a renewal. */
@@ -122,8 +128,8 @@ export type Booked =
   | { kind: "booked"; license: LicenseRecord; plan: Plan; renewal: boolean; paidUntil: Date }
   /** Delivered before: it counted then. */
   | { kind: "again" }
-  /** Nothing to serve: the money and the subscription went back. */
-  | { kind: "returned" };
+  /** Nothing to serve: the money and the subscription went back; `promo` when its code was used up meanwhile. */
+  | { kind: "returned"; promo?: true };
 
 const recordOf = (booking: Booking, at: Date): PaymentRecord => ({
   charge_id: booking.charge_id,
@@ -221,6 +227,8 @@ const finish = async (billing: Billing, license: LicenseRecord, booking: Booking
     const ended = known.ended_subscription ?? (license.subscription_charge_id && known.switched_from!.includes(license.subscription_charge_id) ? license.subscription_charge_id : undefined);
     if (ended && license.subscription_charge_id === ended) await endSubscription(billing, license);
   }
+  // A use counts once per charge, so one that failed to count the first time counts now.
+  if (booking.promo && !(booking.recurring && !booking.first)) await countUse(billing, booking.promo, license.id, booking.charge_id, booking.method, plan.id);
   if (!license.last_payment_at || license.last_payment_at < known.at) {
     await settle(billing, (await billing.licenses.get(license.id)) ?? license, booking, plan, switched, known.at);
     logger.info(`License ${license.id} finished booking payment ${booking.charge_id}`);
@@ -273,6 +281,12 @@ const bookOn = async (billing: Billing, delivered: Booking, license: LicenseReco
   const renewal = booking.recurring && !booking.first;
   const ended = renewal ? await ofEndedSubscription(billing, license, booking) : null;
   if (ended) return returnRenewal(billing, booking, ended, now);
+  // A code's limits are checked when a checkout or an invoice is made, but two made before either is paid both pass,
+  // and a card checkout is paid long after: in the license's queue, a payment past the code's limits goes back.
+  if (booking.promo && !renewal && !(await billing.licenses.payment(booking.charge_id)) && (await promoSpent(billing, booking.promo, license.id, booking.method))) {
+    await giveBack(billing, booking, "uses a promo code past its limits");
+    return { kind: "returned", promo: true };
+  }
   // Another plan than the one paid for now (decision-10): it starts today, and what the old one is still worth comes
   // along as a bonus on the new tier until the new plan's end. A renewal never switches.
   const moving = renewal ? null : await switchOf(billing, license, plan, now, booking.charge_id);
@@ -293,6 +307,7 @@ const bookOn = async (billing: Billing, delivered: Booking, license: LicenseReco
     logger.info(`License ${license.id} switched from ${license.plan} to ${plan.id}${moving.bonus > 0 ? " with a bonus" : ""}`);
   }
   await settle(billing, license, booking, plan, !!moving, now);
+  if (booking.promo && !renewal) await countUse(billing, booking.promo, license.id, booking.charge_id, booking.method, plan.id);
   logger.info(`License ${license.id} paid ${booking.method === "card" ? "by card" : `${booking.stars} Stars`} for ${plan.id}${booking.recurring ? " (subscription)" : ""}`);
   paymentMade(`license:${license.id}`, plan.id, booking.stars, renewal ? "renewal" : "payment");
   const after = await quotaFor(billing, license);

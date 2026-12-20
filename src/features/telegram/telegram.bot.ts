@@ -4,7 +4,7 @@ import { type Billing, quotaFor, serverName, sha256 } from "../../entities/licen
 import { accountOf } from "../billing/account";
 import { type BuiltInPlan, type Plan, customName, kindOf, planOf, soloOn } from "../../entities/license/lib/plans";
 import { planFor, resolvePlan } from "../billing/offers";
-import { checkPromo, countUse } from "../billing/promos";
+import { checkPromo } from "../billing/promos";
 import { tierName, tierOf } from "../../entities/license/lib/tiers";
 import { methodOf } from "../../entities/license/lib/methods";
 import { releaseSolo } from "../billing/solo";
@@ -651,6 +651,8 @@ const paid = async (billing: Billing, api: TelegramApi, chat: number, from: Tele
     plan: plan ?? "",
     stars: payment.total_amount,
     telegram_user_id: from.id,
+    // A promo code counts on the payment it first lowered; a Stars subscription's renewals keep that price by themselves.
+    ...(promo && first ? { promo } : {}),
     recurring: !!payment.is_recurring,
     first: !!payment.is_first_recurring,
     // The bot stops and resumes this charge for the license's owner, so only the owner's own subscription counts.
@@ -661,8 +663,6 @@ const paid = async (billing: Billing, api: TelegramApi, chat: number, from: Tele
     return void (await say(api, chat, `${fill(textsOf(language).returned, { stars: payment.total_amount })}`).catch(() => undefined));
   }
   if (booked.kind === "again") return;
-  // A promo code counts on the payment it first lowered; a Stars subscription's renewals keep that price by themselves.
-  if (promo && (!payment.is_recurring || payment.is_first_recurring)) await countUse(billing, promo, booked.license.id, payment.telegram_payment_charge_id, "stars", booked.plan.id);
   const language = booked.license.language ?? languageOf(from.language_code);
   const t = textsOf(language);
   await say(api, chat, `${fill(booked.renewal ? t.renewed : t.paid, { server: serverName(booked.license), date: dateIn(language, booked.paidUntil) })}`, [

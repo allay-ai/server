@@ -94,3 +94,49 @@ describe("gift codes", () => {
     expect(await billing.licenses.grants(id)).toHaveLength(1);
   });
 });
+
+describe("promo codes at payment", () => {
+  test("two card checkouts with a code for one use per license: the second order goes back", async () => {
+    const { billing, calls, id } = await setup();
+    await billing.commerce.createPromos([promo({})]);
+    await handlePolarEvent(billing, order("ord_1", id, { subscription_id: "sub_1", total_amount: 350, metadata: { license: id, plan: "month", promo: "CODE" } }));
+    await handlePolarEvent(billing, order("ord_2", id, { subscription_id: "sub_2", total_amount: 350, metadata: { license: id, plan: "month", promo: "CODE" } }));
+    expect(await billing.licenses.payment("ord_2")).toBeNull();
+    expect(calls.some((c) => c.includes("ord_2") || c.includes("refund"))).toBe(true);
+    expect(await billing.commerce.usedBy("CODE", id)).toBe(1);
+    expect((await billing.licenses.get(id))!.subscription_charge_id).toBe("ord_1");
+  });
+
+  test("two Stars invoices with a code for one use per license: the second payment goes back", async () => {
+    const { billing, calls, id } = await setup();
+    await billing.commerce.createPromos([promo({})]);
+    const pay = (charge: string) =>
+      handleUpdate(billing, billing.bot.api!, {
+        update_id: 1,
+        message: { message_id: 1, chat: { id: 7, type: "private" }, from: { id: 7, is_bot: false, first_name: "A" }, date: 0, successful_payment: { currency: "XTR", total_amount: 250, invoice_payload: `month:${id}:CODE`, telegram_payment_charge_id: charge, provider_payment_charge_id: "p", is_recurring: true, is_first_recurring: true } },
+      } as any);
+    await pay("tg_1");
+    await pay("tg_2");
+    expect(await billing.licenses.payment("tg_1")).not.toBeNull();
+    expect(await billing.licenses.payment("tg_2")).toBeNull();
+    expect(calls).toContain("stars refund tg_2");
+    expect(await billing.commerce.usedBy("CODE", id)).toBe(1);
+  });
+
+  test("a delivery again after the use failed to count counts it, and keeps the payer's email", async () => {
+    const { billing, id } = await setup();
+    await billing.commerce.createPromos([promo({})]);
+    const use = billing.commerce.use.bind(billing.commerce);
+    let broken = true;
+    billing.commerce.use = async (...args: Parameters<typeof use>) => {
+      if (broken) throw new Error("MongoDB went away");
+      return use(...args);
+    };
+    const paid = order("ord_1", id, { total_amount: 350, metadata: { license: id, plan: "month", promo: "CODE" } });
+    await expect(handlePolarEvent(billing, paid)).rejects.toThrow();
+    broken = false;
+    await handlePolarEvent(billing, paid);
+    expect(await billing.commerce.usedBy("CODE", id)).toBe(1);
+    expect((await billing.licenses.get(id))!.payer_email).toBe("payer@example.com");
+  });
+});
