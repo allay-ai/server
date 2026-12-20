@@ -14,8 +14,8 @@ import { handleLicense } from "../src/features/billing/license.controller";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { erasePlayer, exportPlayer } from "../src/features/users/privacy";
 import { type ChatLine, memoryChatHistory, mongoChatHistory } from "../src/infrastructure/chathistory/chathistory";
-import { offeredTools } from "../src/features/tools/game.tools";
-import { CHAT_CHUNK, chatHistoryTool, folded } from "../src/features/tools/chat-history.tool";
+import { offeredTools } from "../src/agent/tools/game.tools";
+import { CHAT_CHUNK, chatHistoryTool, folded } from "../src/agent/tools/chat-history.tool";
 import { AUTH, finish, owner, readSse, scripted, testDeps, text, toolCall } from "./helpers";
 
 const fetch = (url: string, init: RequestInit = {}) => globalThis.fetch(url, { ...init, headers: { ...AUTH, ...(init.headers as Record<string, string> | undefined) } });

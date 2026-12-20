@@ -6,8 +6,8 @@ import { ADMIN_ROUTES, handleAdmin } from "../src/features/admin/admin.controlle
 import { handleAdminInit } from "../src/features/admin/init.controller";
 import { handleAsk } from "../src/features/ask/ask.controller";
 import { handleAskX } from "../src/features/askx/askx.controller";
-import { createLicense } from "../src/features/billing/billing";
-import { hashPassword } from "../src/features/admin/admin";
+import { createLicense } from "../src/entities/license/lib/billing";
+import { hashPassword } from "../src/entities/admin/lib/admin";
 import { handleLicense } from "../src/features/billing/license.controller";
 import { handleLicenseStars } from "../src/features/billing/stars.controller";
 import { handleChat, handleRun, handleRunEvents, handleToolResult } from "../src/features/chat/chat.controller";

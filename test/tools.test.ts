@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { ToolBridge } from "../src/features/chat/chat.bridge";
-import type { ToolAnswer } from "../src/features/chat/chat.bridge";
-import { GAME_TOOLS, gameTools, OPERATOR_TOOLS, offeredTools } from "../src/features/tools/game.tools";
+import type { ToolBridge } from "../src/agent/chat.bridge";
+import type { ToolAnswer } from "../src/agent/chat.bridge";
+import { GAME_TOOLS, gameTools, OPERATOR_TOOLS, offeredTools } from "../src/agent/tools/game.tools";
 import { recheck, uncheckable } from "../src/agent/allay";
 
 describe("offered game tools", () => {
@@ -436,7 +436,7 @@ describe("anvil and brewing arguments", () => {
 
 describe("memories in askx", () => {
   test("askx finds remembered places but never adds or deletes", async () => {
-    const { memoryTools } = await import("../src/features/tools/memory.tools");
+    const { memoryTools } = await import("../src/agent/tools/memory.tools");
     const { memoryMemories } = await import("../src/infrastructure/memory/memory");
     const store = memoryMemories();
     const owner = { tenant: "self", userId: "p1" };
@@ -481,7 +481,7 @@ describe("arguments set right before the check", () => {
   });
 
   test("a placeholder place is no place in any tool", async () => {
-    const { memoryTools } = await import("../src/features/tools/memory.tools");
+    const { memoryTools } = await import("../src/agent/tools/memory.tools");
     const { memoryMemories } = await import("../src/infrastructure/memory/memory");
     const memory = memoryTools(memoryMemories(), { owner: { tenant: "self", userId: "p1" }, emit: () => {} }).memories;
     const result = memory.inputSchema!["~standard"].validate({ action: "add", text: "likes oak", x: 0, y: 0, z: 0 });
@@ -501,7 +501,7 @@ describe("arguments set right before the check", () => {
 
 describe("memories since 6.27", () => {
   const setup = async () => {
-    const { memoryTools } = await import("../src/features/tools/memory.tools");
+    const { memoryTools } = await import("../src/agent/tools/memory.tools");
     const { memoryMemories } = await import("../src/infrastructure/memory/memory");
     const store = memoryMemories();
     const owner = { tenant: "self", userId: "p1" };

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { type Billing, createLicense } from "../src/features/billing/billing";
-import { type PaymentMethod, methodOf } from "../src/features/billing/methods";
+import { type Billing, createLicense } from "../src/entities/license/lib/billing";
+import { type PaymentMethod, methodOf } from "../src/entities/license/lib/methods";
 import { type Booking, MethodUnavailable, book, refundLicense, refundPayment, renewing, stopRenewal } from "../src/features/billing/payments";
-import { cardPlans, planOf, priceOf } from "../src/features/billing/plans";
+import { cardPlans, planOf, priceOf } from "../src/entities/license/lib/plans";
 import type { PaymentRecord } from "../src/infrastructure/billing/licenses";
-import type { TelegramApi } from "../src/features/telegram/telegram.client";
+import type { TelegramApi } from "../src/infrastructure/telegram/telegram.client";
 import { testBilling } from "./helpers";
 
 const DAY = 86_400_000;

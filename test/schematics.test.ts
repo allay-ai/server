@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { githubCatalog, words } from "../src/infrastructure/schematics/catalog";
-import type { ChatEvent } from "../src/features/chat/chat.events";
-import { searchSchematicsTool } from "../src/features/tools/schematics.tool";
-import { gameTools } from "../src/features/tools/game.tools";
-import type { ToolBridge } from "../src/features/chat/chat.bridge";
+import type { ChatEvent } from "../src/agent/chat.events";
+import { searchSchematicsTool } from "../src/agent/tools/schematics.tool";
+import { gameTools } from "../src/agent/tools/game.tools";
+import type { ToolBridge } from "../src/agent/chat.bridge";
 
 const build = (id: string, extra: Record<string, unknown>) => ({
   id,

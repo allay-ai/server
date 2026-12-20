@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { Settings, parseValue } from "../src/features/settings/settings";
-import { DEFINITIONS } from "../src/features/settings/settings.definitions";
-import { testVault } from "../src/infrastructure/settings/secrets";
-import { memorySettings } from "../src/infrastructure/settings/store";
+import { Settings, parseValue } from "../src/shared/infra/settings/settings";
+import { DEFINITIONS } from "../src/shared/infra/settings/settings.definitions";
+import { testVault } from "../src/shared/infra/settings/secrets";
+import { memorySettings } from "../src/shared/infra/settings/store";
 
 const fresh = (env: Record<string, string> = {}, store = memorySettings()) => new Settings(store, testVault(), env);
 

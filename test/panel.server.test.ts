@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import mongoose from "mongoose";
 import { serve, type Server } from "bun";
 import { routes } from "../src/application/routes";
-import { createLicense } from "../src/features/billing/billing";
+import { createLicense } from "../src/entities/license/lib/billing";
 import { handleAdmin } from "../src/features/admin/admin.controller";
 import { PANEL_ROUTES, handlePanel, handlePanelLink } from "../src/features/panel/panel.controller";
 import { issueLink } from "../src/features/panel/panel";

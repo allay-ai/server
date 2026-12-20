@@ -15,7 +15,7 @@ import { handleLicense } from "../src/features/billing/license.controller";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { memoryLicenses } from "../src/infrastructure/billing/licenses";
 import { memoryServers } from "../src/infrastructure/servers/servers";
-import { readGauges } from "../src/infrastructure/telemetry/gauges";
+import { readGauges } from "../src/application/gauges";
 import { useSignals } from "../src/infrastructure/telemetry/signals";
 import { startTelemetry } from "../src/infrastructure/telemetry/telemetry";
 import { AUTH, finish, readSse, scripted, testDeps, text, toolCall } from "./helpers";

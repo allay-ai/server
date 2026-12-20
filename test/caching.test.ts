@@ -55,7 +55,7 @@ describe("provider routing", () => {
   test("requests through OpenRouter go only to providers that don't collect data by default", async () => {
     const { generateText } = await import("ai");
     const { openrouterModels } = await import("../src/infrastructure/providers/openrouter/openrouter.client");
-    const { settings } = await import("../src/features/settings/settings");
+    const { settings } = await import("../src/shared/infra/settings/settings");
     const bodies: any[] = [];
     const fetch = (async (_url: unknown, init?: RequestInit) => {
       bodies.push(JSON.parse(String(init?.body)));

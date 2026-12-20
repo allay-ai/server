@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { serve, type Server } from "bun";
 import { routes } from "../src/application/routes";
-import { envAdminOf } from "../src/features/admin/admin";
+import { envAdminOf } from "../src/entities/admin/lib/admin";
 import { handleAdmin } from "../src/features/admin/admin.controller";
 import { handleAdminInit } from "../src/features/admin/init.controller";
 import { handleAsk } from "../src/features/ask/ask.controller";
 import { handleAskX } from "../src/features/askx/askx.controller";
-import { createLicense, verifyLicense } from "../src/features/billing/billing";
+import { createLicense, verifyLicense } from "../src/entities/license/lib/billing";
 import { handleLicense } from "../src/features/billing/license.controller";
 import { handleChat, handleToolResult } from "../src/features/chat/chat.controller";
 import { handleHealth } from "../src/features/health/health.controller";

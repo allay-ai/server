@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { ChatEvent } from "../src/features/chat/chat.events";
-import { ToolBridge } from "../src/features/chat/chat.bridge";
+import type { ChatEvent } from "../src/agent/chat.events";
+import { ToolBridge } from "../src/agent/chat.bridge";
 import { toolAnswerSchema } from "../src/features/chat/chat.types";
 
 const collect = () => {

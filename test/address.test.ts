@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Server } from "bun";
 import { clientAddress, inRanges, rangesOf, rateKey, validRanges } from "../src/shared/lib/address";
-import { isPrivateAddress } from "../src/features/billing/byok";
+import { isPrivateAddress } from "../src/entities/license/lib/byok";
 
 /** A request as Bun hands it over, from [peer]. */
 const from = (peer: string, headers: Record<string, string> = {}) => {

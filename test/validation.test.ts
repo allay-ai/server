@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { commandsFromText, validateCommands } from "../src/agent/commands";
 import { parseChatRequest } from "../src/features/chat/chat.types";
-import { GAME_TOOLS, OPERATOR_TOOLS } from "../src/features/tools/game.tools";
+import { GAME_TOOLS, OPERATOR_TOOLS } from "../src/agent/tools/game.tools";
 import { ApiFailure } from "../src/shared/types/errors";
 
 const base = { message: "how do I find diamonds?", user_id: "5627dd98-e6be-3c21-b8a8-e92344183641" };

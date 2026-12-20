@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { AllayDeps } from "../src/agent/allay";
-import { type Billing, createLicense, statusOf } from "../src/features/billing/billing";
+import { type Billing, createLicense, statusOf } from "../src/entities/license/lib/billing";
 import { CheckoutRefused, createCheckout } from "../src/features/billing/card/checkout";
-import { POLAR_VERSION, type PolarApi, PolarFailure, polarApi } from "../src/features/billing/card/polar.client";
+import { POLAR_VERSION, type PolarApi, PolarFailure, polarApi } from "../src/infrastructure/polar/polar.client";
 import { handlePolar } from "../src/features/billing/card/polar.controller";
 import { polarMethod } from "../src/features/billing/card/polar.method";
 import { signWebhook } from "../src/features/billing/card/signature";

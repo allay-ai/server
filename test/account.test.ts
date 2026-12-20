@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AllayDeps } from "../src/agent/allay";
 import { accountOf, bonusFor, cardTopupUsd, creditsOf, licenseView, starTopupUsd } from "../src/features/billing/account";
-import { type Billing, charge, createLicense, statusOf } from "../src/features/billing/billing";
-import type { PolarApi } from "../src/features/billing/card/polar.client";
+import { type Billing, charge, createLicense, statusOf } from "../src/entities/license/lib/billing";
+import type { PolarApi } from "../src/infrastructure/polar/polar.client";
 import { handleLicense } from "../src/features/billing/license.controller";
 import { handlePay } from "../src/features/billing/pay.controller";
 import { book } from "../src/features/billing/payments";
-import { planOf } from "../src/features/billing/plans";
+import { planOf } from "../src/entities/license/lib/plans";
 import { memoryServers } from "../src/infrastructure/servers/servers";
 import { testBilling } from "./helpers";
 

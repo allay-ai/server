@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { frame, sseResponse } from "../src/features/chat/chat.sse";
+import { frame, sseResponse } from "../src/shared/lib/sse";
 import { readSse } from "./helpers";
 
 describe("SSE", () => {

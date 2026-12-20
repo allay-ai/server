@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { cipherWith, isSealed, openJson, sealJson } from "../src/infrastructure/crypto/data";
+import { cipherWith, isSealed, openJson, sealJson } from "../src/shared/infra/crypto/data";
 
 const key = (label: string) => createHash("sha256").update(label).digest();
 

@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { systemPrompt } from "../src/agent/prompts";
 import type { RunContext } from "../src/agent/agent.types";
 import { parseChatRequest } from "../src/features/chat/chat.types";
-import type { ToolBridge } from "../src/features/chat/chat.bridge";
-import { cleanSchema, type ExpansionTool, expansionTools, offeredExpansionTools } from "../src/features/tools/expansion.tools";
+import type { ToolBridge } from "../src/agent/chat.bridge";
+import { cleanSchema, type ExpansionTool, expansionTools, offeredExpansionTools } from "../src/agent/tools/expansion.tools";
 
 const tool = (name: string, access: ExpansionTool["access"] = "read"): ExpansionTool => ({
   name: `x_redbull_${name}`,

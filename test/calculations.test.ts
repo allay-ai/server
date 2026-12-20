@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { calculateAll } from "../src/features/tools/exact-calculations.tool";
+import { calculateAll } from "../src/agent/tools/exact-calculations.tool";
 
 describe("exact_calculations", () => {
   test("computes exactly, with BigNumbers", async () => {

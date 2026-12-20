@@ -18,7 +18,7 @@ import { mongoMemories } from "../src/infrastructure/memory/memory";
 import { mongoDeaths } from "../src/infrastructure/playerdata/deaths";
 import { mongoStates } from "../src/infrastructure/playerdata/state";
 import { LegacyWorkStateModel, WorkStateModel } from "../src/entities/workstate/workstate.model";
-import { sealJson } from "../src/infrastructure/crypto/data";
+import { sealJson } from "../src/shared/infra/crypto/data";
 import { mongoWorkStates } from "../src/infrastructure/playerdata/workstate";
 import { POLICY_REVISION } from "../src/shared/policy";
 import { AUTH, finish, owner, readSse, scripted, testDeps, text, toolCall } from "./helpers";

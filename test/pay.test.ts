@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { AllayDeps } from "../src/agent/allay";
-import { type Billing, createLicense, refreshClaim, sha256, verifyLicense } from "../src/features/billing/billing";
-import type { PolarApi } from "../src/features/billing/card/polar.client";
+import { type Billing, createLicense, refreshClaim, sha256, verifyLicense } from "../src/entities/license/lib/billing";
+import type { PolarApi } from "../src/infrastructure/polar/polar.client";
 import { handlePolar } from "../src/features/billing/card/polar.controller";
 import { polarMethod } from "../src/features/billing/card/polar.method";
 import { signWebhook } from "../src/features/billing/card/signature";
@@ -13,8 +13,8 @@ import mongoose from "mongoose";
 import { GrantModel, LicenseModel, PaymentModel } from "../src/entities/license/license.model";
 import { type LicenseStore, memoryLicenses, mongoLicenses } from "../src/infrastructure/billing/licenses";
 import { testBilling } from "./helpers";
-import { EMPTY_CONFIG, loadConfig } from "../src/features/settings/config";
-import { settings } from "../src/features/settings/settings";
+import { EMPTY_CONFIG, loadConfig } from "../src/shared/infra/settings/config";
+import { settings } from "../src/shared/infra/settings/settings";
 
 const DAY = 86_400_000;
 const T0 = new Date("2026-12-11T10:00:00Z");
@@ -52,7 +52,7 @@ const fakePolar = () => {
       calls.push({ method, path, ...(body === undefined ? {} : { body }) });
       if (method === "GET" && path.startsWith("/v1/orders/")) {
         const order = orders.get(decodeURIComponent(path.slice("/v1/orders/".length)));
-        if (!order) throw new (await import("../src/features/billing/card/polar.client")).PolarFailure(404, "ResourceNotFound");
+        if (!order) throw new (await import("../src/infrastructure/polar/polar.client")).PolarFailure(404, "ResourceNotFound");
         return order as T;
       }
       if (method === "POST" && path === "/v1/checkouts/") return { id: "chk_1", url: "https://sandbox.polar.sh/checkout/chk_1", expires_at: "2026-12-11T11:00:00Z" } as T;

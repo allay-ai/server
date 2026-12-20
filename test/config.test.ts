@@ -1,12 +1,12 @@
-import { envAdminOf } from "../src/features/admin/admin";
+import { envAdminOf } from "../src/entities/admin/lib/admin";
 import { afterEach, describe, expect, test } from "bun:test";
-import { ConfigError, EMPTY_CONFIG, deprecations, expand, loadConfig } from "../src/features/settings/config";
-import { configSchema } from "../src/features/settings/schema";
-import { Settings, settings } from "../src/features/settings/settings";
-import { DEPRECATED } from "../src/features/settings/settings.definitions";
-import { memorySettings } from "../src/infrastructure/settings/store";
-import { testVault } from "../src/infrastructure/settings/secrets";
-import { cardPlans, planOf, planOfProduct, plans, starPlans } from "../src/features/billing/plans";
+import { ConfigError, EMPTY_CONFIG, deprecations, expand, loadConfig } from "../src/shared/infra/settings/config";
+import { configSchema } from "../src/shared/infra/settings/schema";
+import { Settings, settings } from "../src/shared/infra/settings/settings";
+import { DEPRECATED } from "../src/shared/infra/settings/settings.definitions";
+import { memorySettings } from "../src/shared/infra/settings/store";
+import { testVault } from "../src/shared/infra/settings/secrets";
+import { cardPlans, planOf, planOfProduct, plans, starPlans } from "../src/entities/license/lib/plans";
 import { chosenProviders, providerProblems, sells } from "../src/features/billing/providers";
 import { mongoUri } from "../src/infrastructure/database/mongodb.env";
 

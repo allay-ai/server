@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { runAllay } from "../src/agent/allay";
 import { statsOfDays, statsOfRuns } from "../src/features/admin/stats";
-import { silent } from "../src/features/chat/chat.events";
+import { silent } from "../src/agent/chat.events";
 import { memoryTraces } from "../src/infrastructure/observability/traces";
 import { type RunRecord, memoryRuns } from "../src/infrastructure/runs/runs";
 import { finish, scripted, testDeps, text, toolCall } from "./helpers";
