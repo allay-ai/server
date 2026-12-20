@@ -6,7 +6,8 @@ export const readJson = async (req: Request): Promise<{ ok: true; body: unknown 
   try {
     return { ok: true, body: await req.json() };
   } catch (error) {
-    logger.warn(`Invalid JSON body: ${String(error)}`);
+    // Bun's message quotes the token it choked on, which can be a word of a player's question: the name only.
+    logger.warn(`Invalid JSON body: ${error instanceof Error ? error.name : "unreadable"}`);
     return { ok: false, error: apierror(API_ERRORS.INVALID_JSON) };
   }
 };
