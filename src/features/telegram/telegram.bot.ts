@@ -8,7 +8,7 @@ import { checkPromo } from "../billing/promos";
 import { tierName, tierOf } from "../../entities/license/lib/tiers";
 import { methodOf } from "../../entities/license/lib/methods";
 import { releaseSolo } from "../billing/solo";
-import { book, bookTopup, refundPayment, servingLicense, stopRenewal, unbook } from "../billing/payments";
+import { book, bookTopup, keepStopped, refundPayment, servingLicense, stopRenewal, unbook } from "../billing/payments";
 import { TOPUP_PLAN, starTopupUsd } from "../billing/topups";
 import { limitOf } from "../billing/account";
 import { MoveRefused, moveLicense } from "../billing/transfer";
@@ -742,6 +742,7 @@ const subscriptionUpdated = async (billing: Billing, api: TelegramApi, update: N
   if (!license || !payment || license.revoked_at) return;
   if (payment.plan !== planId) return;
   if (update.state === "active") {
+    if (license.blocked_at) return keepStopped(billing, license);
     await billing.licenses.update(license.id, { renews: true, stopped_at: undefined });
     logger.info(`License ${license.id}: its Stars subscription renews again`);
     return;

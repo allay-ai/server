@@ -140,3 +140,33 @@ describe("promo codes at payment", () => {
     expect((await billing.licenses.get(id))!.payer_email).toBe("payer@example.com");
   });
 });
+
+describe("a blocked license", () => {
+  test("a card subscription resumed after the block stops again, and its renewal goes back", async () => {
+    const { billing, calls, id } = await setup();
+    await handlePolarEvent(billing, order("ord_1", id));
+    await billing.licenses.update(id, { blocked_at: T0, renews: false });
+    calls.length = 0;
+    await handlePolarEvent(billing, { type: "subscription.uncanceled", data: { id: "sub_1" } });
+    expect((await billing.licenses.get(id))!.renews).toBe(false);
+    expect(calls.some((c) => c.startsWith("polar PATCH /v1/subscriptions/sub_1"))).toBe(true);
+    await handlePolarEvent(billing, order("ord_2", id, { billing_reason: "subscription_cycle" }));
+    expect(await billing.licenses.payment("ord_2")).toBeNull();
+    expect(calls.some((c) => c.includes("refunds"))).toBe(true);
+    expect(await billing.licenses.grants(id)).toHaveLength(1);
+  });
+
+  test("a Stars subscription turned on again after the block stays off", async () => {
+    const { billing, telegram, id } = await setup();
+    const from = { id: 7, is_bot: false, first_name: "A" };
+    await handleUpdate(billing, billing.bot.api!, {
+      update_id: 1,
+      message: { message_id: 1, chat: { id: 7, type: "private" }, from, date: 0, successful_payment: { currency: "XTR", total_amount: 500, invoice_payload: `month:${id}`, telegram_payment_charge_id: "tg_1", provider_payment_charge_id: "p", is_recurring: true, is_first_recurring: true } },
+    } as any);
+    await billing.licenses.update(id, { blocked_at: T0, renews: false });
+    telegram.length = 0;
+    await handleUpdate(billing, billing.bot.api!, { update_id: 2, subscription: { user: from, invoice_payload: `month:${id}`, state: "active" } } as any);
+    expect((await billing.licenses.get(id))!.renews).toBe(false);
+    expect(telegram.some((c) => c.method === "editUserStarSubscription" && c.params.is_canceled === true)).toBe(true);
+  });
+});

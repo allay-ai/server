@@ -55,6 +55,16 @@ export const stopRenewal = async (billing: Billing, license: LicenseRecord) => {
 };
 
 /**
+ * A blocked license's subscription resumed by its payer (Polar's portal, Telegram's settings): it stops again, since
+ * blocking stops renewal and a renewal of a blocked license would only go back (TASK-11).
+ */
+export const keepStopped = async (billing: Billing, license: LicenseRecord) => {
+  const payment = await subscriptionOf(billing, license);
+  if (payment) await methodFor(billing, methodOf(payment))?.stopRenewal(payment).catch((error: Error) => logger.warn(`Couldn't stop the subscription of blocked license ${license.id}: ${error.message}`));
+  logger.info(`License ${license.id} is blocked; its resumed subscription stops again`);
+};
+
+/**
  * Ends a subscription a switch replaced at its provider: Polar's revoke for a card, a cancel for Stars. When the provider
  * fails or isn't set up, the license keeps the subscription in `unended_subscription` (TASK-11.2), the admin panel shows
  * it, and a renewal of it still goes back (`returnRenewal`); a later end that works clears it.
@@ -275,6 +285,12 @@ const bookOn = async (billing: Billing, delivered: Booking, license: LicenseReco
     await giveBack(billing, delivered);
     return { kind: "returned" };
   }
+  // A blocked license stopped renewing when it was blocked, and nothing sells it a plan; a renewal the payer resumed
+  // since, or one the provider charged anyway, goes back rather than pay for a server that can't ask (TASK-11).
+  if (license.blocked_at) {
+    await giveBack(billing, delivered, "is for a blocked license");
+    return { kind: "returned" };
+  }
   if (license.id !== delivered.license) logger.info(`Payment ${delivered.charge_id} for moved license ${delivered.license} goes to license ${license.id}`);
   const booking = { ...delivered, license: license.id };
   const now = billing.now();
@@ -330,8 +346,8 @@ export const bookTopup = (billing: Billing, delivered: Booking & { topup: number
   onServing(billing, delivered.license, (license) => topupOn(billing, delivered, license));
 
 const topupOn = async (billing: Billing, delivered: Booking & { topup: number }, license: LicenseRecord | null): Promise<ToppedUp> => {
-  if (!license || license.revoked_at || !(delivered.topup > 0)) {
-    await giveBack(billing, { ...delivered, plan: TOPUP_PLAN, recurring: false });
+  if (!license || license.revoked_at || license.blocked_at || !(delivered.topup > 0)) {
+    await giveBack(billing, { ...delivered, plan: TOPUP_PLAN, recurring: false }, license?.blocked_at ? "is for a blocked license" : undefined);
     return { kind: "returned" };
   }
   if (await billing.licenses.payment(delivered.charge_id)) return { kind: "again" };

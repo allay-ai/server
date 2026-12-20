@@ -1,7 +1,7 @@
 import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
 import { logger } from "../../../shared/logging/logger";
 import type { Billing } from "../../../entities/license/lib/billing";
-import { type Booking, book, bookTopup, record, servingLicense, subscriptionOf, unbook } from "../payments";
+import { type Booking, book, bookTopup, keepStopped, record, servingLicense, subscriptionOf, unbook } from "../payments";
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";
 import { cardTopupUsd } from "../topups";
@@ -167,7 +167,9 @@ const ended = async (billing: Billing, subscription: PolarSubscription) => {
 const renewal = async (billing: Billing, subscription: PolarSubscription, renews: boolean) => {
   if (!renews) await ended(billing, subscription);
   const license = await licenseOfSubscription(billing, subscription.id);
-  if (!license || license.revoked_at || license.renews === renews) return;
+  if (!license || license.revoked_at) return;
+  if (renews && license.blocked_at) return keepStopped(billing, license);
+  if (license.renews === renews) return;
   await billing.licenses.update(license.id, renews ? { renews: true, stopped_at: undefined } : { renews: false, stopped_at: billing.now() });
   logger.info(`License ${license.id}'s card subscription ${renews ? "renews again" : "stopped renewing"}`);
 };
