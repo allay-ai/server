@@ -9,6 +9,9 @@ import { meQuery } from "./session";
 import { SignedOut } from "./signed-out";
 import type { Me } from "./types";
 
+/** What the enter page carries over to the license page: the chest's choice, a promo code, a checkout coming back. */
+const CHOICES = new Set(["plan", "topup", "open", "promo", "checkout"]);
+
 /** A token is spent on its first use, so a second effect (React's strict mode) must not send it again. */
 let pending: Promise<Me> | null = null;
 
@@ -16,6 +19,9 @@ let pending: Promise<Me> | null = null;
  * /panel/enter#<token>: the one-time link from /allay panel or the bot. The token sits after # so no log or Referer
  * sees it; the page takes it out of the address at once and trades it for a session. A choice before the # (?plan=,
  * ?topup=, ?open=restore, from the plugin's chest) opens the license page.
+ *
+ * /panel/enter#claim=<code> (TASK-10.8): a pay link of a plugin before 7.0, /pay/<code>/, which allay.chat sends here.
+ * The code enters with the full role and opens the license page, keeping ?promo= and a checkout coming back.
  */
 export const EnterPage = () => {
   const { t } = useTranslation();
@@ -23,16 +29,18 @@ export const EnterPage = () => {
   const navigate = usePanelNavigate();
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
-    const token = window.location.hash.slice(1);
+    const hash = window.location.hash.slice(1);
+    const claim = hash.startsWith("claim=") ? decodeURIComponent(hash.slice("claim=".length)) : null;
+    const token = claim ?? hash;
     const search = new URLSearchParams(window.location.search);
-    const choice = Object.fromEntries([...search].filter(([key]) => key === "plan" || key === "topup" || key === "open"));
+    const choice = Object.fromEntries([...search].filter(([key]) => CHOICES.has(key)));
     if (!pending) {
       if (!token) {
         setProblem(t("enter.noToken"));
         return;
       }
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      const sent = post<{ me: Me }>("/enter", { token }).then((r) => r.me);
+      const sent = post<{ me: Me }>("/enter", claim !== null ? { claim } : { token }).then((r) => r.me);
       // Both effects of strict mode hold the promise by now; a later link in this tab sends its own token.
       pending = sent;
       void sent.catch(() => undefined).finally(() => setTimeout(() => (pending = null)));
@@ -40,7 +48,7 @@ export const EnterPage = () => {
     pending
       .then((me) => {
         client.setQueryData(meQuery.queryKey, me);
-        const toLicense = Object.keys(choice).length > 0 || me.role === "payer";
+        const toLicense = Object.keys(choice).length > 0 || me.role === "payer" || me.issuer.kind === "claim";
         return navigate(toLicense ? { to: "/license", search: choice, replace: true } : { to: "/", replace: true });
       })
       .catch((error: unknown) => {

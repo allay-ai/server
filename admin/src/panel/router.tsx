@@ -45,8 +45,15 @@ const servers = createRoute({ getParentRoute: () => app, path: "/servers", compo
 const license = createRoute({
   getParentRoute: () => app,
   path: "/license",
-  // What the plugin's chest picked (TASK-10.10); the cabinet's buying reads it.
-  validateSearch: z.object({ plan: z.string().optional(), topup: z.coerce.number().optional().catch(undefined), open: z.string().optional() }),
+  // What the plugin's chest picked (TASK-10.10), a promo code, and a checkout back from Polar (TASK-10.8).
+  validateSearch: z.object({
+    plan: z.string().max(40).optional().catch(undefined),
+    topup: z.coerce.number().positive().optional().catch(undefined),
+    open: z.string().max(20).optional().catch(undefined),
+    promo: z.string().max(40).optional().catch(undefined),
+    checkout: z.string().max(100).optional().catch(undefined),
+    customer_session_token: z.string().optional().catch(undefined),
+  }),
   component: LicensePage,
 });
 const sessions = createRoute({ getParentRoute: () => app, path: "/sessions", component: SessionsPage });

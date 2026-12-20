@@ -150,10 +150,48 @@ export interface JournalEntry {
   changes: Array<{ field: string; old: string; new: string }>;
 }
 
-/** The part of GET /api/panel/billing the license page reads; buying lives in the plugin's chest for now. */
+export type PayMethod = "card" | "stars";
+
+/** A plan as GET /api/panel/billing offers it now: a price per way to pay, null where that way doesn't sell it. */
+export interface PlanOffer {
+  id: string;
+  tier: string;
+  days: number;
+  stars: number | null;
+  eur: number | null;
+  stars_promo?: number | null;
+  eur_promo?: number | null;
+  name?: Record<string, string>;
+  questions?: number | null;
+  offer?: true;
+  stars_renews: boolean;
+  card_renews: boolean;
+  switch?: { bonus_percent: number; limit_percent: number | null };
+}
+
+export type TopupPreset = { method: "card"; eur: number; percent: number } | { method: "stars"; stars: number; percent: number };
+
+/** What the backend says about ?promo=. */
+export type PromoView =
+  | {
+      valid: true;
+      code: string;
+      kind: "percent" | "amount" | "gift";
+      percent?: number;
+      eur?: number;
+      stars?: number;
+      gift?: { days: number; tier: string };
+      plans: string[];
+      renewals: boolean;
+      ends_at: string | null;
+    }
+  | { valid: false; code: string; problem: string };
+
+/** GET /api/panel/billing (TASK-10.7): the license, what it may buy, and the ways to pay by the reader's country. */
 export interface Billing {
   server: Me["server"];
   tiers: Array<{ id: string; rank: number; name: Record<string, string> }>;
+  promo?: PromoView;
   status: {
     active: boolean;
     blocked: boolean;
@@ -171,7 +209,13 @@ export interface Billing {
     last_payment_at: string | null;
     manage_url?: string;
   };
-  plans: Array<{ id: string; name?: Record<string, string> }>;
+  plans: PlanOffer[];
+  topups: { available: boolean; tier: string | null; presets: TopupPreset[] };
+  methods: PayMethod[];
+  method_default: PayMethod | null;
+  in_bot: boolean;
+  card: boolean;
+  transfer: boolean;
   servers: Array<{ name: string | null; software: string | null; version: string | null; loader: string | null; last_seen: string }>;
   solo?: { bound: boolean; release_at: string | null };
 }
