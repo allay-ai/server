@@ -17,7 +17,8 @@ export const TOPUP_DAYS = 365;
 
 /**
  * What a card payment leaves us, in dollars, by the numbers in CLAUDE.md (“Billing”): VAT of 21 % inside the price,
- * Polar's 6.5 % of it and $0.50, €1 = $1.15. Countries with dearer VAT are what the markup covers, among others.
+ * Polar's 6.5 % of it and $0.50, €1 = $1.15. Countries with dearer VAT (25–27 %) leave about ×1.09–1.11 instead of the
+ * markup; the owner kept 21 %, as for plans (TASK-11.3, 2026-12-21).
  */
 const EUR_USD = 1.15;
 const VAT = 1.21;
