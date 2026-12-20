@@ -24,10 +24,22 @@ export interface GrantRecord {
    */
   bonus_from?: string[];
   /**
+   * Since 7.0 (TASK-11.1): what a switch's bonus was bought with, in each old payment's currency, and the dollars each
+   * part became. A later switch prices it again at its own plan's price in that currency, as it does a payment.
+   */
+  bonus_worth?: BonusWorth[];
+  /**
    * Since 7.0 (TASK-10.6): a top-up, on the tier of the plan it was bought on, for 365 days. It's spent after the
    * plan's windows, only while a plan runs, and never extends the plan or counts toward a switch.
    */
   topup?: boolean;
+}
+
+/** One currency's part of a switch's bonus: the money, `XTR` for Stars or the card's currency, and the dollars it bought. */
+export interface BonusWorth {
+  currency: string;
+  amount: number;
+  usd: number;
 }
 
 export interface PaymentRecord {
@@ -49,6 +61,8 @@ export interface PaymentRecord {
   change?: boolean;
   /** Since 7.0 (TASK-10.5): a switch of plans; the payments whose open windows it closed. */
   switched_from?: string[];
+  /** Since 7.0 (TASK-11.1): the first payment of the subscription a switch ended, whose late renewals go back. */
+  ended_subscription?: string;
   /** Since 7.0 (TASK-10.6): a top-up, whose plan is `topup`; the dollars of budget it bought. */
   topup?: number;
   refunded_at?: Date;
@@ -138,6 +152,7 @@ const grantRecord = (g: GrantRecord): GrantRecord => ({
   ...(g.trial ? { trial: true } : {}),
   ...(g.tier ? { tier: g.tier } : {}),
   ...(g.bonus_from?.length ? { bonus_from: [...g.bonus_from] } : {}),
+  ...(g.bonus_worth?.length ? { bonus_worth: g.bonus_worth.map((w) => ({ currency: w.currency, amount: w.amount, usd: w.usd })) } : {}),
   ...(g.topup ? { topup: true } : {}),
   ...(g.cap !== undefined && g.cap !== null ? { cap: g.cap, period: g.period ?? 0, period_spent: g.period_spent ?? 0 } : {}),
 });

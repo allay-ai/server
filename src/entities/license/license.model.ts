@@ -114,6 +114,8 @@ export interface GrantDocument {
   tier?: string;
   /** Since 7.0: a switch's bonus, bought with what these payments' windows were still worth (TASK-10.5). */
   bonus_from?: string[];
+  /** Since 7.0: what that bonus was bought with, by currency, and the dollars each part became (TASK-11.1). */
+  bonus_worth?: Array<{ currency: string; amount: number; usd: number }>;
   /** Since 7.0: a top-up (TASK-10.6), spent after the plan's windows and only while a plan runs; it never extends the plan. */
   topup?: boolean;
 }
@@ -132,6 +134,7 @@ const grantSchema = new Schema<GrantDocument>({
   period_spent: Number,
   tier: String,
   bonus_from: { type: [String], default: undefined, index: { sparse: true } },
+  bonus_worth: { type: [{ _id: false, currency: { type: String, required: true }, amount: { type: Number, required: true }, usd: { type: Number, required: true } }], default: undefined },
   topup: Boolean,
 });
 
@@ -164,6 +167,8 @@ export interface PaymentDocument {
   change?: boolean;
   /** Since 7.0: a switch of plans, and the payments whose open windows it closed. */
   switched_from?: string[];
+  /** Since 7.0: the first payment of the subscription that switch ended (TASK-11.1). */
+  ended_subscription?: string;
   /** Since 7.0: a top-up (plan `topup`, TASK-10.6), and the dollars of budget it bought. */
   topup?: number;
   refunded_at?: Date;
@@ -186,6 +191,7 @@ const paymentSchema = new Schema<PaymentDocument>({
   recurring: { type: Boolean, default: false },
   change: Boolean,
   switched_from: { type: [String], default: undefined },
+  ended_subscription: String,
   topup: Number,
   refunded_at: Date,
   granted: Boolean,
