@@ -5,6 +5,7 @@ import { type Booking, book, bookTopup, record, servingLicense, subscriptionOf, 
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";
 import { countUse } from "../promos";
+import { cardTopupUsd } from "../topups";
 
 /** The parts of Polar's Order the backend reads. Amounts are in cents. */
 export interface PolarOrder {
@@ -58,7 +59,8 @@ const licenseOfSubscription = async (billing: Billing, subscription: string): Pr
  */
 /**
  * A top-up's `order.paid` (since 7.0, TASK-10.6): the checkout's metadata names the license, the cents it asked, and the
- * dollars they buy. An order for less than it asked (it can't be: no discounts) buys its share of them.
+ * dollars they buy. An order for less than it asked (it can't be: no discounts) buys its share of them, and never more
+ * than the euros it paid buy now (TASK-11.3), whatever the metadata says.
  */
 const paidTopup = async (billing: Billing, order: PolarOrder, metadata: Record<string, unknown>) => {
   const license = text(metadata.license);
@@ -68,6 +70,8 @@ const paidTopup = async (billing: Billing, order: PolarOrder, metadata: Record<s
   // Polar charges the euros the checkout priced; an amount in another currency can't be compared with them.
   const total = typeof order.total_amount === "number" && (order.currency ?? "eur").toLowerCase() === "eur" ? order.total_amount : asked;
   const share = Math.min(1, total / asked);
+  const priced = typeof order.total_amount === "number" && (order.currency ?? "eur").toLowerCase() === "eur";
+  const worth = priced ? Math.min(usd * share, cardTopupUsd(total / 100)) : usd * share;
   if (share < 1) logger.warn(`Polar order ${order.id} paid less than its top-up asked; it buys its share`);
   const booked = await bookTopup(billing, {
     method: "card",
@@ -78,7 +82,7 @@ const paidTopup = async (billing: Billing, order: PolarOrder, metadata: Record<s
     ...(typeof order.total_amount === "number" ? { amount: order.total_amount } : {}),
     ...(order.currency ? { currency: order.currency.toUpperCase() } : {}),
     ...(text(order.customer_id) ? { customer: text(order.customer_id) } : {}),
-    topup: Math.floor(usd * share * 100) / 100,
+    topup: Math.floor(worth * 100 + 1e-9) / 100,
     recurring: false,
     first: false,
     owner: true,

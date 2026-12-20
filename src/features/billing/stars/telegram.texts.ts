@@ -95,6 +95,8 @@ type Texts = {
   topup_title: string;
   topup_description: string;
   topup_paid: string;
+  /** A top-up past TOPUP_LIMIT_30_DAYS that went back (TASK-11.3). */
+  topup_limit: string;
   offer_description: string;
   /**
    * Since 7.0: moving what this account paid in Stars from a server whose license.key was lost to the one just linked.
@@ -197,6 +199,7 @@ const en: Texts = {
   topup_title: "Allay: a top-up",
   topup_description: "More of the limit for {server}: spent after the plan’s own, for 365 days while a plan runs. It doesn’t extend the plan.",
   topup_paid: "Thank you! {server}’s limit grew by {percent} %. The top-up is spent after the plan’s limit, for 365 days while a plan runs.",
+  topup_limit: "This server already topped up as much as 30 days allow, so your {stars} ⭐ are back on your balance.",
   offer_description: "A personal offer: Allay answers on server {server} for {days} days on {tier}.",
   restore_offer: "Lost license.key on a server you paid for in Stars? Move what’s left of it to {server}. The old server’s key stops working then. If the old server still runs, copy its plugins/Allay/license.key to the new one instead: one license may serve several servers.",
   restore_line: "• {server}: paid until {date}",
@@ -295,6 +298,7 @@ const ru: Texts = {
   topup_title: "Allay: пополнение",
   topup_description: "Больше лимита для {server}: тратится после лимита тарифа, 365 дней, пока тариф действует. Срок тарифа не продлевает.",
   topup_paid: "Спасибо! Лимит {server} вырос на {percent} %. Пополнение тратится после лимита тарифа, 365 дней, пока тариф действует.",
+  topup_limit: "Этот сервер уже пополнил лимит настолько, насколько позволяют 30 дней, поэтому {stars} ⭐ вернулись на ваш баланс.",
   offer_description: "Персональное предложение: Allay отвечает на сервере {server} {days} дн. на тарифе {tier}.",
   restore_offer: "Потеряли license.key на сервере, который оплачивали звёздами? Перенесите оплаченное на {server}. Ключ старого сервера после этого перестанет работать. Если старый сервер ещё работает, лучше скопируйте его plugins/Allay/license.key на новый: одна лицензия может обслуживать несколько серверов.",
   restore_line: "• {server}: оплачено до {date}",
@@ -393,6 +397,7 @@ const es: Texts = {
   topup_title: "Allay: una recarga",
   topup_description: "Más límite para {server}: se gasta después del límite del plan, durante 365 días mientras haya un plan. No alarga el plan.",
   topup_paid: "¡Gracias! El límite de {server} creció un {percent} %. La recarga se gasta después del límite del plan, durante 365 días mientras haya un plan.",
+  topup_limit: "Este servidor ya recargó todo lo que permiten 30 días, así que tus {stars} ⭐ vuelven a tu saldo.",
   offer_description: "Una oferta personal: Allay responde en el servidor {server} durante {days} días con {tier}.",
   restore_offer: "¿Perdiste license.key en un servidor que pagaste con Stars? Pasa lo pagado a {server}. Después, la clave del servidor antiguo deja de funcionar. Si el servidor antiguo sigue en marcha, mejor copia su plugins/Allay/license.key al nuevo: una licencia puede servir a varios servidores.",
   restore_line: "• {server}: pagado hasta el {date}",
@@ -491,6 +496,7 @@ const pt: Texts = {
   topup_title: "Allay: uma recarga",
   topup_description: "Mais limite para {server}: é gasto depois do limite do plano, por 365 dias enquanto houver um plano. Não estende o plano.",
   topup_paid: "Obrigado! O limite de {server} cresceu {percent} %. A recarga é gasta depois do limite do plano, por 365 dias enquanto houver um plano.",
+  topup_limit: "Este servidor já recarregou tudo o que 30 dias permitem, então suas {stars} ⭐ voltaram para o seu saldo.",
   offer_description: "Uma oferta pessoal: o Allay responde no servidor {server} por {days} dias com {tier}.",
   restore_offer: "Perdeu o license.key de um servidor que você pagou com Stars? Passe o que foi pago para {server}. Depois disso, a chave do servidor antigo para de funcionar. Se o servidor antigo ainda roda, copie o plugins/Allay/license.key dele para o novo: uma licença pode atender vários servidores.",
   restore_line: "• {server}: pago até {date}",
@@ -589,6 +595,7 @@ const de: Texts = {
   topup_title: "Allay: Aufladung",
   topup_description: "Mehr Limit für {server}: wird nach dem Limit des Tarifs verbraucht, 365 Tage lang, solange ein Tarif läuft. Verlängert den Tarif nicht.",
   topup_paid: "Danke! Das Limit von {server} ist um {percent} % gewachsen. Die Aufladung wird nach dem Limit des Tarifs verbraucht, 365 Tage lang, solange ein Tarif läuft.",
+  topup_limit: "Dieser Server hat schon so viel aufgeladen, wie 30 Tage erlauben, deshalb liegen deine {stars} ⭐ wieder auf deinem Guthaben.",
   offer_description: "Ein persönliches Angebot: Allay antwortet {days} Tage lang auf Server {server} mit {tier}.",
   restore_offer: "Hast du license.key auf einem Server verloren, den du mit Stars bezahlt hast? Übertrage das Bezahlte auf {server}. Der Schlüssel des alten Servers funktioniert danach nicht mehr. Läuft der alte Server noch, kopiere lieber seine plugins/Allay/license.key auf den neuen: Eine Lizenz kann mehrere Server bedienen.",
   restore_line: "• {server}: bezahlt bis {date}",

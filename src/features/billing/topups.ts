@@ -2,7 +2,8 @@ import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/
 import { windowsOf } from "../../infrastructure/billing/licenses";
 import { settings } from "../../shared/infra/settings/settings";
 import type { Billing } from "../../entities/license/lib/billing";
-import { type Plan, planOf } from "../../entities/license/lib/plans";
+import type { Plan } from "../../entities/license/lib/plans";
+import { resolvePlan } from "./offers";
 
 /**
  * Top-ups (since 7.0, TASK-10.6, decision-10): a one-off budget bought on top of a paid plan, for the tier of that plan,
@@ -64,8 +65,9 @@ export const topupRoom = async (billing: Billing, license: Pick<LicenseRecord, "
 
 /**
  * The paid plan a top-up stands on now: a window bought with a payment that isn't refunded, open now, neither a trial
- * nor a top-up; and the plan the license pays for. Null when nothing paid runs: on a trial, a budget an admin gave, or
- * after the plan ended, a top-up isn't sold (decision-10), since it would be cheaper than a plan.
+ * nor a top-up; and the plan the license pays for, a personal offer too (TASK-11.3). Null when nothing paid runs: on a
+ * trial, a budget an admin gave, or after the plan ended, a top-up isn't sold (decision-10), since it would be cheaper
+ * than a plan.
  */
 export const topupBase = async (billing: Billing, license: LicenseRecord): Promise<Plan | null> => {
   const now = billing.now();
@@ -76,7 +78,7 @@ export const topupBase = async (billing: Billing, license: LicenseRecord): Promi
     const p = payments.get(g.payment!);
     return !!p && !p.refunded_at;
   });
-  return paid && license.plan ? (planOf(license.plan) ?? null) : null;
+  return paid && license.plan ? ((await resolvePlan(billing, license.plan)) ?? null) : null;
 };
 
 export type TopupRefusal = "LICENSE_BLOCKED" | "TOPUP_NO_PLAN" | "TOPUP_AMOUNT" | "TOPUP_LIMIT";

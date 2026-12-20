@@ -625,9 +625,12 @@ const paidTopup = async (billing: Billing, api: TelegramApi, chat: number, from:
     owner: true,
   });
   const language = languageOf(from.language_code);
-  if (booked.kind === "returned") return void (await say(api, chat, `${fill(textsOf(language).returned, { stars: payment.total_amount })}`).catch(() => undefined));
+  if (booked.kind === "returned") {
+    const text = booked.limit ? textsOf(language).topup_limit : textsOf(language).returned;
+    return void (await say(api, chat, fill(text, { stars: payment.total_amount })).catch(() => undefined));
+  }
   if (booked.kind === "again") return;
-  const plan = booked.license.plan ? planOf(booked.license.plan) : undefined;
+  const plan = booked.plan;
   const percent = plan && limitOf(plan) > 0 ? Math.round((booked.usd / limitOf(plan)) * 100) : 0;
   const t = textsOf(booked.license.language ?? language);
   await say(api, chat, fill(t.topup_paid, { server: serverName(booked.license), percent }), [[{ text: t.servers_button, callback_data: "list" }]]);
