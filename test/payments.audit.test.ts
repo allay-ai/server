@@ -170,3 +170,19 @@ describe("a blocked license", () => {
     expect(telegram.some((c) => c.method === "editUserStarSubscription" && c.params.is_canceled === true)).toBe(true);
   });
 });
+
+describe("Stars pre-checkout", () => {
+  const ask = (billing: Billing, id: string, plan: string, stars: number) =>
+    handleUpdate(billing, billing.bot.api!, { update_id: 3, pre_checkout_query: { id: "pc", from: { id: 7, is_bot: false, first_name: "A" }, currency: "XTR", total_amount: stars, invoice_payload: `${plan}:${id}` } } as any);
+  const answer = (telegram: Array<{ method: string; params: any }>) => telegram.filter((c) => c.method === "answerPreCheckoutQuery").at(-1)!.params.ok;
+
+  test("an invoice link kept from an offer that was withdrawn sells it no more", async () => {
+    const { billing, telegram, id } = await setup();
+    await billing.commerce.createOffer({ id: "abcdefgh12", license: id, kind: "server", tier: "advanced", days: 30, budget: 20, renews: false, stars: 100, eur: 40, created_at: T0, created_by: "owner" } as any);
+    await ask(billing, id, "offer_abcdefgh12", 100);
+    expect(answer(telegram)).toBe(true);
+    await billing.commerce.updateOffer("abcdefgh12", { withdrawn_at: T0 });
+    await ask(billing, id, "offer_abcdefgh12", 100);
+    expect(answer(telegram)).toBe(false);
+  });
+});

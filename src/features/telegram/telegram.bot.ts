@@ -44,12 +44,14 @@ const onboarding = (api: TelegramApi, chat: number, language: string, hasServers
 };
 
 /**
- * Whether [plan] may be paid for [license] at pre-checkout: a plan of its kind with a price in Stars, on sale or not, so
- * a subscription to a plan taken off sale (or bought before Stars were turned off) still renews. A personal offer only
- * for the license it was made for (since 7.0).
+ * Whether [plan] may be paid for [license] at pre-checkout: a plan of its kind with a price in Stars, on sale, or the
+ * plan the license's subscription renews now, so a subscription to a plan taken off sale still renews. An invoice link
+ * outlives the sale it was made in: an offer withdrawn or past its date, or a plan taken off sale, isn't sold by a link
+ * kept from before (TASK-11). A personal offer only for the license it was made for (since 7.0).
  */
 const payable = async (billing: Billing, license: LicenseRecord, plan: Plan) =>
-  plan.kind === kindOf(license) && plan.stars !== null && (kindOf(license) !== "solo" || soloOn()) && (await planFor(billing, license, plan));
+  plan.kind === kindOf(license) && plan.stars !== null && (kindOf(license) !== "solo" || soloOn()) &&
+  (plan.sale || (license.renews && license.plan === plan.id)) && (await planFor(billing, license, plan));
 
 /** A plan's name in the bot: its text for a built-in one, the name allay.toml or the offer gives one of your own. */
 const nameOf = (language: string, plan: Plan) =>

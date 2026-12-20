@@ -1396,10 +1396,14 @@ description = "Three months of Allay, our biggest pool."
     expect((await h.billing.licenses.grants(license.id)).map((g) => g.budget)).toEqual([15]);
   });
 
-  test("a subscription to a plan taken off sale still passes pre-checkout", async () => {
+  test("a subscription to a plan taken off sale still passes pre-checkout, and a new one doesn't (TASK-11)", async () => {
     const h = await hosted();
     await handleUpdate(h.billing, h.telegram.api, message(`/start ${h.code}`) as any);
-    await handleUpdate(h.billing, h.telegram.api, { update_id: 4, pre_checkout_query: { id: "pc", from: user(7), currency: "XTR", total_amount: 500, invoice_payload: `month:${h.created.license_id}` } } as any);
+    const ask = () => handleUpdate(h.billing, h.telegram.api, { update_id: 4, pre_checkout_query: { id: "pc", from: user(7), currency: "XTR", total_amount: 500, invoice_payload: `month:${h.created.license_id}` } } as any);
+    await ask();
+    expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: false });
+    await h.pay("month", "charge-1", { is_recurring: true, is_first_recurring: true });
+    await ask();
     expect(h.telegram.last("answerPreCheckoutQuery")).toMatchObject({ ok: true });
   });
 });
