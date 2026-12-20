@@ -176,6 +176,29 @@ describe("the pay page by claim code", () => {
     expect((await s.pay(code, "checkout", { plan: "year" })).status).toBe(200);
   });
 
+  test("a card checkout asked for directly from RU or BY is refused, by Cloudflare's country only (TASK-11)", async () => {
+    const s = await setup();
+    const code = s.made.claim_code;
+    process.env.TRUSTED_PROXIES = "127.0.0.1";
+    try {
+      const proxy = { requestIP: () => ({ address: "127.0.0.1", family: "IPv4", port: 1 }) } as unknown as Parameters<ReturnType<typeof handlePay>>[1];
+      const checkout = async (country: string, body: unknown, query = "") => {
+        const req = new Request(`http://localhost/api/v2/pay/${code}/checkout${query}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7", "cf-ipcountry": country },
+          body: JSON.stringify(body),
+        });
+        const response = await handlePay(s.deps)(Object.assign(req, { params: { claim: code } }), proxy);
+        return { status: response.status, body: (await response.json()) as any };
+      };
+      expect(await checkout("RU", { plan: "month" })).toMatchObject({ status: 409, body: { error: { code: "CARD_OFF" } } });
+      expect(await checkout("BY", { plan: "month" }, "?country=DE")).toMatchObject({ status: 409, body: { error: { code: "CARD_OFF" } } });
+      expect((await checkout("DE", { plan: "month" })).status).toBe(200);
+    } finally {
+      delete process.env.TRUSTED_PROXIES;
+    }
+  });
+
   test("without Polar the page offers Stars only, and without both nothing", async () => {
     const s = await setup({ card: false });
     const page = await s.pay(s.made.claim_code);

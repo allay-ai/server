@@ -11,7 +11,7 @@ import type { Limiter } from "../../entities/license/lib/limits";
 import { settings } from "../../shared/infra/settings/settings";
 import { trustOf } from "../../shared/infra/settings/trust";
 import { botUrl, licenseName, sha256 } from "../../entities/license/lib/billing";
-import { accountOf, countryOf } from "./account";
+import { STARS_ONLY, accountOf, countryOf } from "./account";
 import { CheckoutRefused, createCheckout, createTopupCheckout } from "./card/checkout";
 import { PolarFailure } from "../../infrastructure/polar/polar.client";
 import { TransferRefused, emailKey, transferSubscription } from "./card/transfer";
@@ -159,6 +159,10 @@ export const checkout = async (deps: AllayDeps, license: LicenseRecord, door: Do
   const { billing } = deps;
   const body = checkoutSchema.safeParse(await req.json().catch(() => undefined));
   if (!body.success || (body.data.plan === undefined) === (body.data.topup === undefined)) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
+  // RU and BY see no card (decision-10); the page hides it, and a checkout asked for directly is refused too. Only
+  // Cloudflare's country counts here, never the page's own `?country=`, which anyone sets (TASK-11).
+  const country = countryOf(fromProxy(req, server, trustOf(settings), "cf-ipcountry"));
+  if (country && STARS_ONLY.has(country)) return jsonError(failure("CARD_OFF", "Card payments aren't available in this country", 409));
   if (body.data.topup !== undefined) return topup(deps, license, door, body.data.topup, body.data.locale);
   if (!(await accountOf(billing, license)).plans.some((p) => p.id === body.data.plan && p.eur !== null)) {
     return jsonError(failure("PLAN_UNAVAILABLE", "This plan can't be paid by card for this server now", 409));
