@@ -130,6 +130,13 @@ const paid = async (billing: Billing, order: PolarOrder) => {
   }
   const booked = await book(billing, booking);
   if (booked.kind === "returned") return;
+  // Events Polar delivered before this order (TASK-11): a full refund takes it back now, and a subscription already
+  // stopped doesn't renew.
+  if (booked.kind === "booked" && (await billing.webhooks.seen(`refunded:${order.id}`))) return returned(billing, order.id, "refunded in Polar before it was booked");
+  if (booked.kind === "booked" && subscription && booking.first && booked.license.renews && (await billing.webhooks.seen(`canceled:${subscription}`))) {
+    await billing.licenses.update(booked.license.id, { renews: false, stopped_at: billing.now() });
+    logger.info(`License ${booked.license.id}'s card subscription stopped renewing before its first order came`);
+  }
   // decision-7: the payer's email stays with the license, to move the subscription to a new license and for notices
   // the terms or a breach require. It goes when the license does. A delivery again after a failure keeps it too.
   const target = booked.kind === "booked" ? booked.license : await servingLicense(billing, license);
@@ -144,6 +151,9 @@ const paid = async (billing: Billing, order: PolarOrder) => {
  */
 const returned = async (billing: Billing, orderId: string, why: string) => {
   const done = await unbook(billing, orderId);
+  // Polar may deliver the refund before the order: a retried `order.paid` comes later, with backoff. The mark makes
+  // that order go back as soon as it's booked (TASK-11); it lasts as long as the delivery ids do.
+  if (!done && !(await billing.licenses.payment(orderId))) await billing.webhooks.mark(`refunded:${orderId}`, billing.now());
   if (!done) return;
   logger.info(`Polar order ${orderId} went back (${why})`);
   if (done.payment.subscription && billing.polar) {
@@ -166,6 +176,12 @@ const ended = async (billing: Billing, subscription: PolarSubscription) => {
 /** A subscription stopped or resumed in Polar's customer portal or dashboard. */
 const renewal = async (billing: Billing, subscription: PolarSubscription, renews: boolean) => {
   if (!renews) await ended(billing, subscription);
+  // A subscription stopped before its first order reached the books: the order, when it comes, doesn't renew (TASK-11).
+  const stopped = `canceled:${subscription.id}`;
+  if (!(await billing.licenses.bySubscription(subscription.id))) {
+    await (renews ? billing.webhooks.forget(stopped) : billing.webhooks.mark(stopped, billing.now()));
+    return;
+  }
   const license = await licenseOfSubscription(billing, subscription.id);
   if (!license || license.revoked_at) return;
   if (renews && license.blocked_at) return keepStopped(billing, license);

@@ -7,6 +7,8 @@ import { WebhookEventModel } from "../../entities/webhook/webhook.model";
 export interface WebhookLog {
   seen(id: string): Promise<boolean>;
   mark(id: string, at: Date): Promise<void>;
+  /** Forgets a mark: an event that undid one Polar sent before (since TASK-11). */
+  forget(id: string): Promise<void>;
 }
 
 export const mongoWebhooks: WebhookLog = {
@@ -15,6 +17,9 @@ export const mongoWebhooks: WebhookLog = {
   },
   async mark(id, at) {
     await WebhookEventModel.updateOne({ id }, { $setOnInsert: { id, at } }, { upsert: true });
+  },
+  async forget(id) {
+    await WebhookEventModel.deleteOne({ id });
   },
 };
 
@@ -26,6 +31,9 @@ export const memoryWebhooks = (): WebhookLog => {
     },
     async mark(id) {
       seen.add(id);
+    },
+    async forget(id) {
+      seen.delete(id);
     },
   };
 };

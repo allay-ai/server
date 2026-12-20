@@ -186,3 +186,29 @@ describe("Stars pre-checkout", () => {
     expect(answer(telegram)).toBe(false);
   });
 });
+
+describe("Polar's events out of order", () => {
+  test("a full refund delivered before its order takes the order back once it comes", async () => {
+    const { billing, id } = await setup();
+    await handlePolarEvent(billing, { type: "order.refunded", data: { id: "ord_9", status: "refunded" } });
+    await handlePolarEvent(billing, order("ord_9", id));
+    expect((await billing.licenses.payment("ord_9"))!.refunded_at).toBeDefined();
+    const license = (await billing.licenses.get(id))!;
+    expect((await quotaFor(billing, license)).active).toBe(false);
+    expect(license.renews).toBe(false);
+  });
+
+  test("a subscription canceled before its first order doesn't renew; one resumed meanwhile does", async () => {
+    const { billing, id } = await setup();
+    await handlePolarEvent(billing, { type: "subscription.canceled", data: { id: "sub_1", cancel_at_period_end: true } });
+    await handlePolarEvent(billing, order("ord_5", id));
+    expect((await billing.licenses.get(id))!.renews).toBe(false);
+    expect((await quotaFor(billing, (await billing.licenses.get(id))!)).active).toBe(true);
+
+    const other = await setup();
+    await handlePolarEvent(other.billing, { type: "subscription.canceled", data: { id: "sub_1", cancel_at_period_end: true } });
+    await handlePolarEvent(other.billing, { type: "subscription.uncanceled", data: { id: "sub_1" } });
+    await handlePolarEvent(other.billing, order("ord_5", other.id));
+    expect((await other.billing.licenses.get(other.id))!.renews).toBe(true);
+  });
+});
