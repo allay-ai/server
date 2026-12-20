@@ -765,6 +765,13 @@ export const LicensePage = () => {
                   [t("licenses.lastPayment"), lastPayment],
                   [t("licenses.trial"), license.trial ? t(license.trial.shared ? "licenses.trialShared" : "licenses.trialOwn") : t("licenses.trialNone")],
                   (license.plan === "month" || license.renews || !!license.stopped_at) && [t("licenses.renewal"), license.stopped_at ? t("licenses.stoppedOn", { date: date(license.stopped_at) }) : t("licenses.renews")],
+                  !!license.unended_subscription && [
+                    t("licenses.unended"),
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-mono text-destructive">{license.unended_subscription}</span>
+                      <span className="font-normal whitespace-normal text-muted-foreground">{t("licenses.unendedHint")}</span>
+                    </span>,
+                  ],
                   [t("licenses.blockedAt"), license.blocked_at ? t("licenses.blockedSince", { date: dateTime(license.blocked_at) }) : t("common.no")],
                   !!license.revoked_at && [t("licenses.revokedAt"), dateTime(license.revoked_at)],
                   !!license.moved_to && [

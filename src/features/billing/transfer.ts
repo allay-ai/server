@@ -44,6 +44,7 @@ export const moveLicense = async (billing: Billing, from: LicenseRecord, to: Lic
     ...(from.last_payment_at ? { last_payment_at: from.last_payment_at } : {}),
     ...(from.stopped_at ? { stopped_at: from.stopped_at } : {}),
     ...(from.payer_email ? { payer_email: from.payer_email } : {}),
+    ...(from.unended_subscription ? { unended_subscription: from.unended_subscription } : {}),
     ...(handsOver ? { released_at: now } : from.released_at ? { released_at: from.released_at } : {}),
   });
   await billing.licenses.update(from.id, {
@@ -51,6 +52,7 @@ export const moveLicense = async (billing: Billing, from: LicenseRecord, to: Lic
     renews: false,
     subscription_charge_id: undefined,
     payer_email: undefined,
+    unended_subscription: undefined,
     claim_hash: undefined,
     claim_expires: undefined,
     moved_to: to.id,

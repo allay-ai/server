@@ -58,6 +58,11 @@ export interface LicenseDocument {
   ending_noticed?: Date;
   /** Since 7.0 (TASK-10.9): the same end, once its last day's notice went out. */
   ending_today?: Date;
+  /**
+   * Since 7.0 (TASK-11.2): the first payment of a subscription a switch of plans replaced, while its provider hasn't
+   * ended it (Polar's revoke or Telegram's cancel failed). A renewal of it still goes back; the admin panel shows it.
+   */
+  unended_subscription?: string;
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -90,6 +95,7 @@ const licenseSchema = new Schema<LicenseDocument>({
   handover: { type: { to: Number, chat: Number, language: String, at: Date }, default: undefined, _id: false },
   ending_noticed: Date,
   ending_today: Date,
+  unended_subscription: String,
 });
 
 // The hourly look for hand-overs nobody answered.

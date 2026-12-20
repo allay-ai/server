@@ -1,7 +1,7 @@
 import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
 import { logger } from "../../../shared/logging/logger";
 import type { Billing } from "../../../entities/license/lib/billing";
-import { type Booking, book, bookTopup, record, subscriptionOf, unbook } from "../payments";
+import { type Booking, book, bookTopup, record, servingLicense, subscriptionOf, unbook } from "../payments";
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";
 import { countUse } from "../promos";
@@ -147,8 +147,21 @@ const returned = async (billing: Billing, orderId: string, why: string) => {
   }
 };
 
+/**
+ * A subscription a switch replaced, which Polar didn't end when the backend asked (TASK-11.2), ended now after all: by
+ * a retry, in Polar's dashboard, or by the payer. The admin panel stops showing it.
+ */
+const ended = async (billing: Billing, subscription: PolarSubscription) => {
+  const first = await billing.licenses.bySubscription(subscription.id);
+  const license = first ? await servingLicense(billing, first.license) : null;
+  if (!first || !license || license.unended_subscription !== first.charge_id) return;
+  await billing.licenses.update(license.id, { unended_subscription: undefined });
+  logger.info(`License ${license.id}'s replaced card subscription ended in Polar`);
+};
+
 /** A subscription stopped or resumed in Polar's customer portal or dashboard. */
 const renewal = async (billing: Billing, subscription: PolarSubscription, renews: boolean) => {
+  if (!renews) await ended(billing, subscription);
   const license = await licenseOfSubscription(billing, subscription.id);
   if (!license || license.revoked_at || license.renews === renews) return;
   await billing.licenses.update(license.id, renews ? { renews: true, stopped_at: undefined } : { renews: false, stopped_at: billing.now() });

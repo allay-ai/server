@@ -727,6 +727,14 @@ const subscriptionUpdated = async (billing: Billing, api: TelegramApi, update: N
   const [planId, licenseId] = update.invoice_payload.split(":");
   if (!planId || !licenseId || planId === TOPUP_PLAN) return;
   const license = await servingLicense(billing, licenseId);
+  // A subscription a switch replaced whose cancel never reached Telegram (TASK-11.2), cancelled or failed after all.
+  if (license?.unended_subscription && (update.state === "canceled" || update.state === "failed")) {
+    const unended = await billing.licenses.payment(license.unended_subscription);
+    if (unended && methodOf(unended) === "stars" && unended.plan === planId && unended.telegram_user_id === update.user.id) {
+      await billing.licenses.update(license.id, { unended_subscription: undefined });
+      return void logger.info(`License ${license.id}'s replaced Stars subscription ended in Telegram`);
+    }
+  }
   const payment = license ? await ownSubscription(billing, license, update.user.id) : null;
   if (!license || !payment || license.revoked_at) return;
   if (payment.plan !== planId) return;

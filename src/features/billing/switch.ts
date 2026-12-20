@@ -87,6 +87,11 @@ export interface Switch {
   worth: BonusWorth[];
   windows: GrantRecord[];
   charges: string[];
+  /**
+   * Every payment whose money is in the bonus: [charges] and, through a bonus an earlier switch put next to them, the
+   * payments behind that one, however long the chain (TASK-11.2). A refund or a lost dispute of any of them closes it.
+   */
+  sources: string[];
 }
 
 /**
@@ -106,7 +111,11 @@ export const switchOf = async (billing: Billing, license: LicenseRecord, plan: P
   if (!live.some((g) => g.starts <= now)) return null;
   // Every window of those payments, ended ones too, so a price splits as it did when it was paid.
   const credits = creditsOf(windows, payments, now);
-  return { bonus: bonusFor(plan, credits), worth: worthFor(plan, credits), windows: live, charges: [...payments.keys()] };
+  const charges = [...payments.keys()];
+  // A bonus that still counts carries its own sources along, so a chargeback of the first payment of a chain reaches it.
+  const sources = new Set(charges);
+  for (const g of live) if (g.bonus_from && g.starts <= now && g.spent < g.budget) for (const from of g.bonus_from) sources.add(from);
+  return { bonus: bonusFor(plan, credits), worth: worthFor(plan, credits), windows: live, charges, sources: [...sources] };
 };
 
 /** Closes the paid windows of [charges] that are still open after [at]: their worth went into a switch's bonus. */

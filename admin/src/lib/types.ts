@@ -317,6 +317,8 @@ export interface License {
   /** Allay Server 7.0: the license its subscription moved to when license.key was lost, and when. */
   moved_to: string | null;
   moved_at: string | null;
+  /** Allay Server 7.0: the first payment of a subscription a switch replaced that its provider didn't end. */
+  unended_subscription: string | null;
   /** Allay Server 7.0, on a license's own page: the licenses whose subscription moved here. */
   moved_from?: string[];
 }

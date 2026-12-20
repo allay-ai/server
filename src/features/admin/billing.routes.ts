@@ -80,6 +80,8 @@ const licenseView = async (billing: Billing, license: LicenseRecord, grants?: Gr
     // Since 7.0: where its subscription went when license.key was lost, by a card receipt or in the bot.
     moved_to: license.moved_to ?? null,
     moved_at: iso(license.moved_at),
+    // Since 7.0 (TASK-11.2): a subscription a switch replaced that its provider didn't end; its renewals go back.
+    unended_subscription: license.unended_subscription ?? null,
   };
 };
 

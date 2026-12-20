@@ -199,7 +199,8 @@ describe("switching plans (TASK-10.5, decision-10)", () => {
     // Half the Advanced month's time: half of its 1200 Stars and half of the 500 behind the bonus, at the year's 10 000 for $96.
     const bonus = (await s.open()).find((g) => g.bonus_from)!;
     expect(bonus.budget).toBeCloseTo(((600 + 250) / 10_000) * 96, 6);
-    expect(bonus.bonus_from).toEqual(["c2"]);
+    // Its sources reach back to c1 (TASK-11.2), so a chargeback of the first payment still closes it.
+    expect(bonus.bonus_from).toEqual(["c2", "c1"]);
     expect(bonus.bonus_worth).toEqual([{ currency: "XTR", amount: 850, usd: expect.closeTo(((600 + 250) / 10_000) * 96, 6) }]);
   });
 });

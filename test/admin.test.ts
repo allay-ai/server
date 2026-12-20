@@ -403,7 +403,10 @@ describe("billing in the panel", () => {
     const now = deps.billing.now();
     await deps.billing.licenses.create({ id: "old1", secret_hash: "x", created_at: now, renews: false, revoked_at: now, moved_to: "new1", moved_at: now });
     await deps.billing.licenses.create({ id: "new1", secret_hash: "y", created_at: now, renews: false });
-    expect((await call("GET", "/api/admin/licenses/old1")).body.license).toMatchObject({ status: "revoked", moved_to: "new1", moved_at: now.toISOString(), moved_from: [] });
+    expect((await call("GET", "/api/admin/licenses/old1")).body.license).toMatchObject({ status: "revoked", moved_to: "new1", moved_at: now.toISOString(), moved_from: [], unended_subscription: null });
+    // A subscription a switch replaced that its provider didn't end (TASK-11.2) shows on the license's page.
+    await deps.billing.licenses.update("new1", { unended_subscription: "o1" });
+    expect((await call("GET", "/api/admin/licenses/new1")).body.license).toMatchObject({ unended_subscription: "o1" });
     expect((await call("GET", "/api/admin/licenses/new1")).body.license).toMatchObject({ moved_to: null, moved_from: ["old1"] });
   });
 
