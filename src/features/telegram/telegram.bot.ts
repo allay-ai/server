@@ -334,8 +334,9 @@ const askHandover = async (billing: Billing, api: TelegramApi, chat: number, fro
       due: dateIn(theirs, dueOf(now)),
     });
     await say(api, license.telegram_chat_id, text, [
-      [{ text: t2.handover_yes_button, callback_data: `handyes:${license.id}` }],
-      [{ text: t2.handover_no_button, callback_data: `handno:${license.id}` }],
+      // The buttons name the account that asked: a newer request replaces this one, and then they answer nothing (TASK-11).
+      [{ text: t2.handover_yes_button, callback_data: `handyes:${license.id}:${from.id}` }],
+      [{ text: t2.handover_no_button, callback_data: `handno:${license.id}:${from.id}` }],
     ]).catch(() => undefined);
   }
   return say(api, chat, fill(t.handover_asked, { server: serverName(license), date: dateIn(language, dueOf(now)) }));
@@ -366,11 +367,11 @@ const completeHandover = async (billing: Billing, api: TelegramApi, license: Lic
   await say(api, asked.chat, fill(t.handover_done, { server: serverName(license) }), [[{ text: t.servers_button, callback_data: "list" }]]).catch(() => undefined);
 };
 
-/** The payer's `handyes:` and `handno:` buttons. */
-const answerHandover = async (billing: Billing, api: TelegramApi, chat: number, language: string, license: LicenseRecord, agreed: boolean) => {
+/** The payer's `handyes:` and `handno:` buttons, for the request of the account [to] that they name. */
+const answerHandover = async (billing: Billing, api: TelegramApi, chat: number, language: string, license: LicenseRecord, agreed: boolean, to: string | undefined) => {
   const t = textsOf(language);
   const asked = license.handover;
-  if (!asked) return say(api, chat, t.handover_gone);
+  if (!asked || String(asked.to) !== to) return say(api, chat, t.handover_gone);
   if (agreed) return completeHandover(billing, api, license, true);
   await billing.licenses.update(license.id, { handover: undefined });
   logger.info(`License ${license.id}: its payer kept it`);
@@ -518,7 +519,7 @@ const callback = async (billing: Billing, api: TelegramApi, query: NonNullable<U
   }
   if (action === "release") return release(billing, api, chat, language, license);
   if (action === "restore") return restore(billing, api, chat, query.from, license);
-  if (action === "handyes" || action === "handno") return answerHandover(billing, api, chat, language, license, action === "handyes");
+  if (action === "handyes" || action === "handno") return answerHandover(billing, api, chat, language, license, action === "handyes", b);
   if (action === "stop" || action === "resume") {
     // Only its payer's own Stars subscription: a card one stops in the card provider's portal, and an account that got
     // the server from someone else can't stop or resume their subscription (TASK-10.11).

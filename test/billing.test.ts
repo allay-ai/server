@@ -860,17 +860,17 @@ describe("the Telegram bot", () => {
       expect(request.text).toContain("asks for control of the server in this bot");
       expect(request.text).toContain("November 13, 2026");
       expect(request.text).toContain("October 17, 2026");
-      expect(request.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`handyes:${h.id}`, `handno:${h.id}`]);
+      expect(request.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual([`handyes:${h.id}:8`, `handno:${h.id}:8`]);
       expect(h.to(8).at(-1)!.text).toContain("Request sent");
       // Asking again tells the date and doesn't bother the payer twice.
       await h.press(`handask:${h.id}`);
       expect(h.to(7).filter((m) => m.text.includes("asks for control")).length).toBe(1);
       expect(h.to(8).at(-1)!.text).toContain("October 17, 2026");
       // Nobody else answers for the payer.
-      await h.press(`handyes:${h.id}`);
+      await h.press(`handyes:${h.id}:8`);
       expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(7);
 
-      await h.press(`handyes:${h.id}`, user(7));
+      await h.press(`handyes:${h.id}:8`, user(7));
       expect(h.telegram.last("editUserStarSubscription")).toEqual({ user_id: 7, telegram_payment_charge_id: "charge-1", is_canceled: true });
       const license = (await h.billing.licenses.get(h.id))!;
       expect(license).toMatchObject({ telegram_user_id: 8, telegram_chat_id: 8, renews: false, subscription_charge_id: "charge-1" });
@@ -895,7 +895,7 @@ describe("the Telegram bot", () => {
     test("the payer keeps the server, and the one who asked hears it", async () => {
       const h = await paidBy7();
       await h.press(`handask:${h.id}`);
-      await h.press(`handno:${h.id}`, user(7));
+      await h.press(`handno:${h.id}:8`, user(7));
       const license = (await h.billing.licenses.get(h.id))!;
       expect(license).toMatchObject({ telegram_user_id: 7, renews: true });
       expect(license.handover).toBeUndefined();
@@ -905,7 +905,7 @@ describe("the Telegram bot", () => {
       h.tick(30 * DAY);
       expect(await finishHandovers(h.billing)).toBe(0);
       expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(7);
-      await h.press(`handyes:${h.id}`, user(7));
+      await h.press(`handyes:${h.id}:8`, user(7));
       expect(h.to(7).at(-1)!.text).toContain("no longer open");
     });
 
@@ -942,6 +942,13 @@ describe("the Telegram bot", () => {
       expect(h.to(7).filter((m) => m.text.includes("asks for control")).length).toBe(3);
       expect(h.to(11).at(-1)!.text).toContain("enough requests today");
       expect((await h.billing.licenses.get(h.id))!.handover).toMatchObject({ to: 10 });
+      // The first request's “Yes” answers nothing once a newer one replaced it (TASK-11): the server stays.
+      expect(h.to(7).filter((m) => m.text.includes("asks for control")).map((m) => m.reply_markup.inline_keyboard[0][0].callback_data)).toEqual([`handyes:${h.id}:8`, `handyes:${h.id}:9`, `handyes:${h.id}:10`]);
+      await h.press(`handyes:${h.id}:8`, user(7));
+      expect(h.to(7).at(-1)!.text).toContain("no longer open");
+      expect((await h.billing.licenses.get(h.id))!).toMatchObject({ telegram_user_id: 7, handover: { to: 10 } });
+      await h.press(`handyes:${h.id}:10`, user(7));
+      expect((await h.billing.licenses.get(h.id))!.telegram_user_id).toBe(10);
     });
 
     test("an account whose Stars hold nothing there loses the server at once, and a card subscription keeps renewing", async () => {
