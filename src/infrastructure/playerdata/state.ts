@@ -1,6 +1,6 @@
 import { StateModel } from "../../entities/state/state.model";
 import type { Owner } from "../../shared/types/owner";
-import { openJson, sealJson } from "../crypto/data";
+import { openJson, sealJson } from "../../shared/infra/crypto/data";
 
 /** What the plugin keeps for a player between sessions; the backend stores it sealed and reads none of it. */
 export interface PlayerState {

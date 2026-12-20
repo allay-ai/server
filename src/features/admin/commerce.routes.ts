@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { OfferRecord, PromoRecord, PromoUseRecord } from "../../infrastructure/billing/commerce";
 import { OFFER_PREFIX, offerOpen } from "../billing/offers";
-import { infinityBudget, kindOf, planOf } from "../billing/plans";
+import { infinityBudget, kindOf, planOf } from "../../entities/license/lib/plans";
 import { PROMO_CODE, codeOf, newCodes } from "../billing/promos";
-import { DEFAULT_TIER, isTier, tiers } from "../billing/tiers";
-import { plans } from "../billing/plans";
-import { allows, record } from "./admin";
+import { DEFAULT_TIER, isTier, tiers } from "../../entities/license/lib/tiers";
+import { plans } from "../../entities/license/lib/plans";
+import { allows, record } from "../../entities/admin/lib/admin";
 import { type Context, type Route, body, error } from "./admin.http";
 
 /**

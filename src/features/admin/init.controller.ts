@@ -1,8 +1,8 @@
 import type { AllayDeps } from "../../agent/allay";
 import { jsonError } from "../../shared/lib/http";
 import { ApiFailure } from "../../shared/types/errors";
-import { identify } from "../auth/caller";
-import { needsSetup } from "./admin";
+import { identify } from "../../entities/license/lib/caller";
+import { needsSetup } from "../../entities/admin/lib/admin";
 import { error } from "./admin.http";
 
 /** Where the panel lives for people: PUBLIC_URL with /admin. */

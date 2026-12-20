@@ -1,14 +1,14 @@
 import { type ByokProvider, OPENROUTER_URL, openrouterToken } from "../../infrastructure/providers/openrouter/openrouter.client";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import type { QuotaNote, RunPayer } from "../../agent/allay";
-import { type Billing, charge, refusal, trialOf } from "./billing";
+import { type Billing, charge, refusal, trialOf } from "../../entities/license/lib/billing";
 import { windowsOf } from "../../infrastructure/billing/licenses";
-import { quotaOf } from "./plans";
-import { type TierModels, modelsOf, runningTier } from "./tiers";
-import { type Origin, mayStartTrial, startTrial } from "./trial/trial";
-import { checkUrl, guardedFetch, preflight } from "./byok";
-import type { Caller } from "../auth/caller";
-import type { Take } from "./limits";
+import { quotaOf } from "../../entities/license/lib/plans";
+import { type TierModels, modelsOf, runningTier } from "../../entities/license/lib/tiers";
+import { type Origin, mayStartTrial, startTrial } from "../../entities/license/lib/trial/trial";
+import { checkUrl, guardedFetch, preflight } from "../../entities/license/lib/byok";
+import type { Caller } from "../../entities/license/lib/caller";
+import type { Take } from "../../entities/license/lib/limits";
 
 /** The provider block of a v2 request; the key itself comes in a header. */
 export interface ProviderBlock {

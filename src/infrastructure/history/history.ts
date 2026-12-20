@@ -1,10 +1,10 @@
 import type { ModelMessage } from "ai";
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import { Schema, model } from "mongoose";
-import { settings } from "../../features/settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 import { logger } from "../../shared/logging/logger";
 import type { Owner } from "../../shared/types/owner";
-import { type Sealed, openJson, sealJson } from "../crypto/data";
+import { type Sealed, openJson, sealJson } from "../../shared/infra/crypto/data";
 
 export type { Owner };
 

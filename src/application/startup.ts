@@ -1,7 +1,7 @@
-import { ConfigError, deprecations, loadConfig } from "../features/settings/config";
-import { settings } from "../features/settings/settings";
-import { DEPRECATED } from "../features/settings/settings.definitions";
-import { productionVault } from "../infrastructure/settings/secrets";
+import { ConfigError, deprecations, loadConfig } from "../shared/infra/settings/config";
+import { settings } from "../shared/infra/settings/settings";
+import { DEPRECATED } from "../shared/infra/settings/settings.definitions";
+import { productionVault } from "../shared/infra/settings/secrets";
 import { configureLog, logger } from "../shared/logging/logger";
 
 /**

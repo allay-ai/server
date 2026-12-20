@@ -4,7 +4,7 @@ import minecraftTask from "../prompts/minecraft-task.md" with { type: "text" };
 import telegram from "../prompts/telegram.md" with { type: "text" };
 import { type Memory, PROMPT_MEMORIES } from "../infrastructure/memory/memory";
 import { bearing } from "../shared/lib/compass";
-import { promptName } from "../features/tools/expansion.tools";
+import { promptName } from "./tools/expansion.tools";
 import type { Position, RunContext, RunningTask } from "./agent.types";
 
 const base = (context: RunContext): string => {

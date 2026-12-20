@@ -6,13 +6,13 @@ import { type Owner, USER_ID } from "../../shared/types/owner";
 import { z } from "zod";
 import { CATEGORIES, type Draft, KINDS, MAX_MEMORY_CHARS, MAX_TAG_CHARS, MAX_TAGS, MAX_TITLE_CHARS, type Patch } from "../../infrastructure/memory/memory";
 import { DIMENSIONS } from "../../agent/agent.types";
-import { identify } from "../auth/caller";
+import { identify } from "../../entities/license/lib/caller";
 import { mayKeep } from "../auth/consent";
-import { writesRefusal } from "../billing/writes";
+import { writesRefusal } from "../../entities/license/lib/writes";
 import { erasePlayer, exportPlayer, withdrawPlayer } from "./privacy";
 import { AGE_BANDS, type Agreement, MAX_CONSENT_VERSION } from "../../infrastructure/privacy/consents";
 import { POLICY_REVISION } from "../../shared/policy";
-import { settings } from "../settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 import { privacyRequest } from "../../infrastructure/telemetry/signals";
 
 type Params = { userId?: string; memoryId?: string };

@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { logger } from '../../shared/logging/logger';
 import { mongoDatabase, mongoUri } from './mongodb.env';
 
-/** [monitorCommands] lets telemetry time each command (telemetry/gauges.ts). */
+/** [monitorCommands] lets telemetry time each command (application/gauges.ts). */
 export const connect = async (options: { monitorCommands?: boolean } = {}) => {
   const url = new URL(mongoUri());
   url.pathname = `/${mongoDatabase()}`;

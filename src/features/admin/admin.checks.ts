@@ -4,8 +4,8 @@ import { perplexitySearchRequest } from "@mastra/perplexity";
 import { generateText } from "ai";
 import { costOf, isOpenRouter } from "../../infrastructure/providers/openrouter/openrouter.client";
 import { redact } from "../../shared/lib/redact";
-import { type Net, catalogCheck } from "../billing/byok";
-import { telegramApi } from "../telegram/telegram.client";
+import { type Net, catalogCheck } from "../../entities/license/lib/byok";
+import { telegramApi } from "../../infrastructure/telegram/telegram.client";
 
 export type CheckResult = { ok: true; detail: string; ms: number } | { ok: false; error: string; ms: number };
 

@@ -1,9 +1,9 @@
-import { configSchema } from "../features/settings/schema";
-import { ConfigError, loadConfig } from "../features/settings/config";
-import { settings } from "../features/settings/settings";
-import { DEFINITIONS, STARTUP, type SettingDefinition, type StartupKey } from "../features/settings/settings.definitions";
-import { planOf } from "../features/billing/plans";
-import { MAX_PASSWORD, MIN_PASSWORD, hashPassword } from "../features/admin/admin";
+import { configSchema } from "../shared/infra/settings/schema";
+import { ConfigError, loadConfig } from "../shared/infra/settings/config";
+import { settings } from "../shared/infra/settings/settings";
+import { DEFINITIONS, STARTUP, type SettingDefinition, type StartupKey } from "../shared/infra/settings/settings.definitions";
+import { planOf } from "../entities/license/lib/plans";
+import { MAX_PASSWORD, MIN_PASSWORD, hashPassword } from "../entities/admin/lib/admin";
 
 const USAGE = `Checks allay.toml and shows what the backend would run with, inside the backend's container:
 

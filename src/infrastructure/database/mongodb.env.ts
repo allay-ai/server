@@ -1,4 +1,4 @@
-import { settings } from "../../features/settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 import { fail } from "../../shared/lib/error";
 
 /**

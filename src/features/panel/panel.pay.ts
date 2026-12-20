@@ -1,4 +1,4 @@
-import { settings } from "../settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 
 /** `/pay/<claim code>/`, the only shape a pay link has; anything else is 404. */
 const PAY_PATH = /^\/pay(?:\/([A-Za-z0-9_-]{1,64}))?\/?$/;

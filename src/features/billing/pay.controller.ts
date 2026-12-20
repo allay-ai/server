@@ -6,21 +6,21 @@ import { logger } from "../../shared/logging/logger";
 import { jsonError } from "../../shared/lib/http";
 import { clientAddress, fromProxy, rateKey } from "../../shared/lib/address";
 import { API_ERRORS, type ApiError, apierror } from "../../shared/types/errors";
-import { licenseTenant } from "../auth/caller";
-import { settings } from "../settings/settings";
-import { trustOf } from "../settings/trust";
-import { botUrl, licenseName, sha256 } from "./billing";
+import { licenseTenant } from "../../entities/license/lib/caller";
+import { settings } from "../../shared/infra/settings/settings";
+import { trustOf } from "../../shared/infra/settings/trust";
+import { botUrl, licenseName, sha256 } from "../../entities/license/lib/billing";
 import { accountOf, countryOf } from "./account";
 import { CheckoutRefused, createCheckout, createTopupCheckout } from "./card/checkout";
-import { PolarFailure } from "./card/polar.client";
+import { PolarFailure } from "../../infrastructure/polar/polar.client";
 import { TransferRefused, transferSubscription } from "./card/transfer";
-import { type Plan, kindOf } from "./plans";
+import { type Plan, kindOf } from "../../entities/license/lib/plans";
 import { resolvePlan } from "./offers";
 import { type Checked, checkPromo, eurWith, promoView, redeemGift } from "./promos";
-import { tiers } from "./tiers";
+import { tiers } from "../../entities/license/lib/tiers";
 import type { PromoRecord } from "../../infrastructure/billing/commerce";
 import { releaseAt, releaseSolo } from "./solo";
-import { trialWait } from "./trial/trial";
+import { trialWait } from "../../entities/license/lib/trial/trial";
 
 /**
  * The pay page's API (since 7.0), by the claim code /allay link gave an operator. allay.chat sends

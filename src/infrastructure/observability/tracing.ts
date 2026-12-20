@@ -2,7 +2,7 @@ import { Mastra } from "@mastra/core";
 import { SamplingStrategyType, SpanType } from "@mastra/core/observability";
 import { MongoDBStore } from "@mastra/mongodb";
 import { MastraStorageExporter, Observability } from "@mastra/observability";
-import { settings } from "../../features/settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 import { logger } from "../../shared/logging/logger";
 import { sealSpan } from "./sealing";
 

@@ -4,7 +4,7 @@ import { PSEUDONYM_LABEL, pseudonymsWith } from "../infrastructure/privacy/pseud
 import { dashedUuid, mongoPlayers, restorePlayers } from "../infrastructure/privacy/players";
 import { mongoRuns } from "../infrastructure/runs/runs";
 import { loadStartup, startupVault } from "./startup";
-import { TENANT } from "../features/auth/caller";
+import { TENANT } from "../entities/license/lib/caller";
 
 const USAGE = `Moves data between tenants, inside the backend's container:
 

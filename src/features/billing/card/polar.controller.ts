@@ -1,6 +1,6 @@
 import type { AllayDeps } from "../../../agent/allay";
 import { logger } from "../../../shared/logging/logger";
-import { settings } from "../../settings/settings";
+import { settings } from "../../../shared/infra/settings/settings";
 import { type PolarEvent, handlePolarEvent } from "./polar.events";
 import { signedBy } from "./signature";
 

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { record } from "../admin/admin";
+import { record } from "../../entities/admin/lib/admin";
 import { body, error } from "../admin/admin.http";
-import { licenseName, sha256 } from "../billing/billing";
-import { kindOf } from "../billing/plans";
+import { licenseName, sha256 } from "../../entities/license/lib/billing";
+import { kindOf } from "../../entities/license/lib/plans";
 import { CLAIM } from "../billing/pay.controller";
 import type { PanelRole } from "../../infrastructure/admin/panel-links";
 import type { AdminSession } from "../../infrastructure/admin/sessions";

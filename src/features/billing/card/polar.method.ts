@@ -1,5 +1,5 @@
-import type { PaymentMethod } from "../methods";
-import { type PolarApi, PolarFailure } from "./polar.client";
+import type { PaymentMethod } from "../../../entities/license/lib/methods";
+import { type PolarApi, PolarFailure } from "../../../infrastructure/polar/polar.client";
 
 /**
  * A card through Polar as a payment method (since 7.0). A payment's charge id is Polar's order id, its

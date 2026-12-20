@@ -1,27 +1,6 @@
-/**
- * Why a tool call failed, as one word from a fixed list, so the panel and the `runs` collection can count causes
- * without keeping a word of what a tool said. October's failures could only be read by opening players' traces.
- */
-export const FAILURE_CODES = [
-  "invalid_args",
-  "wrong_agent",
-  "no_plan",
-  "changed",
-  "too_far",
-  "unknown_name",
-  "no_station",
-  "empty_slot",
-  "wrong_item",
-  "no_task",
-  "not_allowed",
-  "unavailable",
-  "no_player",
-  "timeout",
-  "cancelled",
-  "crashed",
-  "other",
-] as const;
-export type FailureCode = (typeof FAILURE_CODES)[number];
+import { FAILURE_CODES, type FailureCode } from "../infrastructure/runs/runs";
+
+export { FAILURE_CODES, type FailureCode };
 
 /** The plugin's and the backend's own refusals, by what they say; first match wins. */
 const PATTERNS: ReadonlyArray<[RegExp, FailureCode]> = [

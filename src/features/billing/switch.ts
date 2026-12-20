@@ -1,7 +1,7 @@
 import type { GrantRecord, LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
-import type { Billing } from "./billing";
-import { methodOf } from "./methods";
-import type { Plan } from "./plans";
+import type { Billing } from "../../entities/license/lib/billing";
+import { methodOf } from "../../entities/license/lib/methods";
+import type { Plan } from "../../entities/license/lib/plans";
 
 /**
  * Switching plans (since 7.0, decision-10, TASK-10.5): the new plan is paid in full and starts today, and what the paid

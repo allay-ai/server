@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
-import { settings } from "../settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 import { z } from "zod";
-import { SECRETS_KEY_FILE, last4 } from "../../infrastructure/settings/secrets";
+import { SECRETS_KEY_FILE, last4 } from "../../shared/infra/settings/secrets";
 import { ROLES } from "../../infrastructure/admin/accounts";
 import { isOpenRouter } from "../../infrastructure/providers/openrouter/openrouter.client";
 import { logger } from "../../shared/logging/logger";
-import { catalogCheck } from "../billing/byok";
-import { HOSTED_GROUPS } from "../settings/settings.definitions";
+import { catalogCheck } from "../../entities/license/lib/byok";
+import { HOSTED_GROUPS } from "../../shared/infra/settings/settings.definitions";
 import {
   type AdminDeps,
   MAX_PASSWORD,
@@ -18,7 +18,7 @@ import {
   hashPassword,
   needsSetup,
   record,
-} from "./admin";
+} from "../../entities/admin/lib/admin";
 import { checkBot, checkModel, checkPerplexity } from "./admin.checks";
 import { type Context, type Route, body, cookieOf, error, sessionCookie } from "./admin.http";
 

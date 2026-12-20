@@ -1,4 +1,4 @@
-import { settings } from "../../../features/settings/settings";
+import { settings } from "../../../shared/infra/settings/settings";
 
 export const DEFAULT_MODEL = "~anthropic/claude-haiku-latest";
 export const DEFAULT_SEARCH_MODEL = "perplexity/sonar";

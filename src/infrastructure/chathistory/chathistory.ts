@@ -1,6 +1,6 @@
 import { CHAT_HISTORY_HOURS, type ChatChannel, ChatLineModel } from "../../entities/chatline/chatline.model";
 import type { Owner } from "../../shared/types/owner";
-import { openJson, sealJson } from "../crypto/data";
+import { openJson, sealJson } from "../../shared/infra/crypto/data";
 import type { Pseudonyms } from "../privacy/pseudonyms";
 
 export const CHAT_HISTORY_MS = CHAT_HISTORY_HOURS * 3_600_000;

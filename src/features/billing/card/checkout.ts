@@ -1,9 +1,9 @@
 import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
 import type { PromoRecord } from "../../../infrastructure/billing/commerce";
 import { logger } from "../../../shared/logging/logger";
-import type { Billing } from "../billing";
+import type { Billing } from "../../../entities/license/lib/billing";
 import { alongside } from "../payments";
-import { kindOf, planOf, planOfProduct, type Plan } from "../plans";
+import { kindOf, planOf, planOfProduct, type Plan } from "../../../entities/license/lib/plans";
 import { planFor, resolvePlan } from "../offers";
 import { eurWith, polarDiscount } from "../promos";
 import { sells } from "../providers";

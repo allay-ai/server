@@ -2,7 +2,6 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { openrouterEnv } from "./openrouter.env";
-import type { TierModels } from "../../../features/billing/tiers";
 
 /** A server's own key and models (BYOK), used for one run and never stored. */
 export interface ByokProvider {
@@ -20,6 +19,14 @@ export interface ByokProvider {
  * Without a provider, the run goes on the backend's own key and models: a subscription, or a self-hosted backend.
  * `model` replaces the backend's main model on its own key; the gate passes one only when billing is off.
  */
+/** The models a license's tier picks (since 7.0); what it leaves out is the backend's own. */
+export interface TierModels {
+  id: string;
+  model?: string;
+  searchModel?: string;
+  reasoning?: "unset" | "low" | "medium" | "high";
+}
+
 export type ModelFactory = (options: { provider?: ByokProvider; platform: string; search?: boolean; model?: string; tier?: TierModels }) => LanguageModelV4;
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1";

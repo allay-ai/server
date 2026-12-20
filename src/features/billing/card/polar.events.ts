@@ -1,6 +1,6 @@
 import type { LicenseRecord } from "../../../infrastructure/billing/licenses";
 import { logger } from "../../../shared/logging/logger";
-import type { Billing } from "../billing";
+import type { Billing } from "../../../entities/license/lib/billing";
 import { type Booking, book, bookTopup, record, subscriptionOf, unbook } from "../payments";
 import { planOfProduct } from "./checkout";
 import { polarMethod } from "./polar.method";

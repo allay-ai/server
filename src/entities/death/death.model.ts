@@ -1,5 +1,6 @@
 import { Schema, model } from "mongoose";
-import type { Sealed } from "../../infrastructure/crypto/data";
+import type { Sealed } from "../../shared/infra/crypto/data";
+import { PLAYER_DATA_DAYS } from "../../shared/policy";
 
 /** One death of one player of one tenant, since 6.9: the plugin kept them on disk before. */
 export interface DeathDocument {
@@ -13,8 +14,6 @@ export interface DeathDocument {
   seen_at: Date;
 }
 
-/** Deaths and the player's state go a year after the player's last question, as their memories do. */
-export const PLAYER_DATA_DAYS = 365;
 
 const schema = new Schema<DeathDocument>({
   tenant: { type: String, required: true },

@@ -1,5 +1,5 @@
 import { Schema, model } from "mongoose";
-import type { Sealed } from "../../infrastructure/crypto/data";
+import type { Sealed } from "../../shared/infra/crypto/data";
 
 /** How long a player's work state stays after its last change: long enough for any wait, short enough to be forgotten. */
 export const WORKSTATE_DAYS = 30;

@@ -1,11 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import type { AllayDeps } from "../../agent/allay";
 import { logger } from "../../shared/logging/logger";
-import { type Billing, sha256 } from "../billing/billing";
-import { settings } from "../settings/settings";
+import { type Billing, sha256 } from "../../entities/license/lib/billing";
+import { settings } from "../../shared/infra/settings/settings";
 import { handleUpdate } from "./telegram.bot";
-import { type TelegramApi, type Update, telegramApi } from "./telegram.client";
-import { LANGUAGE_CODES, textsOf } from "./telegram.texts";
+import { type TelegramApi, type Update, telegramApi } from "../../infrastructure/telegram/telegram.client";
+import { LANGUAGE_CODES, textsOf } from "../billing/stars/telegram.texts";
 
 export const WEBHOOK_PATH = "/api/telegram/webhook";
 

@@ -1,9 +1,9 @@
 import { type AllayDeps, runAllay } from "../../agent/allay";
-import { identify } from "../auth/caller";
+import { identify } from "../../entities/license/lib/caller";
 import { mayKeep } from "../auth/consent";
 import { admit } from "../billing/gate";
 import { soloRefusal } from "../billing/solo";
-import { silent } from "../chat/chat.events";
+import { silent } from "../../agent/chat.events";
 import { readJson } from "../../shared/lib/http";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, type ApiError, ApiFailure, apierror } from "../../shared/types/errors";

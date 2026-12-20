@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { logger } from "../../shared/logging/logger";
-import { settings } from "../../features/settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 
 const LANGUAGES = ["en", "ru", "es", "pt", "de"] as const;
 

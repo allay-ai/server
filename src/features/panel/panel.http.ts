@@ -1,6 +1,6 @@
 import type { Server } from "bun";
 import type { AllayDeps } from "../../agent/allay";
-import type { AdminDeps } from "../admin/admin";
+import type { AdminDeps } from "../../entities/admin/lib/admin";
 import { error, notFound, prefixOf, sameOrigin } from "../admin/admin.http";
 import { cookieOf } from "../admin/admin.http";
 import type { AdminSession } from "../../infrastructure/admin/sessions";
@@ -9,7 +9,7 @@ import { clientAddress } from "../../shared/lib/address";
 import { jsonError } from "../../shared/lib/http";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, apierror } from "../../shared/types/errors";
-import { trustOf } from "../settings/trust";
+import { trustOf } from "../../shared/infra/settings/trust";
 import { PANEL_COOKIE, PANEL_IDLE, mayChange, mayPay, mayRead, panelLicense } from "./panel";
 
 /**

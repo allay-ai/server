@@ -1,10 +1,10 @@
 import { logger } from "../../../shared/logging/logger";
-import type { Billing } from "../billing";
+import type { Billing } from "../../../entities/license/lib/billing";
 import { OFFER_PREFIX, cardInterval, isOfferPlan } from "../offers";
-import { type BuiltInPlan, type Plan, customName } from "../plans";
-import { PLAN_NAMES } from "../../telegram/telegram.texts";
-import { sandbox } from "./polar.client";
-import { settings } from "../../settings/settings";
+import { type BuiltInPlan, type Plan, customName } from "../../../entities/license/lib/plans";
+import { PLAN_NAMES } from "../stars/telegram.texts";
+import { sandbox } from "../../../infrastructure/polar/polar.client";
+import { settings } from "../../../shared/infra/settings/settings";
 import { TOPUP_PLAN } from "../topups";
 
 /**

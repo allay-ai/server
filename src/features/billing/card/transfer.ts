@@ -1,8 +1,8 @@
 import type { LicenseRecord, PaymentRecord } from "../../../infrastructure/billing/licenses";
-import type { Billing } from "../billing";
-import { methodOf } from "../methods";
+import type { Billing } from "../../../entities/license/lib/billing";
+import { methodOf } from "../../../entities/license/lib/methods";
 import { MoveRefused, moveLicense } from "../transfer";
-import { type PolarApi, PolarFailure } from "./polar.client";
+import { type PolarApi, PolarFailure } from "../../../infrastructure/polar/polar.client";
 import type { PolarOrder } from "./polar.events";
 
 /** Why a subscription didn't move, as the code the pay page shows. */

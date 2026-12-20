@@ -6,10 +6,10 @@ import { jsonError, readJson } from "../../shared/lib/http";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import { LOADERS, SIDES } from "../../agent/agent.types";
-import { identify } from "../auth/caller";
-import { writesRefusal } from "../billing/writes";
-import { settings } from "../settings/settings";
-import { trustOf } from "../settings/trust";
+import { identify } from "../../entities/license/lib/caller";
+import { writesRefusal } from "../../entities/license/lib/writes";
+import { settings } from "../../shared/infra/settings/settings";
+import { trustOf } from "../../shared/infra/settings/trust";
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || undefined);
 

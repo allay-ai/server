@@ -1,5 +1,5 @@
 import { connect, disconnect } from "../infrastructure/database/mongodb.client";
-import { DATA_KEY_LABEL, useDataKey } from "../infrastructure/crypto/data";
+import { DATA_KEY_LABEL, useDataKey } from "../shared/infra/crypto/data";
 import { mongoAudit } from "../infrastructure/admin/audit";
 import { mongoTraces } from "../infrastructure/observability/traces";
 import { mongoRuns } from "../infrastructure/runs/runs";

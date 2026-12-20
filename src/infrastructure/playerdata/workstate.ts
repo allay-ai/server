@@ -1,6 +1,6 @@
 import { LegacyWorkStateModel, WORKSTATE_DAYS, WorkStateModel } from "../../entities/workstate/workstate.model";
 import type { Owner } from "../../shared/types/owner";
-import { openJson, sealJson } from "../crypto/data";
+import { openJson, sealJson } from "../../shared/infra/crypto/data";
 
 /** A player's work state on one server as the plugin wrote it: its agents, each with its job. */
 export interface StoredWorkState {

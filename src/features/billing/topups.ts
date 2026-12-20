@@ -1,8 +1,8 @@
 import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
 import { windowsOf } from "../../infrastructure/billing/licenses";
-import { settings } from "../settings/settings";
-import type { Billing } from "./billing";
-import { type Plan, planOf } from "./plans";
+import { settings } from "../../shared/infra/settings/settings";
+import type { Billing } from "../../entities/license/lib/billing";
+import { type Plan, planOf } from "../../entities/license/lib/plans";
 
 /**
  * Top-ups (since 7.0, TASK-10.6, decision-10): a one-off budget bought on top of a paid plan, for the tier of that plan,

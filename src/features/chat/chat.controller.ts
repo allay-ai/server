@@ -4,17 +4,17 @@ import { jsonError, readJson } from "../../shared/lib/http";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, type ApiError, ApiFailure, apierror } from "../../shared/types/errors";
 import { event, signals } from "../../infrastructure/telemetry/signals";
-import { identify } from "../auth/caller";
+import { identify } from "../../entities/license/lib/caller";
 import { mayKeep } from "../auth/consent";
 import { admit, payer } from "../billing/gate";
 import { soloRefusal } from "../billing/solo";
-import { describedOf } from "../billing/trial/trial";
-import { settings } from "../settings/settings";
-import { trustOf } from "../settings/trust";
+import { describedOf } from "../../entities/license/lib/trial/trial";
+import { settings } from "../../shared/infra/settings/settings";
+import { trustOf } from "../../shared/infra/settings/trust";
 import { clientAddress } from "../../shared/lib/address";
 import { parseChatRequest, toolAnswerSchema } from "./chat.types";
-import { sseResponse } from "./chat.sse";
-import { type LiveRun, lastEventId, liveResponse } from "./chat.live";
+import { sseResponse } from "../../shared/lib/sse";
+import { type LiveRun, lastEventId, liveResponse } from "../../agent/chat.live";
 
 /** Answers a question refused before it ran, and counts it by code for the server that asked. */
 const refusing = (tenant: string, serverId: string | undefined, player: string) => (error: ApiError) => {

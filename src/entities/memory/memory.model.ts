@@ -1,5 +1,5 @@
 import { Schema, model } from "mongoose";
-import type { Sealed } from "../../infrastructure/crypto/data";
+import type { Sealed } from "../../shared/infra/crypto/data";
 
 /** Where a memory is tied to, since 6.9: the notebook of places joined memories. */
 export interface Place {

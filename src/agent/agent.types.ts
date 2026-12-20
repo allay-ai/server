@@ -1,5 +1,5 @@
-import type { ExpansionInfo, ExpansionTool } from "../features/tools/expansion.tools";
-import type { TierModels } from "../features/billing/tiers";
+import type { ExpansionInfo, ExpansionTool } from "./tools/expansion.tools";
+import type { TierModels } from "../entities/license/lib/tiers";
 import type { ByokProvider } from "../infrastructure/providers/openrouter/openrouter.client";
 
 /** ask answers a question, askx turns a request into commands, task is one wake of an automation agent (since 5.5). */

@@ -1,8 +1,8 @@
-import { record } from "../admin/admin";
+import { record } from "../../entities/admin/lib/admin";
 import { type Door, checkout, read, redeem, release, transfer } from "../billing/pay.controller";
 import { starsInvoice } from "../billing/stars.controller";
-import { restoreLink } from "../telegram/telegram.restore";
-import { settings } from "../settings/settings";
+import { restoreLink } from "../billing/stars/telegram.restore";
+import { settings } from "../../shared/infra/settings/settings";
 import type { PanelContext, PanelRoute } from "./panel.http";
 
 /**

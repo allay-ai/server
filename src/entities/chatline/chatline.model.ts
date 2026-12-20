@@ -1,5 +1,5 @@
 import { Schema, model } from "mongoose";
-import type { Sealed } from "../../infrastructure/crypto/data";
+import type { Sealed } from "../../shared/infra/crypto/data";
 
 /** How long a chat line stays: long enough to ask about yesterday's talk, short enough to be forgotten. */
 export const CHAT_HISTORY_HOURS = 72;

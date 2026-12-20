@@ -1,10 +1,10 @@
 import type { Server } from "bun";
 import type { AllayDeps } from "../../agent/allay";
 import { clientAddress } from "../../shared/lib/address";
-import { trustOf } from "../settings/trust";
+import { trustOf } from "../../shared/infra/settings/trust";
 import { logger } from "../../shared/logging/logger";
 import type { Role } from "../../infrastructure/admin/accounts";
-import { type Admin, type AdminDeps, COOKIE, SESSION_TTL, adminNamed, allows } from "./admin";
+import { type Admin, type AdminDeps, COOKIE, SESSION_TTL, adminNamed, allows } from "../../entities/admin/lib/admin";
 
 /** The path prefix a proxy put in front of the backend, like /allay on Moonlands; nginx sends it as X-Forwarded-Prefix. */
 export const prefixOf = (req: Request) => {

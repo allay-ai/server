@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { type GrantRecord, type LicenseRecord, type PaymentRecord, windowsOf } from "../../infrastructure/billing/licenses";
-import { type Billing, licenseName, quotaFor, serverName } from "../billing/billing";
-import { INFINITY_DAYS, LICENSE_KINDS, infinityBudget, kindOf, periodOf, quotaOf } from "../billing/plans";
+import { type Billing, licenseName, quotaFor, serverName } from "../../entities/license/lib/billing";
+import { INFINITY_DAYS, LICENSE_KINDS, infinityBudget, kindOf, periodOf, quotaOf } from "../../entities/license/lib/plans";
 import { LicenseRefundFailure, MethodUnavailable, methodFor, refundLicense, refundPayment, stopRenewal } from "../billing/payments";
-import { methodOf } from "../billing/methods";
-import { allows, record } from "./admin";
+import { methodOf } from "../../entities/license/lib/methods";
+import { allows, record } from "../../entities/admin/lib/admin";
 import { type Context, type Route, body, error } from "./admin.http";
 import { serversView } from "./insight.routes";
-import { grantTrial, trialPressure } from "../billing/trial/trial";
+import { grantTrial, trialPressure } from "../../entities/license/lib/trial/trial";
 import type { KnownServer } from "../../infrastructure/servers/servers";
-import { DEFAULT_TIER, isTier, tiers } from "../billing/tiers";
+import { DEFAULT_TIER, isTier, tiers } from "../../entities/license/lib/tiers";
 
 const DAY = 86_400_000;
 

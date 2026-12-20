@@ -1,10 +1,10 @@
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import type { PromoRecord } from "../../infrastructure/billing/commerce";
 import { logger } from "../../shared/logging/logger";
-import type { Billing } from "./billing";
-import { sandbox } from "./card/polar.client";
+import type { Billing } from "../../entities/license/lib/billing";
+import { sandbox } from "../../infrastructure/polar/polar.client";
 import { isOfferPlan } from "./offers";
-import { DEFAULT_TIER, type Plan } from "./plans";
+import { DEFAULT_TIER, type Plan } from "../../entities/license/lib/plans";
 
 /**
  * Promo codes (since 7.0, TASK-9): a percentage or an amount off a plan's price, or a gift of days and a budget without

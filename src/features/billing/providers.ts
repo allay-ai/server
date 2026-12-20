@@ -1,4 +1,4 @@
-import { settings } from "../settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 
 /**
  * The ways of paying (since 7.0), each with its settings under `[payments.<id>]` in allay.toml and its part of a plan

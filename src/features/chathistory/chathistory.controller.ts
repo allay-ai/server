@@ -5,7 +5,7 @@ import { jsonError, readJson } from "../../shared/lib/http";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import { USER_ID } from "../../shared/types/owner";
-import { identify } from "../auth/caller";
+import { identify } from "../../entities/license/lib/caller";
 
 /** A batch the plugin sends every few seconds; a busy chat sends more batches, never bigger ones. */
 export const MAX_CHAT_BATCH = 200;

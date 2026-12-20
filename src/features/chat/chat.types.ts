@@ -3,7 +3,7 @@ import { DIMENSIONS, GAME_MODES, LOADERS, type RunContext, SIDES, TASK_KINDS, TA
 import type { ProviderBlock } from "../billing/gate";
 import { API_ERRORS, type ApiError, apierror } from "../../shared/types/errors";
 import { USER_ID } from "../../shared/types/owner";
-import { expansionSchema, expansionToolSchema, MAX_EXPANSION_PROMPT, MAX_EXPANSION_TOOLS, valid } from "../tools/expansion.tools";
+import { expansionSchema, expansionToolSchema, MAX_EXPANSION_PROMPT, MAX_EXPANSION_TOOLS, valid } from "../../agent/tools/expansion.tools";
 
 const text = (max: number) => z.string().max(max).optional();
 

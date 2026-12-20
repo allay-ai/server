@@ -1,6 +1,30 @@
 import { Schema, model } from "mongoose";
 import { ERASED } from "../privacy/pseudonyms";
-import type { FailureCode } from "../../agent/failures";
+
+/**
+ * Why a tool call failed, as one word from a fixed list, so the panel and the `runs` collection can count causes
+ * without keeping a word of what a tool said. October's failures could only be read by opening players' traces.
+ */
+export const FAILURE_CODES = [
+  "invalid_args",
+  "wrong_agent",
+  "no_plan",
+  "changed",
+  "too_far",
+  "unknown_name",
+  "no_station",
+  "empty_slot",
+  "wrong_item",
+  "no_task",
+  "not_allowed",
+  "unavailable",
+  "no_player",
+  "timeout",
+  "cancelled",
+  "crashed",
+  "other",
+] as const;
+export type FailureCode = (typeof FAILURE_CODES)[number];
 
 export const RUN_KINDS = ["ask", "askall", "askx", "task", "summary", "telegram"] as const;
 export type RunKind = (typeof RUN_KINDS)[number];

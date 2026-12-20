@@ -2,10 +2,10 @@ import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import type { Pseudonyms } from "../../infrastructure/privacy/pseudonyms";
 import { logger } from "../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
-import type { Caller } from "../auth/caller";
-import type { Billing } from "./billing";
-import { kindOf } from "./plans";
-import { settings } from "../settings/settings";
+import type { Caller } from "../../entities/license/lib/caller";
+import type { Billing } from "../../entities/license/lib/billing";
+import { kindOf } from "../../entities/license/lib/plans";
+import { settings } from "../../shared/infra/settings/settings";
 
 /**
  * A Solo license serves one player: the first who asks takes it, and anyone else gets `SOLO_PLAYER_TAKEN` before

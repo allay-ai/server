@@ -1,16 +1,16 @@
 import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
 import { windowsOf } from "../../infrastructure/billing/licenses";
 import type { PromoRecord } from "../../infrastructure/billing/commerce";
-import { settings } from "../settings/settings";
-import { type Billing, statusFrom } from "./billing";
-import { type PaymentMethodId, methodOf } from "./methods";
+import { settings } from "../../shared/infra/settings/settings";
+import { type Billing, statusFrom } from "../../entities/license/lib/billing";
+import { type PaymentMethodId, methodOf } from "../../entities/license/lib/methods";
 import { isOfferPlan, offersFor } from "./offers";
 import { renewing } from "./payments";
-import { type Plan, type Quota, kindOf, planOf, plans, quotaOf, soloOn } from "./plans";
+import { type Plan, type Quota, kindOf, planOf, plans, quotaOf, soloOn } from "../../entities/license/lib/plans";
 import { eurWith, starsWith } from "./promos";
 import { sells } from "./providers";
 import { bonusFor, creditsOf } from "./switch";
-import { runningTier } from "./tiers";
+import { runningTier } from "../../entities/license/lib/tiers";
 import { cardPresets, cardTopupUsd, starPresets, starTopupUsd, topupRoom } from "./topups";
 
 export { type Credit, bonusFor, creditsOf } from "./switch";

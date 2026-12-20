@@ -1,8 +1,8 @@
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
-import type { Billing } from "./billing";
+import type { Billing } from "../../entities/license/lib/billing";
 import { renewing } from "./payments";
-import { kindOf } from "./plans";
+import { kindOf } from "../../entities/license/lib/plans";
 import { releaseAt } from "./solo";
 
 /** Why a license's subscription can't move to another one; the card's and the bot's ways share these. */

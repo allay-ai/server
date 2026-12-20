@@ -1,7 +1,7 @@
 import { type MemoryDocument, MemoryModel, type Place } from "../../entities/memory/memory.model";
-import { settings } from "../../features/settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 import type { Owner } from "../../shared/types/owner";
-import { openJson, sealJson } from "../crypto/data";
+import { openJson, sealJson } from "../../shared/infra/crypto/data";
 
 export type { Place };
 

@@ -1,7 +1,7 @@
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import type { PanelLink, PanelRole } from "../../infrastructure/admin/panel-links";
-import { type Billing, sha256 } from "../billing/billing";
-import { settings } from "../settings/settings";
+import { type Billing, sha256 } from "../../entities/license/lib/billing";
+import { settings } from "../../shared/infra/settings/settings";
 
 /**
  * The server panel (since 7.0, TASK-2): a hosted license's own view of its server on allay.chat, without accounts or

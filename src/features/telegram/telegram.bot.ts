@@ -1,23 +1,23 @@
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
 import { logger } from "../../shared/logging/logger";
-import { type Billing, quotaFor, serverName, sha256 } from "../billing/billing";
+import { type Billing, quotaFor, serverName, sha256 } from "../../entities/license/lib/billing";
 import { accountOf } from "../billing/account";
-import { type BuiltInPlan, type Plan, customName, kindOf, planOf, soloOn } from "../billing/plans";
+import { type BuiltInPlan, type Plan, customName, kindOf, planOf, soloOn } from "../../entities/license/lib/plans";
 import { planFor, resolvePlan } from "../billing/offers";
 import { checkPromo, countUse } from "../billing/promos";
-import { tierName, tierOf } from "../billing/tiers";
-import { methodOf } from "../billing/methods";
+import { tierName, tierOf } from "../../entities/license/lib/tiers";
+import { methodOf } from "../../entities/license/lib/methods";
 import { releaseSolo } from "../billing/solo";
 import { book, bookTopup, refundPayment, servingLicense, stopRenewal, unbook } from "../billing/payments";
 import { TOPUP_PLAN, starTopupUsd } from "../billing/topups";
 import { limitOf } from "../billing/account";
 import { MoveRefused, moveLicense } from "../billing/transfer";
 import { issueLink } from "../panel/panel";
-import { priceOf, topupAllowed } from "./telegram.invoices";
-import { RESTORE_TOKEN, takeRestore } from "./telegram.restore";
-import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "./telegram.client";
-import { settings } from "../settings/settings";
-import { PLAN_NAMES, dateIn, fill, languageOf, textsOf } from "./telegram.texts";
+import { priceOf, topupAllowed } from "../billing/stars/telegram.invoices";
+import { RESTORE_TOKEN, takeRestore } from "../billing/stars/telegram.restore";
+import type { SuccessfulPayment, TelegramApi, TelegramUser, Update } from "../../infrastructure/telegram/telegram.client";
+import { settings } from "../../shared/infra/settings/settings";
+import { PLAN_NAMES, dateIn, fill, languageOf, textsOf } from "../billing/stars/telegram.texts";
 
 type Button = { text: string; callback_data?: string; url?: string };
 

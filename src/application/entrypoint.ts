@@ -1,5 +1,5 @@
 import { serve } from "bun";
-import { needsSetup } from "../features/admin/admin";
+import { needsSetup } from "../entities/admin/lib/admin";
 import { handleAdmin } from "../features/admin/admin.controller";
 import { adminPages, panelPages } from "../features/admin/admin.pages";
 import { handleAdminInit, panelUrl } from "../features/admin/init.controller";
@@ -22,24 +22,24 @@ import {
 } from "../features/users/users.controller";
 import { logger } from "../shared/logging/logger";
 import { connect as mongoConnect, disconnect as mongoDisconnect } from "../infrastructure/database/mongodb.client";
-import { settings } from "../features/settings/settings";
-import { DATA_KEY_LABEL, useDataKey } from "../infrastructure/crypto/data";
-import { mongoSettings } from "../infrastructure/settings/store";
+import { settings } from "../shared/infra/settings/settings";
+import { DATA_KEY_LABEL, useDataKey } from "../shared/infra/crypto/data";
+import { mongoSettings } from "../shared/infra/settings/store";
 import { prepareDatabase } from "../infrastructure/database/migrations";
 import { PSEUDONYM_LABEL, pseudonymsWith } from "../infrastructure/privacy/pseudonyms";
 import { mongoRuns } from "../infrastructure/runs/runs";
-import { selfHosted } from "../features/billing/billing";
-import { TRIAL_ADDRESS_LABEL } from "../features/billing/trial/trial";
+import { selfHosted } from "../entities/license/lib/billing";
+import { TRIAL_ADDRESS_LABEL } from "../entities/license/lib/trial/trial";
 import { productionDeps } from "./deps";
 import { routes } from "./routes";
 import { loadStartup, startupVault } from "./startup";
 import { providerProblems } from "../features/billing/providers";
-import { planOf } from "../features/billing/plans";
+import { planOf } from "../entities/license/lib/plans";
 import { isOfferPlan } from "../features/billing/offers";
 import { guardAborts } from "./aborts";
 import mongoose from "mongoose";
 import { startTelemetry } from "../infrastructure/telemetry/telemetry";
-import { watchGauges, watchMongo, watchProcess } from "../infrastructure/telemetry/gauges";
+import { watchGauges, watchMongo, watchProcess } from "./gauges";
 
 guardAborts();
 logger.info("Allay Server is starting...");

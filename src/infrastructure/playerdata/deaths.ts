@@ -1,7 +1,7 @@
 import { DeathModel } from "../../entities/death/death.model";
-import { settings } from "../../features/settings/settings";
+import { settings } from "../../shared/infra/settings/settings";
 import type { Owner } from "../../shared/types/owner";
-import { openJson, sealJson } from "../crypto/data";
+import { openJson, sealJson } from "../../shared/infra/crypto/data";
 
 /** A death as the plugin reports it: when, where, what killed the player, and what they dropped. */
 export interface Death {

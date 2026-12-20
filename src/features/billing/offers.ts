@@ -1,7 +1,7 @@
 import type { OfferRecord } from "../../infrastructure/billing/commerce";
 import type { LicenseRecord } from "../../infrastructure/billing/licenses";
-import type { Billing } from "./billing";
-import { DEFAULT_TIER, type Plan, kindOf, planOf } from "./plans";
+import type { Billing } from "../../entities/license/lib/billing";
+import { DEFAULT_TIER, type Plan, kindOf, planOf } from "../../entities/license/lib/plans";
 
 /**
  * Personal offers (since 7.0, TASK-9): a plan an admin makes in the panel for one license, with its own tier, period,

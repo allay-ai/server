@@ -4,13 +4,13 @@ import type { AllayDeps } from "../../agent/allay";
 import { jsonError } from "../../shared/lib/http";
 import { API_ERRORS, ApiFailure, apierror } from "../../shared/types/errors";
 import { LOADERS, SIDES } from "../../agent/agent.types";
-import { createLicense, payable, refreshClaim, verifyLicense } from "./billing";
+import { createLicense, payable, refreshClaim, verifyLicense } from "../../entities/license/lib/billing";
 import { accountOf, countryOf, licenseView } from "./account";
-import { soloOn } from "./plans";
+import { soloOn } from "../../entities/license/lib/plans";
 import { clientAddress, rateKey } from "../../shared/lib/address";
-import { settings } from "../settings/settings";
-import { trustOf } from "../settings/trust";
-import { licenseTenant } from "../auth/caller";
+import { settings } from "../../shared/infra/settings/settings";
+import { trustOf } from "../../shared/infra/settings/trust";
+import { licenseTenant } from "../../entities/license/lib/caller";
 
 // loader and side since 6.12: a license made in a player's own game is Solo while SOLO_PLANS is on.
 const bodySchema = z

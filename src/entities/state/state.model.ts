@@ -1,6 +1,6 @@
 import { Schema, model } from "mongoose";
-import type { Sealed } from "../../infrastructure/crypto/data";
-import { PLAYER_DATA_DAYS } from "../death/death.model";
+import type { Sealed } from "../../shared/infra/crypto/data";
+import { PLAYER_DATA_DAYS } from "../../shared/policy";
 
 /** What the plugin keeps about a player while they play, since 6.9: their time zone, settings, and goals, sealed. */
 export interface StateDocument {

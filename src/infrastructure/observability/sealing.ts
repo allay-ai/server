@@ -1,4 +1,4 @@
-import { isSealed, openJson, type Sealed, sealJson } from "../crypto/data";
+import { isSealed, openJson, type Sealed, sealJson } from "../../shared/infra/crypto/data";
 
 /** What the panel reads in the clear: numbers and names, never a word of a prompt, an answer, or a tool's data. */
 const CLEAR_ATTRIBUTES = ["model", "provider", "usage", "finishReason", "stepIndex", "success", "timeToFirstTokenMs"] as const;

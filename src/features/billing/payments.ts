@@ -1,10 +1,10 @@
 import type { GrantRecord, LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
 import { paymentMade } from "../../infrastructure/telemetry/signals";
 import { logger } from "../../shared/logging/logger";
-import { starsMethod } from "../telegram/telegram.method";
-import { type Billing, quotaFor } from "./billing";
-import { type PaymentMethod, type PaymentMethodId, methodOf } from "./methods";
-import { DEFAULT_TIER, type Plan, planOf, windowsFor } from "./plans";
+import { starsMethod } from "./stars/telegram.method";
+import { type Billing, quotaFor } from "../../entities/license/lib/billing";
+import { type PaymentMethod, type PaymentMethodId, methodOf } from "../../entities/license/lib/methods";
+import { DEFAULT_TIER, type Plan, planOf, windowsFor } from "../../entities/license/lib/plans";
 import { TOPUP_DAYS, TOPUP_PLAN, topupBase } from "./topups";
 import { resolvePlan } from "./offers";
 import { closeSwitched, switchOf } from "./switch";
