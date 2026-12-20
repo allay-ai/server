@@ -240,7 +240,12 @@ export const quotaOf = (grants: GrantRecord[], now: Date): Quota => {
   const active = !!paidUntil && paidUntil > now;
   // Operators see the tighter of the two: the whole budget, or a capped window's 30 days.
   const capped = own.filter((g) => g.cap !== undefined && g.spent < g.budget);
-  const capShare = Math.max(0, ...capped.map((g) => periodSpent(g, now) / g.cap!));
+  // Capped windows' 30 days counted together with the windows without a cap open next to them (a switch's bonus, say),
+  // so money one of them still has shows as room rather than a full limit (TASK-11.1).
+  const free = own.filter((g) => g.cap === undefined);
+  const capRoom = capped.reduce((sum, g) => sum + g.cap!, 0) + free.reduce((sum, g) => sum + g.budget, 0);
+  const capUsed = capped.reduce((sum, g) => sum + periodSpent(g, now), 0) + free.reduce((sum, g) => sum + Math.min(g.spent, g.budget), 0);
+  const capShare = capped.length && capRoom > 0 ? capUsed / capRoom : 0;
   let share = budget > 0 ? Math.max(spent / budget, capShare) : 0;
   // A top-up adds to the limit: what the plan used of its limit (a capped window's 30 days, else its budget) and what
   // the top-ups spent, out of both together, so “+N %” bought shows as room again.
@@ -254,7 +259,8 @@ export const quotaOf = (grants: GrantRecord[], now: Date): Quota => {
   const usedPercent = budget + topBudget > 0 ? Math.min(100, Math.round(share * 100)) : active ? 100 : 0;
   // Once spent, money comes back when the next window opens or a capped one's next 30 days begin, whichever is first.
   const comes = [
-    ...grants.filter((g) => g.starts > now).map((g) => g.starts),
+    // A window a switch closed before it began (a year before 7.0) never opens.
+    ...grants.filter((g) => g.starts > now && g.ends > g.starts).map((g) => g.starts),
     ...capped.filter((g) => leftIn(g, now) <= 0).map((g) => periodEnds(g, now)).filter((at) => at > now),
   ].sort((a, b) => a.getTime() - b.getTime())[0];
   // With money left, the soonest a part of it goes: a window's end, or the end of a capped one's 30 days.
