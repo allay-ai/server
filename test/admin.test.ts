@@ -707,6 +707,19 @@ describe("billing in the panel", () => {
     expect(listed.payments.find((p: { charge_id: string }) => p.charge_id === "ord2")).toMatchObject({ plan: "year", amount: 5800, change: true });
   });
 
+  test("a viewer sees only the start of a card payment's order id, which moves its subscription with the email (TASK-11)", async () => {
+    const ctx = await withOwner({ selfHosted: false, billing: true });
+    await paid(ctx);
+    await paidByCard(ctx, "8e0b4c8a-3f1e-4c55-9d7b-1a2b3c4d5e6f", 700);
+    await ctx.call("POST", "/api/admin/accounts", { username: "viewer", password: PASSWORD, role: "viewer" });
+    await ctx.call("POST", "/api/admin/logout");
+    await ctx.call("POST", "/api/admin/login", { username: "viewer", password: PASSWORD });
+    const ids = (await ctx.call("GET", "/api/admin/payments")).body.payments.map((p: { charge_id: string }) => p.charge_id);
+    expect(ids).toContain("8e0b4c8a…");
+    expect(JSON.stringify((await ctx.call("GET", "/api/admin/licenses/lic1")).body)).not.toContain("3f1e-4c55");
+    expect(ids.some((id: string) => id.includes("3f1e"))).toBe(false);
+  });
+
   test("a license's refund and its deletion name the card money next to the Stars", async () => {
     const ctx = await withOwner({ selfHosted: false, billing: true });
     await paid(ctx);

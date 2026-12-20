@@ -81,12 +81,18 @@ const licenseView = async (billing: Billing, license: LicenseRecord, grants?: Gr
     moved_to: license.moved_to ?? null,
     moved_at: iso(license.moved_at),
     // Since 7.0 (TASK-11.2): a subscription a switch replaced that its provider didn't end; its renewals go back.
-    unended_subscription: license.unended_subscription ?? null,
+    unended_subscription: license.unended_subscription ? orderIdFor(license.unended_subscription, payers) : null,
   };
 };
 
+/**
+ * A card payment's id is Polar's order id, which with the payer's email moves the subscription (card/transfer.ts):
+ * viewers see its start only (TASK-11). A Stars charge id moves nothing.
+ */
+const orderIdFor = (id: string, payers: boolean, card = true) => (payers || !card ? id : `${id.slice(0, 8)}…`);
+
 const paymentView = (payment: PaymentRecord, payers = true) => ({
-  charge_id: payment.charge_id,
+  charge_id: orderIdFor(payment.charge_id, payers, methodOf(payment) === "card"),
   license: payment.license,
   plan: payment.plan,
   stars: payment.stars,
@@ -293,13 +299,14 @@ export const billingRoutes: Route[] = [
         // The licenses whose subscription moved here (since 7.0).
         billing.licenses.movedFrom(license.id),
       ]);
+      const cards = new Set(payments.filter((p) => methodOf(p) === "card").map((p) => p.charge_id));
       return Response.json({
         license: { ...(await licenseView(billing, license, grants, seesPayers(ctx), (await ctx.deps.servers?.list(`license:${license.id}`)) ?? [])), moved_from: movedFrom },
         grants: grants
           .sort((a, b) => a.starts.getTime() - b.starts.getTime())
           .map((g) => ({
             id: g.id,
-            payment: g.payment ?? null,
+            payment: g.payment ? orderIdFor(g.payment, seesPayers(ctx), cards.has(g.payment)) : null,
             budget: usd(g.budget),
             spent: usd(g.spent),
             starts: iso(g.starts),
