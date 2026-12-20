@@ -4,6 +4,7 @@ import { logger } from "../../shared/logging/logger";
 import type { Billing } from "../../entities/license/lib/billing";
 import { sandbox } from "../../infrastructure/polar/polar.client";
 import { isOfferPlan } from "./offers";
+import { oneAtATime } from "./queue";
 import { DEFAULT_TIER, type Plan } from "../../entities/license/lib/plans";
 
 /**
@@ -76,7 +77,10 @@ export const countUse = async (billing: Billing, code: string, license: string, 
  * Redeems a gift code for [license]: a budget window of its days and dollars on its tier, from now, without a payment.
  * Null when the code isn't a gift or doesn't work for this license; the use counts at once.
  */
-export const redeemGift = async (billing: Billing, code: string, license: LicenseRecord) => {
+export const redeemGift = (billing: Billing, code: string, license: LicenseRecord) => oneAtATime(license.id, () => giftOn(billing, code, license));
+
+/** In the license's queue: two redeems sent at once would both pass the per-license check before either counts. */
+const giftOn = async (billing: Billing, code: string, license: LicenseRecord) => {
   const checked = await checkPromo(billing, code, license);
   if (!checked.ok) return checked;
   const { promo } = checked;
