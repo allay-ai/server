@@ -7,13 +7,14 @@ import { jsonError } from "../../shared/lib/http";
 import { clientAddress, fromProxy, rateKey } from "../../shared/lib/address";
 import { API_ERRORS, type ApiError, apierror } from "../../shared/types/errors";
 import { licenseTenant } from "../../entities/license/lib/caller";
+import type { Limiter } from "../../entities/license/lib/limits";
 import { settings } from "../../shared/infra/settings/settings";
 import { trustOf } from "../../shared/infra/settings/trust";
 import { botUrl, licenseName, sha256 } from "../../entities/license/lib/billing";
 import { accountOf, countryOf } from "./account";
 import { CheckoutRefused, createCheckout, createTopupCheckout } from "./card/checkout";
 import { PolarFailure } from "../../infrastructure/polar/polar.client";
-import { TransferRefused, transferSubscription } from "./card/transfer";
+import { TransferRefused, emailKey, transferSubscription } from "./card/transfer";
 import { type Plan, kindOf } from "../../entities/license/lib/plans";
 import { resolvePlan } from "./offers";
 import { type Checked, checkPromo, eurWith, promoView, redeemGift } from "./promos";
@@ -238,8 +239,14 @@ export const transfer = async (deps: AllayDeps, license: LicenseRecord, door: Do
   if (!body.success) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
   // A few tries an hour per license and per address: an email and an order number aren't guessed that way.
   const now = billing.now().getTime();
-  for (const key of [`license:${license.id}`, `address:${rateKey(clientAddress(req, server, trustOf(settings)))}`]) {
-    const take = billing.limits.transfers.take(key, now);
+  // And a few a day per payer's email, however many licenses and addresses ask (TASK-11).
+  const tries: Array<[Limiter, string]> = [
+    [billing.limits.transfers, `license:${license.id}`],
+    [billing.limits.transfers, `address:${rateKey(clientAddress(req, server, trustOf(settings)))}`],
+    [billing.limits.transferEmails, sha256(emailKey(body.data.email))],
+  ];
+  for (const [limiter, key] of tries) {
+    const take = limiter.take(key, now);
     if (!take.ok) return jsonError({ ...apierror(API_ERRORS.RATE_LIMITED), message: "Too many tries; try again later", retry_after: take.retryAfter });
     take.release();
   }

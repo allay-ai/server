@@ -302,6 +302,19 @@ describe("moving a card subscription to a new license", () => {
     expect((await s.pay(s.fresh.claim_code, "transfer", { email: "not an email", order: ORDER })).status).toBe(400);
   });
 
+  test("counts tries per payer's email in a day too, however many licenses and addresses ask (TASK-11)", async () => {
+    const s = await lost();
+    const now = s.now().getTime();
+    // Nine tries at this payer's receipts from elsewhere today; the tenth is the last one that day.
+    for (let i = 0; i < 9; i++) {
+      const take = s.billing.limits.transferEmails.take(sha256("payer@example.com"), now);
+      if (take.ok) take.release();
+    }
+    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: "ALLAYSBX-0002" })).status).toBe(404);
+    expect((await s.pay(s.fresh.claim_code, "transfer", { email: " Payer@Example.com ", order: ORDER })).status).toBe(429);
+    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "someone@example.com", order: ORDER })).status).toBe(404);
+  });
+
   test("counts tries per address too, across licenses", async () => {
     const s = await lost();
     for (let i = 0; i < 5; i++) {

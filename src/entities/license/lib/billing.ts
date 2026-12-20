@@ -7,7 +7,7 @@ import { logger } from "../../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../../shared/types/errors";
 import type { Net } from "./byok";
 import {
-  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, panelLinkLimiter, transferLimiter,
+  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, panelLinkLimiter, transferEmailLimiter, transferLimiter,
   trialLimiter, writesLimiter, handoverLimiter,
 } from "./limits";
 import type { Trials } from "./trial/trial";
@@ -48,6 +48,8 @@ export interface Billing {
     writes: Limiter;
     trial: Limiter;
     transfers: Limiter;
+    /** Moves tried per payer's email, as a SHA-256 of it (since TASK-11). */
+    transferEmails: Limiter;
     checkouts: Limiter;
     /** Promo codes tried (since 7.0), per license, address, or Telegram account. */
     promos: Limiter;
@@ -81,6 +83,7 @@ export const newLimits = () => ({
   writes: writesLimiter(),
   trial: trialLimiter(),
   transfers: transferLimiter(),
+  transferEmails: transferEmailLimiter(),
   checkouts: checkoutLimiter(),
   promos: promoLimiter(),
   panelLinks: panelLinkLimiter(),
