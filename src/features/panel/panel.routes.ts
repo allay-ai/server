@@ -54,17 +54,18 @@ export const panelRoutes: PanelRoute[] = [
     access: "public",
     async handle(ctx: PanelContext) {
       const { admin, deps } = ctx;
-      // Wrong tokens count against the address, as wrong codes do on the admin panel's sign-in.
-      const wait = admin.limiter.blocked(ctx.ip);
+      // Wrong tokens count against the address, as wrong codes do on the admin panel's sign-in, in a limiter of their
+      // own: ten wrong ones from an address behind the same NAT mustn't lock the owner out of the admin panel.
+      const wait = admin.panelLimiter.blocked(ctx.ip);
       if (wait) return error(429, "RATE_LIMITED", "Too many tries; wait a little", { retry_after: wait });
       const input = enterSchema.safeParse(await body(ctx.req));
       if (!input.success) {
-        admin.limiter.fail(ctx.ip);
+        admin.panelLimiter.fail(ctx.ip);
         return LINK_INVALID();
       }
       const link = await linkOf(deps, input.data);
       if (!link) {
-        admin.limiter.fail(ctx.ip);
+        admin.panelLimiter.fail(ctx.ip);
         return LINK_INVALID();
       }
       const license = await panelLicense(deps.billing, link.tenant);

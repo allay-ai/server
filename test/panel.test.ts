@@ -142,6 +142,9 @@ describe("entering the panel", () => {
     for (let i = 0; i < 10; i++) expect((await h.enter(`${"y".repeat(42)}${i}`)).status).toBe(400);
     const token = await h.tokenOf(h.a.license);
     expect((await h.enter(token)).status).toBe(429);
+    // Their own limiter (TASK-11): the admin panel's sign-in from the same address still answers.
+    const signIn = await fetch(`${h.base}/api/admin/login`, { method: "POST", headers: { Origin: h.base, "Content-Type": "application/json" }, body: JSON.stringify({ username: "nobody", password: "wrong-password" }) });
+    expect(signIn.status).not.toBe(429);
   });
 
   test("a change from another origin is refused, the enter page's too", async () => {

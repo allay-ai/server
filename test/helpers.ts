@@ -241,6 +241,7 @@ export const testAdmin = (options: { selfHosted?: boolean; envAdmin?: EnvAdmin; 
     envAdmin: options.envAdmin,
     selfHosted: options.selfHosted ?? true,
     limiter: new LoginLimiter(clock),
+    panelLimiter: new LoginLimiter(clock),
     now: () => new Date(now),
   };
   return { admin, audit, advance: (ms: number) => (now += ms) };

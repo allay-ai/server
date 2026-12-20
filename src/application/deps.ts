@@ -113,6 +113,7 @@ export const productionDeps = (pseudonyms: Pseudonyms, trialKey: Buffer): AllayD
       }),
       selfHosted: selfHosted(),
       limiter: new LoginLimiter(),
+      panelLimiter: new LoginLimiter(),
       traces: mastra ? mongoTraces : undefined,
       now: () => new Date(),
     },

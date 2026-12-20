@@ -26,6 +26,8 @@ export interface AdminDeps {
   /** SELFHOSTED: setup takes a code from /allay init instead of the log's. */
   selfHosted: boolean;
   limiter: LoginLimiter;
+  /** The server panel's enter (since TASK-11): its wrong tokens and codes never lock the admin panel's sign-in. */
+  panelLimiter: LoginLimiter;
   /** Mastra's traces, read as shapes only; none without tracing. */
   traces?: TraceStore;
   now: () => Date;
