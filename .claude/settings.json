@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "faa": {
+      "source": {
+        "source": "github",
+        "repo": "MairwunNx/Feature-Action-Architecture"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "faa@faa": true
+  }
+}
