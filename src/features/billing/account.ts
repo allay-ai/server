@@ -4,9 +4,9 @@ import type { PromoRecord } from "../../infrastructure/billing/commerce";
 import { settings } from "../../shared/infra/settings/settings";
 import { type Billing, statusFrom } from "../../entities/license/lib/billing";
 import { type PaymentMethodId, methodOf } from "../../entities/license/lib/methods";
-import { isOfferPlan, offersFor } from "./offers";
+import { isOfferPlan, offersFor, resolvePlan } from "./offers";
 import { renewing } from "./payments";
-import { type Plan, type Quota, kindOf, planOf, plans, quotaOf, soloOn } from "../../entities/license/lib/plans";
+import { type Plan, type Quota, kindOf, plans, quotaOf, soloOn } from "../../entities/license/lib/plans";
 import { eurWith, starsWith } from "./promos";
 import { sells } from "./providers";
 import { bonusFor, creditsOf } from "./switch";
@@ -89,7 +89,8 @@ export const accountOf = async (billing: Billing, license: LicenseRecord, option
     if (p && !p.refunded_at) payments.set(id, p);
   }
   const paidOpen = windows.some((g) => !g.trial && !g.topup && g.payment && payments.has(g.payment) && g.starts <= now && now < g.ends);
-  const current = paidOpen && license.plan ? (sold.find((p) => p.id === license.plan) ?? planOf(license.plan)) : undefined;
+  // An offer that's withdrawn or past its date still runs what it sold, and a switch from it still credits it.
+  const current = paidOpen && license.plan ? (sold.find((p) => p.id === license.plan) ?? (await resolvePlan(billing, license.plan))) : undefined;
   const credits = current ? creditsOf(windows, payments, now) : [];
 
   const offers: PlanOffer[] = sold.map((plan) => {
@@ -98,7 +99,8 @@ export const accountOf = async (billing: Billing, license: LicenseRecord, option
     const second = busy && (!current || plan.id === current.id);
     const inStars = stars && plan.stars !== null && !(second && plan.subscription) ? plan.stars : null;
     const byCard = card && !second && plan.eur !== null ? plan.eur : null;
-    const bonus = credits.length && plan.id !== current?.id ? bonusFor(plan, credits) : 0;
+    // Only where it sells now: a switch quoted for a plan nobody can pay for here would promise nothing.
+    const bonus = credits.length && plan.id !== current?.id && (inStars !== null || byCard !== null) ? bonusFor(plan, credits) : 0;
     const limit = limitOf(plan);
     return {
       id: plan.id,
