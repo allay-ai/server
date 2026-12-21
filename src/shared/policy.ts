@@ -5,4 +5,4 @@
 /** Deaths and the player's state go a year after the player's last question, as their memories do. */
 export const PLAYER_DATA_DAYS = 365;
 
-export const POLICY_REVISION = "2026-12-18";
+export const POLICY_REVISION = "2026-12-21";
