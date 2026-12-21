@@ -20,7 +20,7 @@
   "license": "MIT",
   "devDependencies": {
     "@types/bun": "latest",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.92",
@@ -49,6 +49,6 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
