@@ -1,7 +1,7 @@
 import { Schema, model } from "mongoose";
 
 /**
- * What a server panel session may do (since 7.0, decision-2): `full` for `allay.panel`, `view` for `allay.panel.view`,
+ * What a server panel session may do (since 7.0, decision-2): `full` for `allay.admin`, `view` for `allay.panel.view`,
  * `payer` for whoever paid in Stars and opened it from the bot.
  */
 export const PANEL_ROLES = ["full", "view", "payer"] as const;

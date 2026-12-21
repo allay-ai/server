@@ -38,7 +38,7 @@ export interface PanelRoute {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   /**
-   * public: anyone (the enter page); signed: any role; full: `allay.panel` only; billing (since 7.0, TASK-10.7): full or
+   * public: anyone (the enter page); signed: any role; full: `allay.admin` only; billing (since 7.0, TASK-10.7): full or
    * payer; operator (TASK-2.4): full or view, the server's own operators, never a payer.
    */
   access: "public" | "signed" | "full" | "billing" | "operator";

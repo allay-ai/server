@@ -27,7 +27,7 @@ const linkSchema = z
   .object({
     // The player who typed /allay panel; none from the console.
     user_id: z.string().trim().min(1).max(64).optional(),
-    // What the plugin found the asker may do: allay.panel (full) or allay.panel.view (view); the bot's payer isn't the plugin's to give.
+    // What the plugin found the asker may do: allay.admin (full) or allay.panel.view (view); the bot's payer isn't the plugin's to give.
     role: z.enum(PANEL_ROLES).exclude(["payer"]).default("view"),
     // Since 7.0 (TASK-10.12): on a self-hosted backend, a recovery link into the Allay panel instead of its sign-in.
     recover: z.boolean().optional().catch(undefined),
