@@ -2,6 +2,10 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 7.0.1
+
+- 📦 **Fresh dependencies.** The backend now runs on newer Mastra, AI SDK, OpenTelemetry, and Mongoose, and the admin panel on newer Radix and Vite. Nothing to do when you update.
+
 ## 7.0.0
 
 - 🗂️ **Every setting in one file.** The backend now reads an optional `allay.toml` with profiles for each environment, while secrets stay in environment variables. A bad key stops the start with a clear message, and a check command prints every value with its source. Without a file nothing changes. [Configuration file](https://github.com/allay-ai/server/wiki/Configuration-file)
