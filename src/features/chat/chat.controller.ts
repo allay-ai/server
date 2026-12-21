@@ -10,11 +10,13 @@ import { admit, payer } from "../billing/gate";
 import { soloRefusal } from "../billing/solo";
 import { describedOf } from "../../entities/license/lib/trial/trial";
 import { settings } from "../../shared/infra/settings/settings";
+import { tenantValues } from "../../shared/infra/settings/overrides";
 import { trustOf } from "../../shared/infra/settings/trust";
 import { clientAddress } from "../../shared/lib/address";
 import { parseChatRequest, toolAnswerSchema } from "./chat.types";
 import { sseResponse } from "../../shared/lib/sse";
 import { type LiveRun, lastEventId, liveResponse } from "../../agent/chat.live";
+import type { Emit } from "../../agent/chat.events";
 
 /** Answers a question refused before it ran, and counts it by code for the server that asked. */
 const refusing = (tenant: string, serverId: string | undefined, player: string) => (error: ApiError) => {
@@ -77,7 +79,7 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
         ...(info?.side ? { side: info.side } : {}),
       },
       new Date(),
-      deps.billing.enabled ? settings.get("MAX_SERVERS_PER_LICENSE") : undefined,
+      deps.billing.enabled ? tenantValues.get(caller.tenant, "MAX_SERVERS_PER_LICENSE") : undefined,
     )
     .catch((error) => logger.warn(`Couldn't note a server of ${caller.tenant}: ${String(error)}`));
 
@@ -88,33 +90,58 @@ export const handleChat = (deps: AllayDeps) => async (req: Request, server?: Ser
   // Who asked stays out of the log: the run id ties it to the statistics, which know the player only by pseudonym.
   logger.info(`Run ${runId}: ${context.mode}${context.task ? ` ${context.task.id}` : ""} on ${caller.tenant}, tools: ${context.tools.length}, on ${payer(admission)}`);
 
+  /**
+   * Since 7.0 (TASK-16): a question on a license's money takes a place in its server's line first, and tells the plugin
+   * while it waits. False when it got none: the line was full, it waited too long (an `error` event), or it was cancelled.
+   */
+  const turn = async (emit: Emit, signal: AbortSignal): Promise<boolean> => {
+    const failed = await admission.enter?.(signal, (position) => emit({ event: "queued", data: { run_id: runId, position } }));
+    if (!failed) return true;
+    if (failed.code !== API_ERRORS.CANCELLED.code) {
+      signals().instruments.refusals.add(1, { code: failed.code, tenant: caller.tenant, server_id: info?.id ?? "" });
+      emit({ event: "error", data: { code: failed.code, message: failed.message, ...(failed.extra.retry_after ? { retry_after: failed.extra.retry_after } : {}) } });
+    }
+    return false;
+  };
+
   if (parsed.requestId) {
     const requestId = parsed.requestId;
     const live = deps.live.start(runId, caller.tenant, requestId, { detached: () => deps.bridge.hold(runId), attached: () => deps.bridge.release(runId) });
-    deps.bridge.open(runId, live.emit, caller.tenant);
-    signals().instruments.streams.add(1);
-    runAllay(context, deps, { runId, emit: live.emit, signal: live.abort.signal, spend: admission.spend, payer: admission.payer, quota: admission.quota })
+    let opened = false;
+    (async () => {
+      if (!(await turn(live.emit, live.abort.signal))) return;
+      opened = true;
+      deps.bridge.open(runId, live.emit, caller.tenant);
+      signals().instruments.streams.add(1);
+      await runAllay(context, deps, { runId, emit: live.emit, signal: live.abort.signal, spend: admission.spend, payer: admission.payer, quota: admission.quota });
+    })()
       .catch(() => {
         // The run already sent its error event.
       })
       .finally(() => {
-        signals().instruments.streams.add(-1);
-        deps.bridge.close(runId);
+        if (opened) {
+          signals().instruments.streams.add(-1);
+          deps.bridge.close(runId);
+        }
         admission.release();
         deps.live.finish(live, requestId);
       });
     return liveResponse(live, 0, req.signal);
   }
 
-  // A plugin before 6.35 sends no request_id: its run stops with its connection, as it always did.
+  // A plugin before 6.35 sends no request_id: its run stops with its connection, as it always did, a wait in line too.
   return sseResponse(async (emit, signal) => {
-    deps.bridge.open(runId, emit, caller.tenant);
-    signals().instruments.streams.add(1);
     try {
-      await runAllay(context, deps, { runId, emit, signal, spend: admission.spend, payer: admission.payer, quota: admission.quota });
+      if (!(await turn(emit, signal))) return;
+      deps.bridge.open(runId, emit, caller.tenant);
+      signals().instruments.streams.add(1);
+      try {
+        await runAllay(context, deps, { runId, emit, signal, spend: admission.spend, payer: admission.payer, quota: admission.quota });
+      } finally {
+        signals().instruments.streams.add(-1);
+        deps.bridge.close(runId);
+      }
     } finally {
-      signals().instruments.streams.add(-1);
-      deps.bridge.close(runId);
       admission.release();
     }
   }, req.signal);

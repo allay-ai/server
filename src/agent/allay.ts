@@ -10,6 +10,7 @@ import { searchSchematicsTool } from "./tools/schematics.tool";
 import { chatHistoryTool } from "./tools/chat-history.tool";
 import type { Emit } from "./chat.events";
 import { settings } from "../shared/infra/settings/settings";
+import { tenantValues } from "../shared/infra/settings/overrides";
 import { exactCalculationsTool } from "./tools/exact-calculations.tool";
 import { gameTools, offeredTools } from "./tools/game.tools";
 import { expansionTools, offeredExpansionTools, promptName } from "./tools/expansion.tools";
@@ -405,9 +406,10 @@ export const runAllay = async (context: RunContext, deps: AllayDeps, options: Ru
       runId,
       abortSignal: signal,
       // An automation agent's wake reads, plans, and acts in one go, so it gets more steps than a question.
-      maxSteps: context.mode === "task" ? settings.get("MAX_TASK_STEPS") : settings.get("MAX_AGENT_STEPS"),
+      // Since 7.0 (TASK-16) a license may have its own numbers.
+      maxSteps: tenantValues.get(context.tenant, context.mode === "task" ? "MAX_TASK_STEPS" : "MAX_AGENT_STEPS"),
       // wait and finish end a wake. Left to itself the model kept calling wait, a paid step each, a dozen times a wake.
-      ...(context.mode === "task" ? { stopWhen: [stepsReach(settings.get("MAX_TASK_STEPS")), endsWake] } : {}),
+      ...(context.mode === "task" ? { stopWhen: [stepsReach(tenantValues.get(context.tenant, "MAX_TASK_STEPS")), endsWake] } : {}),
       modelSettings: { maxRetries: 2 },
       toolsets: {
         game: gameTools(offered, runId, deps.bridge, {

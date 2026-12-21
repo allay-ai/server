@@ -10,6 +10,9 @@ import { serversView } from "./insight.routes";
 import { grantTrial, trialPressure } from "../../entities/license/lib/trial/trial";
 import type { KnownServer } from "../../infrastructure/servers/servers";
 import { DEFAULT_TIER, isTier, tiers } from "../../entities/license/lib/tiers";
+import { applyLimits, limitsView, mergeLimits } from "../../entities/license/lib/server-limits";
+
+const limitsSchema = z.object({ values: z.record(z.string().max(64), z.number().nullable()) });
 
 const DAY = 86_400_000;
 
@@ -370,6 +373,38 @@ export const billingRoutes: Route[] = [
     }),
   },
   {
+    // Since 7.0 (TASK-16): the license's own limits next to the common ones; every role reads them.
+    method: "GET",
+    path: "/licenses/:id/limits",
+    access: "viewer",
+    handle: hosted(async (ctx) => {
+      const license = await licenseOr404(ctx);
+      if (!license) return error(404, "NOT_FOUND", "No such license");
+      return Response.json({ limits: limitsView(license) });
+    }),
+  },
+  {
+    // A number sets the license's own limit, null gives the common one back. It applies from the next question.
+    method: "PUT",
+    path: "/licenses/:id/limits",
+    access: "admin",
+    handle: hosted(async (ctx) => {
+      const license = await licenseOr404(ctx);
+      if (!license) return error(404, "NOT_FOUND", "No such license");
+      const input = limitsSchema.safeParse(await body(ctx.req));
+      if (!input.success) return error(400, "BAD_REQUEST", "Send { values: { KEY: number or null } }");
+      const merged = mergeLimits(license, input.data.values);
+      if (!merged.ok) return error(400, "INVALID", "Some values are out of bounds", { errors: merged.errors });
+      if (merged.changes.length) {
+        const limits = Object.keys(merged.limits).length ? merged.limits : undefined;
+        await ctx.deps.billing.licenses.update(license.id, { limits });
+        applyLimits({ id: license.id, limits });
+        await record(ctx.admin, { actor: ctx.me!.username, action: "license.limits", target: license.id, changes: merged.changes, ip: ctx.ip });
+      }
+      return Response.json({ limits: limitsView((await ctx.deps.billing.licenses.get(license.id)) ?? license), changed: merged.changes.map((c) => c.field) });
+    }),
+  },
+  {
     method: "POST",
     path: "/licenses/:id/release",
     access: "admin",
@@ -620,6 +655,7 @@ export const billingRoutes: Route[] = [
       // Telegram would go on charging for a license that's gone; a renewal that still comes is refunded by the bot.
       if (license.renews) await stopRenewal(billing, license);
       await billing.licenses.remove(license.id);
+      applyLimits({ id: license.id });
       await ctx.admin.sessions.removeTenant(`license:${license.id}`);
       // The servers' fingerprints go with it; a trial another license shares is gone for it too.
       await billing.trials.prints.remove(license.id);

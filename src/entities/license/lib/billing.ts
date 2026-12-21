@@ -7,7 +7,7 @@ import { logger } from "../../../shared/logging/logger";
 import { API_ERRORS, ApiFailure, apierror } from "../../../shared/types/errors";
 import type { Net } from "./byok";
 import {
-  Limiter, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLicenseLimiter, hostedLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, panelLinkLimiter, transferEmailLimiter, transferLimiter,
+  Limiter, type Line, byokLimiter, byokTotalLimiter, checkoutLimiter, hostedLine, hostedRateLimiter, licenseLimiter, licenseTotalLimiter, promoLimiter, panelLinkLimiter, transferEmailLimiter, transferLimiter,
   trialLimiter, writesLimiter, handoverLimiter,
 } from "./limits";
 import type { Trials } from "./trial/trial";
@@ -36,13 +36,14 @@ export interface Billing {
   };
   /**
    * Per tenant, except the totals: `byokTotal`, `licensesTotal`, and `trial` count everyone under the key "all";
-   * `hosted` counts a license's server, `hostedLicense` the license; `transfers` a license and an address.
+   * `hostedRate` counts a license's server (`<tenant>\n<server id>`); `transfers` a license and an address.
    */
   limits: {
     byok: Limiter;
     byokTotal: Limiter;
-    hosted: Limiter;
-    hostedLicense: Limiter;
+    hostedRate: Limiter;
+    /** Since 7.0 (TASK-16): places in work per server and per license, and the line for them, keyed by tenant. */
+    line: Line;
     licenses: Limiter;
     licensesTotal: Limiter;
     writes: Limiter;
@@ -76,8 +77,8 @@ export interface Billing {
 export const newLimits = () => ({
   byok: byokLimiter(),
   byokTotal: byokTotalLimiter(),
-  hosted: hostedLimiter(),
-  hostedLicense: hostedLicenseLimiter(),
+  hostedRate: hostedRateLimiter(),
+  line: hostedLine(),
   licenses: licenseLimiter(),
   licensesTotal: licenseTotalLimiter(),
   writes: writesLimiter(),

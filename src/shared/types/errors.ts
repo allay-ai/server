@@ -54,6 +54,8 @@ export const API_ERRORS = {
   TRIAL_BUSY: { code: 'TRIAL_BUSY', message: 'Lots of people are trying Allay right now, and the free questions have run out', statusCode: 402 },
   PLAYER_BLOCKED: { code: 'PLAYER_BLOCKED', message: 'This player may not ask Allay on this server', statusCode: 403 },
   SOLO_PLAYER_TAKEN: { code: 'SOLO_PLAYER_TAKEN', message: "This Solo license belongs to another player", statusCode: 403 },
+  // Since 7.0 (TASK-16): a server's line is full, or a question waited in it too long. The same code as the rate, so every plugin reads it.
+  LINE_BUSY: { code: 'RATE_LIMITED', message: 'Too many questions waiting on this server; try again in a moment', statusCode: 429 },
   WRITES_LIMITED: { code: 'RATE_LIMITED', message: 'Too many writes from this server; try again in a minute', statusCode: 429 },
   PLAYER_LIMIT: { code: 'PLAYER_LIMIT', message: 'This license keeps as many players as it may; a new player is refused', statusCode: 403 },
   SERVER_LIMIT: { code: 'SERVER_LIMIT', message: 'This license has seen as many servers as it may in 30 days', statusCode: 409 },

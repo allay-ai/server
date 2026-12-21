@@ -5,7 +5,6 @@ import type { PolarApi } from "../src/infrastructure/polar/polar.client";
 import { handlePolar } from "../src/features/billing/card/polar.controller";
 import { polarMethod } from "../src/features/billing/card/polar.method";
 import { signWebhook } from "../src/features/billing/card/signature";
-import { admit } from "../src/features/billing/gate";
 import { handlePay } from "../src/features/billing/pay.controller";
 import { ApiFailure } from "../src/shared/types/errors";
 import { memoryServers } from "../src/infrastructure/servers/servers";
@@ -376,45 +375,6 @@ describe("moving a card subscription to a new license", () => {
     }));
     expect((await s.pay(busy.claim_code, "transfer", { email: "payer@example.com", order: ORDER })).body.error.code).toBe("TRANSFER_ALREADY_RENEWING");
     expect((await s.billing.licenses.get(s.old.license_id))!.revoked_at).toBeUndefined();
-  });
-});
-
-describe("a network on one license", () => {
-  test("each server asks HOSTED_CONCURRENT at once, the license HOSTED_CONCURRENT_LICENSE in all", async () => {
-    const s = await setup();
-    await s.billing.licenses.grant(s.made.license_id, { budget: 10, starts: new Date(T0.getTime() - 1000), ends: new Date(T0.getTime() + DAY) });
-    const license = (await s.billing.licenses.get(s.made.license_id))!;
-    const caller = { tenant: `license:${license.id}`, license };
-    const ask = (server: string) => admit(s.billing, new Headers(), undefined, caller, undefined, server);
-    const held: Array<() => void> = [];
-    // Three servers ask four questions each at once: twelve run, the default for a license.
-    for (const server of ["lobby", "survival", "creative"]) {
-      for (let i = 0; i < 4; i++) {
-        const admitted = await ask(server);
-        expect(admitted.ok).toBe(true);
-        if (admitted.ok) held.push(admitted.admission.release);
-      }
-      // A fifth from the same server waits; that's its own share.
-      const fifth = await ask(server);
-      expect(fifth.ok).toBe(false);
-    }
-    // A fourth server finds the license's twelve taken.
-    expect((await ask("skyblock")).ok).toBe(false);
-    held.pop()!();
-    expect((await ask("skyblock")).ok).toBe(true);
-    // A smaller cap for the whole license holds across its servers.
-    for (const release of held) release();
-    process.env.HOSTED_CONCURRENT_LICENSE = "5";
-    try {
-      const fresh = await setup();
-      await fresh.billing.licenses.grant(fresh.made.license_id, { budget: 10, starts: new Date(T0.getTime() - 1000), ends: new Date(T0.getTime() + DAY) });
-      const own = (await fresh.billing.licenses.get(fresh.made.license_id))!;
-      const results: boolean[] = [];
-      for (const server of ["a", "b", "c", "a", "b", "c"]) results.push((await admit(fresh.billing, new Headers(), undefined, { tenant: `license:${own.id}`, license: own }, undefined, server)).ok);
-      expect(results).toEqual([true, true, true, true, true, false]);
-    } finally {
-      delete process.env.HOSTED_CONCURRENT_LICENSE;
-    }
   });
 });
 

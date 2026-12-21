@@ -90,6 +90,8 @@ export interface LicenseStore {
   /** The ids of the licenses whose subscription moved to [id] (since 7.0), for the admin panel. */
   movedFrom(id: string): Promise<string[]>;
   ofTelegram(userId: number): Promise<LicenseRecord[]>;
+  /** Licenses with limits of their own (since 7.0, TASK-16), read once at start. */
+  withLimits(): Promise<Array<Pick<LicenseRecord, "id" | "limits">>>;
   /** Licenses whose hand-over in the bot was asked for at [before] or earlier (since 7.0), at most 100. */
   handoversDue(before: Date): Promise<LicenseRecord[]>;
   /** The plans the subscriptions that renew now were bought for (since 7.0): a plan among them must stay known. */
@@ -173,6 +175,9 @@ export const mongoLicenses: LicenseStore = {
   },
   async byClaim(claimHash, now) {
     return LicenseModel.findOne({ claim_hash: claimHash, claim_expires: { $gt: now } }, { _id: 0, __v: 0 }).lean<LicenseRecord>();
+  },
+  async withLimits() {
+    return LicenseModel.find({ limits: { $exists: true } }, { _id: 0, id: 1, limits: 1 }).lean<Array<Pick<LicenseRecord, "id" | "limits">>>();
   },
   async byPayerEmail(email) {
     const exact = email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -335,6 +340,9 @@ export const memoryLicenses = (): LicenseStore => {
     async byClaim(claimHash, now) {
       const license = [...licenses.values()].find((l) => l.claim_hash === claimHash && l.claim_expires && l.claim_expires > now);
       return license ? { ...license } : null;
+    },
+    async withLimits() {
+      return [...licenses.values()].filter((l) => l.limits).map((l) => ({ id: l.id, limits: { ...l.limits } }));
     },
     async byPayerEmail(email) {
       const wanted = email.trim().toLowerCase();

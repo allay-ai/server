@@ -5,7 +5,7 @@ import { pseudonymsWith } from "../src/infrastructure/privacy/pseudonyms";
 import { serve, type Server } from "bun";
 import { routes } from "../src/application/routes";
 import { handleChat, handleToolResult } from "../src/features/chat/chat.controller";
-import { handleChatHistory, MAX_CHAT_PER_MINUTE, resetChatThrottle } from "../src/features/chathistory/chathistory.controller";
+import { handleChatHistory, chatLinesPerMinute, resetChatThrottle } from "../src/features/chathistory/chathistory.controller";
 import { handleHealth } from "../src/features/health/health.controller";
 import { handleConsent, handleMemories, handleMemory, handleSession, handleUser } from "../src/features/users/users.controller";
 import { handleAsk } from "../src/features/ask/ask.controller";
@@ -199,7 +199,7 @@ describe("POST /api/v2/chat-history", () => {
     const deps = testDeps(scripted([[...text("ok"), finish()]]).model);
     const url = start(deps);
     const batch = (n: number) => Array.from({ length: 200 }, (_, k) => ({ at: ago(1) + n * 200 + k, channel: "public", from: STEVE, text: `spam ${n} ${k}` }));
-    for (let n = 0; n < MAX_CHAT_PER_MINUTE / 200; n++) expect((await post(url, { server_id: "busy", lines: batch(n) })).status).toBe(200);
+    for (let n = 0; n < chatLinesPerMinute("self") / 200; n++) expect((await post(url, { server_id: "busy", lines: batch(n) })).status).toBe(200);
     const over = await post(url, { server_id: "busy", lines: batch(99) });
     expect(over.status).toBe(429);
     expect(Number(over.headers.get("Retry-After"))).toBeGreaterThan(0);

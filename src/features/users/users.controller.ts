@@ -13,6 +13,7 @@ import { erasePlayer, exportPlayer, withdrawPlayer } from "./privacy";
 import { AGE_BANDS, type Agreement, MAX_CONSENT_VERSION } from "../../infrastructure/privacy/consents";
 import { POLICY_REVISION } from "../../shared/policy";
 import { settings } from "../../shared/infra/settings/settings";
+import { tenantValues } from "../../shared/infra/settings/overrides";
 import { privacyRequest } from "../../infrastructure/telemetry/signals";
 
 type Params = { userId?: string; memoryId?: string };
@@ -150,7 +151,7 @@ export const handleConsent = (deps: AllayDeps) => async (req: Routed): Promise<R
     if (req.method === "GET") return noStore({ consent: await deps.consents.get(owner), revision: POLICY_REVISION });
     if (agreement) {
       // A license keeps a bounded number of players, so one license can't invent players to fill the database.
-      if (deps.billing.enabled && !(await deps.consents.get(owner)) && (await deps.consents.inForce(owner.tenant)) >= settings.get("MAX_PLAYERS_PER_LICENSE")) {
+      if (deps.billing.enabled && !(await deps.consents.get(owner)) && (await deps.consents.inForce(owner.tenant)) >= tenantValues.get(owner.tenant, "MAX_PLAYERS_PER_LICENSE")) {
         return jsonError(apierror(API_ERRORS.PLAYER_LIMIT));
       }
       const consent = await deps.consents.give(owner, agreement);

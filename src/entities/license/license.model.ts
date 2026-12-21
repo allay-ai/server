@@ -63,6 +63,11 @@ export interface LicenseDocument {
    * ended it (Polar's revoke or Telegram's cancel failed). A renewal of it still goes back; the admin panel shows it.
    */
   unended_subscription?: string;
+  /**
+   * Since 7.0 (TASK-16): the license's own limits, an admin's from its page, by setting key; a missing key takes the
+   * common value. They count for each server of the license (`server-limits.ts`).
+   */
+  limits?: Record<string, number>;
 }
 
 const licenseSchema = new Schema<LicenseDocument>({
@@ -96,6 +101,7 @@ const licenseSchema = new Schema<LicenseDocument>({
   ending_noticed: Date,
   ending_today: Date,
   unended_subscription: String,
+  limits: { type: Schema.Types.Mixed, default: undefined },
 });
 
 // The hourly look for hand-overs nobody answered.

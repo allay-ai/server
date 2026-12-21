@@ -1,6 +1,8 @@
 import type { LicenseRecord, PaymentRecord } from "../../infrastructure/billing/licenses";
 import { windowsOf } from "../../infrastructure/billing/licenses";
 import { settings } from "../../shared/infra/settings/settings";
+import { tenantValues } from "../../shared/infra/settings/overrides";
+import { licenseTenant } from "../../entities/license/lib/caller";
 import type { Billing } from "../../entities/license/lib/billing";
 import type { Plan } from "../../entities/license/lib/plans";
 import { resolvePlan } from "./offers";
@@ -61,8 +63,8 @@ export const toppedUp = async (billing: Billing, license: Pick<LicenseRecord, "i
   return recent.filter((p) => p.topup !== undefined && !p.refunded_at).reduce((sum, p) => sum + (p.topup ?? 0), 0);
 };
 
-/** What TOPUP_LIMIT_30_DAYS still lets [license] add now, in dollars. */
-export const topupRoom = async (billing: Billing, license: Pick<LicenseRecord, "id">) => Math.max(0, settings.get("TOPUP_LIMIT_30_DAYS") - (await toppedUp(billing, license)));
+/** What TOPUP_LIMIT_30_DAYS, or since 7.0 the license's own (TASK-16), still lets [license] add now, in dollars. */
+export const topupRoom = async (billing: Billing, license: Pick<LicenseRecord, "id">) => Math.max(0, tenantValues.get(licenseTenant(license.id), "TOPUP_LIMIT_30_DAYS") - (await toppedUp(billing, license)));
 
 /**
  * The paid plan a top-up stands on now: a window bought with a payment that isn't refunded, open now, neither a trial

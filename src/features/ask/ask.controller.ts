@@ -51,6 +51,9 @@ export const handleAsk = (deps: AllayDeps) => async (req: Request): Promise<Resp
   if (!admitted.ok) return error(admitted.error.toApiError());
   const { admission } = admitted;
   try {
+    // A v1 question waits its turn in its server's line silently (since 7.0, TASK-16).
+    const failed = await admission.enter?.(req.signal);
+    if (failed) return error(failed.toApiError());
     const result = await runAllay(
       {
         mode: "ask",

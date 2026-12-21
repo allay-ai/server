@@ -1,5 +1,5 @@
 import { DeathModel } from "../../entities/death/death.model";
-import { settings } from "../../shared/infra/settings/settings";
+import { tenantValues } from "../../shared/infra/settings/overrides";
 import type { Owner } from "../../shared/types/owner";
 import { openJson, sealJson } from "../../shared/infra/crypto/data";
 
@@ -41,7 +41,8 @@ export interface DeathStore {
   touch(owner: Owner): Promise<void>;
 }
 
-export const maxDeaths = () => settings.get("DEATHS_MAX");
+/** DEATHS_MAX, or since 7.0 (TASK-16) the license's own. */
+export const maxDeaths = (tenant?: string) => tenantValues.get(tenant, "DEATHS_MAX");
 
 const query = (owner: Owner) => ({ tenant: owner.tenant, user_id: owner.userId });
 
@@ -51,7 +52,7 @@ export const mongoDeaths: DeathStore = {
   async add(owner, death) {
     const at = new Date(death.at);
     await DeathModel.updateOne({ ...query(owner), at }, { $setOnInsert: { ...query(owner), at, sealed: sealJson(death), seen_at: new Date() } }, { upsert: true });
-    const old = await DeathModel.find(query(owner), { _id: 1 }).sort({ at: -1 }).skip(maxDeaths()).lean();
+    const old = await DeathModel.find(query(owner), { _id: 1 }).sort({ at: -1 }).skip(maxDeaths(owner.tenant)).lean();
     if (old.length) await DeathModel.deleteMany({ _id: { $in: old.map((d) => d._id) } });
   },
   async page(owner, page, size) {
@@ -80,7 +81,7 @@ export const memoryDeaths = (): DeathStore => {
   return {
     async add(owner, death) {
       if (of(owner).some((d) => d.at === death.at)) return;
-      store.set(at(owner), [...of(owner), death].sort((a, b) => b.at - a.at).slice(0, maxDeaths()));
+      store.set(at(owner), [...of(owner), death].sort((a, b) => b.at - a.at).slice(0, maxDeaths(owner.tenant)));
     },
     async page(owner, page, size) {
       return { total: of(owner).length, deaths: of(owner).slice((page - 1) * size, page * size) };

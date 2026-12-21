@@ -1,5 +1,5 @@
 import { type MemoryDocument, MemoryModel, type Place } from "../../entities/memory/memory.model";
-import { settings } from "../../shared/infra/settings/settings";
+import { tenantValues } from "../../shared/infra/settings/overrides";
 import type { Owner } from "../../shared/types/owner";
 import { openJson, sealJson } from "../../shared/infra/crypto/data";
 
@@ -63,7 +63,8 @@ export interface MemoryStore {
 }
 
 /** How many memories a player may keep, places included; the notebook held up to 200 before 6.9. */
-export const maxMemories = () => settings.get("MEMORY_MAX");
+/** MEMORY_MAX, or since 7.0 (TASK-16) the license's own. */
+export const maxMemories = (tenant?: string) => tenantValues.get(tenant, "MEMORY_MAX");
 /** 200 before 6.27: a place's note or a plan the player keeps needs more. */
 export const MAX_MEMORY_CHARS = 500;
 export const MAX_TITLE_CHARS = 40;
@@ -148,11 +149,11 @@ const query = (owner: Owner) => ({ tenant: owner.tenant, user_id: owner.userId }
 
 export const mongoMemories: MemoryStore = {
   async list(owner) {
-    const docs = await MemoryModel.find(query(owner)).sort({ created_at: 1 }).limit(maxMemories()).lean();
+    const docs = await MemoryModel.find(query(owner)).sort({ created_at: 1 }).limit(maxMemories(owner.tenant)).lean();
     return docs.map(memoryOf).filter((m): m is Memory => !!m);
   },
   async add(owner, draft) {
-    if ((await MemoryModel.countDocuments(query(owner))) >= maxMemories()) return "full";
+    if ((await MemoryModel.countDocuments(query(owner))) >= maxMemories(owner.tenant)) return "full";
     const content = contentOf(draft);
     if (content.pinned && overPinned(content, await this.list(owner))) return "pins";
     const doc = await MemoryModel.create({ id: shortId(), ...query(owner), sealed: sealJson(content) });
@@ -193,7 +194,7 @@ export const memoryMemories = (): MemoryStore => {
       return [...of(owner)];
     },
     async add(owner, draft) {
-      if (of(owner).length >= maxMemories()) return "full";
+      if (of(owner).length >= maxMemories(owner.tenant)) return "full";
       const content = contentOf(draft);
       if (overPinned(content, of(owner))) return "pins";
       const memory = made(shortId(), content, new Date().toISOString());

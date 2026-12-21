@@ -202,7 +202,7 @@ export const memoryTools = (memories: MemoryStore, options: { owner: Owner; emit
             const result = await add(input);
             if ("full" in result) {
               report("failed", { text: "memory is full", key: "memory_full" });
-              return { error: `Memory is full (${maxMemories()}). Delete an outdated one first, or tell the player to clear some with /allay forget.` };
+              return { error: `Memory is full (${maxMemories(options.owner.tenant)}). Delete an outdated one first, or tell the player to clear some with /allay forget.` };
             }
             if ("error" in result) {
               report("failed", { text: "not saved" });

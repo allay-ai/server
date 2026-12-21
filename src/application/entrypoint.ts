@@ -35,6 +35,7 @@ import { routes } from "./routes";
 import { loadStartup, startupVault } from "./startup";
 import { providerProblems } from "../features/billing/providers";
 import { planOf } from "../entities/license/lib/plans";
+import { loadLimits } from "../entities/license/lib/server-limits";
 import { isOfferPlan } from "../features/billing/offers";
 import { guardAborts } from "./aborts";
 import mongoose from "mongoose";
@@ -69,6 +70,8 @@ setInterval(prune, 86_400_000).unref();
 
 if (deps.billing.enabled) {
   for (const problem of providerProblems()) logger.warn(problem);
+  // Licenses' own limits (since 7.0, TASK-16) live in memory from here on; a save in the panel updates them.
+  await loadLimits(deps.billing.licenses);
   // A plan someone's subscription renews must stay in allay.toml: a renewal for an unknown plan would go back as a refund.
   // Personal offers live in MongoDB and are never deleted while their license is, so only the file's plans can go.
   const lost = (await deps.billing.licenses.renewingPlans()).filter((id) => !isOfferPlan(id) && !planOf(id));

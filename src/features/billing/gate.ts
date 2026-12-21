@@ -7,7 +7,7 @@ import { quotaOf } from "../../entities/license/lib/plans";
 import { type TierModels, modelsOf, runningTier } from "../../entities/license/lib/tiers";
 import { type Origin, mayStartTrial, startTrial } from "../../entities/license/lib/trial/trial";
 import { checkUrl, guardedFetch, preflight } from "../../entities/license/lib/byok";
-import type { Caller } from "../../entities/license/lib/caller";
+import { type Caller, licenseTenant } from "../../entities/license/lib/caller";
 import type { Take } from "../../entities/license/lib/limits";
 
 /** The provider block of a v2 request; the key itself comes in a header. */
@@ -27,6 +27,13 @@ export interface Admission {
   spend?: (usd: number) => void;
   /** A hosted license's limit once the run's costs landed (since 7.0). */
   quota?: () => Promise<QuotaNote>;
+  /**
+   * Since 7.0 (TASK-16): a place in work for a question on a license's money, which may mean a wait in its server's
+   * line. [waiting] hears its place in line once it starts to wait; [signal] takes it out. Undefined means the place is
+   * there, and a failure means the run must not start. Absent: nothing to wait for (BYOK, self-hosted).
+   */
+  enter?: (signal?: AbortSignal, waiting?: (position: number) => void) => Promise<ApiFailure | undefined>;
+  /** Gives back whatever the run holds, a place in line too; safe to call more than once. */
   release: () => void;
   /** Who pays, as the statistics name it. */
   payer: RunPayer;
@@ -71,7 +78,8 @@ const takeAll = (takes: Array<() => Take>): { ok: true; release: () => void } | 
  * a backend with billing on wants the caller's license to have money left, and a self-hosted one runs everyone on its
  * own key, as before 5.0. A new license's first question on our models starts its trial (since 7.0), which [origin]
  * tells apart from servers that had one. Limits count per tenant, never per anything the request body claims, except
- * that a license's questions at once count per [serverId] too, so a network's servers don't wait on each other.
+ * that a license's questions count per [serverId] too, so a network's servers don't wait on each other. Since 7.0
+ * (TASK-16) a hosted question past its server's rate is refused here, and one past its places waits in `enter`.
  */
 export const admit = async (
   billing: Billing,
@@ -123,12 +131,36 @@ export const admit = async (
   if (refused) return { ok: false, error: refused };
   // A license that runs on a trial alone takes one of the trials' shared slots too.
   const trial = grants.filter((g) => g.starts <= now && now < g.ends && g.spent < g.budget).every((g) => g.trial);
-  const took = takeAll([
-    () => billing.limits.hosted.take(`${paying.id}\n${serverId}`, now.getTime()),
-    () => billing.limits.hostedLicense.take(paying.id, now.getTime()),
-    ...(trial ? [() => billing.limits.trial.take("all", now.getTime())] : []),
-  ]);
-  if (!took.ok) return took;
+  const tenant = licenseTenant(paying.id);
+  const rate = billing.limits.hostedRate.take(`${tenant}\n${serverId}`, now.getTime());
+  if (!rate.ok) return { ok: false, error: limited(rate)! };
+  rate.release();
+  const held: Array<() => void> = [];
+  // A trial's shared slot is taken at once, as before 7.0: a trial that can't answer now hears it before any wait.
+  if (trial) {
+    const slot = billing.limits.trial.take("all", now.getTime());
+    if (!slot.ok) return { ok: false, error: limited(slot)! };
+    held.push(slot.release);
+  }
+  const leaving = new AbortController();
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    leaving.abort();
+    for (const give of held) give();
+  };
+  const enter = async (signal?: AbortSignal, waiting?: (position: number) => void): Promise<ApiFailure | undefined> => {
+    const stop = signal ? AbortSignal.any([signal, leaving.signal]) : leaving.signal;
+    const entered = await billing.limits.line.enter(tenant, serverId, stop, waiting);
+    if (!entered.ok) return entered.reason === "cancelled" ? new ApiFailure(apierror(API_ERRORS.CANCELLED)) : new ApiFailure({ ...apierror(API_ERRORS.LINE_BUSY), retry_after: 10 });
+    if (released) {
+      entered.release();
+      return new ApiFailure(apierror(API_ERRORS.CANCELLED));
+    }
+    held.push(entered.release);
+    return undefined;
+  };
   // The best tier with money left: an Advanced month runs on its model until it's spent, then on Basic money if any.
   const tier = runningTier(grants, now);
   // Charges land one after another, so the limit `done` reports counts every one of them.
@@ -136,7 +168,8 @@ export const admit = async (
   return {
     ok: true,
     admission: {
-      release: took.release,
+      enter,
+      release,
       payer: { kind: "license", id: paying.id },
       tier: modelsOf(tier),
       spend: (usd) => {

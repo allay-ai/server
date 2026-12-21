@@ -170,6 +170,13 @@
           "default": 100,
           "description": "Deaths kept per player, newest first. Environment: DEATHS_MAX"
         },
+        "chat_lines_per_minute": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 100000,
+          "default": 1200,
+          "description": "Chat lines a minute one server may hand over for chat_history; past it a batch waits (since 7.0). Environment: CHAT_LINES_PER_MINUTE"
+        },
         "calc_timeout_ms": {
           "type": "integer",
           "minimum": 100,
@@ -312,19 +319,75 @@
           "default": 600,
           "description": "Writes a minute from one license to its players' data, its servers, and export links; erasures don't count. Environment: PLAYER_WRITES_PER_MINUTE"
         },
+        "per_minute": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "default": 1000,
+          "description": "Questions a minute from one server on a license's money; past it a question is refused with a time to ask again (since 7.0). Environment: HOSTED_PER_MINUTE"
+        },
         "concurrent": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 100,
-          "default": 4,
-          "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 7.0). Environment: HOSTED_CONCURRENT"
+          "maximum": 1000,
+          "default": 20,
+          "description": "Questions in work at once from one server on a license's money; the rest wait in line. A network's servers each get this many (since 7.0). Environment: HOSTED_CONCURRENT"
         },
         "concurrent_license": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 10000,
+          "default": 60,
+          "description": "Questions in work at once from all the servers of one license together, a network's included; the rest wait in line (since 7.0). Environment: HOSTED_CONCURRENT_LICENSE"
+        },
+        "queue": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "default": 200,
+          "description": "Questions that may wait in line for a place on one server; one more is refused. 0 waits for nothing (since 7.0). Environment: HOSTED_QUEUE"
+        },
+        "queue_seconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 900,
+          "default": 120,
+          "description": "How long a question waits in line for a place before it's refused, in seconds (since 7.0). Environment: HOSTED_QUEUE_SECONDS"
+        },
+        "transfers_per_hour": {
+          "type": "integer",
+          "minimum": 1,
           "maximum": 1000,
-          "default": 12,
-          "description": "Questions at once from all the servers of one license together, a network's included (since 7.0). Environment: HOSTED_CONCURRENT_LICENSE"
+          "default": 5,
+          "description": "Tries an hour to move a card subscription onto a license, per license and per address (since 7.0). Environment: TRANSFERS_PER_HOUR"
+        },
+        "checkouts_per_hour": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 20,
+          "description": "Card checkouts and Stars invoice links an hour per license, together (since 7.0). Environment: CHECKOUTS_PER_HOUR"
+        },
+        "promos_per_hour": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 20,
+          "description": "Promo codes tried an hour, per license, address, and Telegram account (since 7.0). Environment: PROMOS_PER_HOUR"
+        },
+        "panel_links_per_hour": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 30,
+          "description": "Links into the server panel an hour per license, from /allay panel and the bot (since 7.0). Environment: PANEL_LINKS_PER_HOUR"
+        },
+        "handovers_per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 3,
+          "description": "Requests a day per license to hand a server over in the bot (since 7.0). Environment: HANDOVERS_PER_DAY"
         },
         "players_per_license": {
           "type": "integer",
@@ -1959,6 +2022,13 @@
                 "default": 100,
                 "description": "Deaths kept per player, newest first. Environment: DEATHS_MAX"
               },
+              "chat_lines_per_minute": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 100000,
+                "default": 1200,
+                "description": "Chat lines a minute one server may hand over for chat_history; past it a batch waits (since 7.0). Environment: CHAT_LINES_PER_MINUTE"
+              },
               "calc_timeout_ms": {
                 "type": "integer",
                 "minimum": 100,
@@ -2101,19 +2171,75 @@
                 "default": 600,
                 "description": "Writes a minute from one license to its players' data, its servers, and export links; erasures don't count. Environment: PLAYER_WRITES_PER_MINUTE"
               },
+              "per_minute": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000,
+                "default": 1000,
+                "description": "Questions a minute from one server on a license's money; past it a question is refused with a time to ask again (since 7.0). Environment: HOSTED_PER_MINUTE"
+              },
               "concurrent": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 100,
-                "default": 4,
-                "description": "Questions at once from one server on a license's money; a network's servers each get this many (since 7.0). Environment: HOSTED_CONCURRENT"
+                "maximum": 1000,
+                "default": 20,
+                "description": "Questions in work at once from one server on a license's money; the rest wait in line. A network's servers each get this many (since 7.0). Environment: HOSTED_CONCURRENT"
               },
               "concurrent_license": {
                 "type": "integer",
                 "minimum": 1,
+                "maximum": 10000,
+                "default": 60,
+                "description": "Questions in work at once from all the servers of one license together, a network's included; the rest wait in line (since 7.0). Environment: HOSTED_CONCURRENT_LICENSE"
+              },
+              "queue": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "default": 200,
+                "description": "Questions that may wait in line for a place on one server; one more is refused. 0 waits for nothing (since 7.0). Environment: HOSTED_QUEUE"
+              },
+              "queue_seconds": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 900,
+                "default": 120,
+                "description": "How long a question waits in line for a place before it's refused, in seconds (since 7.0). Environment: HOSTED_QUEUE_SECONDS"
+              },
+              "transfers_per_hour": {
+                "type": "integer",
+                "minimum": 1,
                 "maximum": 1000,
-                "default": 12,
-                "description": "Questions at once from all the servers of one license together, a network's included (since 7.0). Environment: HOSTED_CONCURRENT_LICENSE"
+                "default": 5,
+                "description": "Tries an hour to move a card subscription onto a license, per license and per address (since 7.0). Environment: TRANSFERS_PER_HOUR"
+              },
+              "checkouts_per_hour": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 20,
+                "description": "Card checkouts and Stars invoice links an hour per license, together (since 7.0). Environment: CHECKOUTS_PER_HOUR"
+              },
+              "promos_per_hour": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 20,
+                "description": "Promo codes tried an hour, per license, address, and Telegram account (since 7.0). Environment: PROMOS_PER_HOUR"
+              },
+              "panel_links_per_hour": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 30,
+                "description": "Links into the server panel an hour per license, from /allay panel and the bot (since 7.0). Environment: PANEL_LINKS_PER_HOUR"
+              },
+              "handovers_per_day": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 3,
+                "description": "Requests a day per license to hand a server over in the bot (since 7.0). Environment: HANDOVERS_PER_DAY"
               },
               "players_per_license": {
                 "type": "integer",

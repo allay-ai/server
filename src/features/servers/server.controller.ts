@@ -10,6 +10,7 @@ import { identify } from "../../entities/license/lib/caller";
 import { writesRefusal } from "../../entities/license/lib/writes";
 import { settings } from "../../shared/infra/settings/settings";
 import { trustOf } from "../../shared/infra/settings/trust";
+import { tenantValues } from "../../shared/infra/settings/overrides";
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || undefined);
 
@@ -56,7 +57,7 @@ export const handleServer = (deps: AllayDeps) => async (req: Request, server?: S
   const defined = Object.fromEntries(Object.entries(info).filter(([, value]) => value !== undefined));
   try {
     // A hosted license keeps a few servers: enough to move or reinstall, too few to flood the panel and its metrics.
-    const max = deps.billing.enabled ? settings.get("MAX_SERVERS_PER_LICENSE") : undefined;
+    const max = deps.billing.enabled ? tenantValues.get(caller.tenant, "MAX_SERVERS_PER_LICENSE") : undefined;
     const result = await deps.servers.register({ tenant: caller.tenant, server_id: id, ip: clientAddress(req, server, trustOf(settings)), ...defined }, new Date(), max);
     if (result === "full") return jsonError(apierror(API_ERRORS.SERVER_LIMIT));
     if (result === "taken") return jsonError({ code: "NAME_TAKEN", message: `Another server on this backend is called “${info.name}”; pick another name`, statusCode: 409 });

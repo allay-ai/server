@@ -13,6 +13,7 @@ import { handleHealth } from "../src/features/health/health.controller";
 import { handleTelegram } from "../src/features/telegram/telegram.controller";
 import { handleConsent, handleMemories, handleMemory, handlePrivacy, handleSession, handleUser } from "../src/features/users/users.controller";
 import { handleServer } from "../src/features/servers/server.controller";
+import { tenantValues } from "../src/shared/infra/settings/overrides";
 import { AUTH, scripted, testAdmin, testBilling, testDeps, text, finish, thread } from "./helpers";
 
 const handlers = {
@@ -1129,5 +1130,51 @@ describe("offers and promo codes in the panel (since 7.0)", () => {
 
     expect((await call("DELETE", "/api/admin/licenses/lic1", {})).status).toBe(200);
     expect(await billing.commerce.offers("lic1")).toEqual([]);
+  });
+});
+
+describe("a license's own limits (since 7.0, TASK-16)", () => {
+  test("every role reads them next to the defaults; an admin sets and clears them, audited; a viewer can't", async () => {
+    const { call, audit, deps } = await withOwner({ selfHosted: false, billing: true });
+    const now = deps.billing.now();
+    await deps.billing.licenses.create({ id: "lic1", secret_hash: "x", name: "Hypixel", created_at: now, renews: false });
+    const read = await call("GET", "/api/admin/licenses/lic1/limits");
+    expect(read.status).toBe(200);
+    expect(read.body.limits.find((l: any) => l.key === "HOSTED_PER_MINUTE")).toMatchObject({ group: "questions", value: null, default: 1000, min: 1 });
+    expect(read.body.limits.find((l: any) => l.key === "HOSTED_CONCURRENT")).toMatchObject({ value: null, default: 20 });
+    expect(read.body.limits.map((l: any) => l.key)).not.toContain("MAX_ACTIVE_RUNS");
+
+    const saved = await call("PUT", "/api/admin/licenses/lic1/limits", { values: { HOSTED_CONCURRENT: 200, HOSTED_PER_MINUTE: 20000 } });
+    expect(saved.status).toBe(200);
+    expect(saved.body.changed).toEqual(["HOSTED_CONCURRENT", "HOSTED_PER_MINUTE"]);
+    expect(saved.body.limits.find((l: any) => l.key === "HOSTED_CONCURRENT")).toMatchObject({ value: 200, default: 20 });
+    expect((await deps.billing.licenses.get("lic1"))!.limits).toEqual({ HOSTED_CONCURRENT: 200, HOSTED_PER_MINUTE: 20000 });
+    // The next question reads it: no restart, and only this license.
+    expect(tenantValues.get("license:lic1", "HOSTED_CONCURRENT")).toBe(200);
+    expect(tenantValues.get("license:lic2", "HOSTED_CONCURRENT")).toBe(20);
+    expect(audit.entries.find((e) => e.action === "license.limits")).toMatchObject({
+      actor: "owner",
+      target: "lic1",
+      changes: [
+        { field: "HOSTED_CONCURRENT", old: "default", new: "200" },
+        { field: "HOSTED_PER_MINUTE", old: "default", new: "20000" },
+      ],
+    });
+
+    const bad = await call("PUT", "/api/admin/licenses/lic1/limits", { values: { HOSTED_CONCURRENT: 0, SECRETS_KEY: 1 } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.errors).toEqual({ HOSTED_CONCURRENT: "must be 1–1000", SECRETS_KEY: "not a server's limit" });
+
+    const reset = await call("PUT", "/api/admin/licenses/lic1/limits", { values: { HOSTED_CONCURRENT: null, HOSTED_PER_MINUTE: null } });
+    expect(reset.status).toBe(200);
+    expect((await deps.billing.licenses.get("lic1"))!.limits).toBeUndefined();
+    expect(tenantValues.get("license:lic1", "HOSTED_CONCURRENT")).toBe(20);
+
+    await call("POST", "/api/admin/accounts", { username: "viewer", password: PASSWORD, role: "viewer" });
+    await call("POST", "/api/admin/logout");
+    await call("POST", "/api/admin/login", { username: "viewer", password: PASSWORD });
+    expect((await call("GET", "/api/admin/licenses/lic1/limits")).status).toBe(200);
+    expect((await call("PUT", "/api/admin/licenses/lic1/limits", { values: { HOSTED_CONCURRENT: 5 } })).status).toBe(403);
+    tenantValues.clear();
   });
 });
