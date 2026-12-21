@@ -500,6 +500,26 @@
     }
   },
   "licenses": {
+    "limits": {
+      "button": "Limits",
+      "title": "This server's limits",
+      "text": "They count for every server of this license, from its next question. Empty takes the default from allay.toml, the environment, or Settings.",
+      "readOnly": "They count for every server of this license. Admins and owners change them.",
+      "default": "Default: {{value}}",
+      "reset": "Default",
+      "save": "Save",
+      "saved": "Limits saved",
+      "range": "{{min}}–{{max}}",
+      "rangeWhole": "A whole number, {{min}}–{{max}}",
+      "groups": {
+        "questions": "Questions on this backend's models",
+        "byok": "Questions on the server's own key",
+        "players": "Players and servers",
+        "agent": "The agent",
+        "money": "Payments",
+        "access": "The panel and the bot"
+      }
+    },
     "title": "Licenses",
     "description": "Every license, what it may spend, and the servers behind it.",
     "search": "Search by id or server name",

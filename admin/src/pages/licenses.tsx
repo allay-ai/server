@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, Coins, Infinity as InfinityIcon, Megaphone, Pencil, Sparkles, Trash2, Wallet } from "lucide-react";
+import { Ban, Coins, Gauge, Infinity as InfinityIcon, Megaphone, Pencil, RotateCcw, Sparkles, Trash2, Wallet } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -354,6 +354,149 @@ const ExtendDialog = ({ id, onDone }: { id: string; onDone: () => Promise<void> 
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/** One of a license's own limits as `GET /licenses/:id/limits` sends it (since 7.0, TASK-16). */
+interface LimitField {
+  key: string;
+  group: "questions" | "byok" | "players" | "agent" | "money" | "access";
+  type: "int" | "number";
+  min: number;
+  max: number;
+  description: string;
+  value: number | null;
+  default: number;
+}
+
+/**
+ * The server's limits for this license alone: each field shows the common value next to it, empty takes it again.
+ * Every role sees them; admins and owners change them, and the change counts from the next question.
+ */
+const LimitsDialog = ({ id, editable }: { id: string; editable: boolean }) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const query = useQuery({
+    queryKey: ["license-limits", id],
+    queryFn: () => api<{ limits: LimitField[] }>(`/licenses/${encodeURIComponent(id)}/limits`),
+    enabled: open,
+  });
+  const fields = query.data?.limits ?? [];
+  const textOf = (field: LimitField) => draft[field.key] ?? (field.value === null ? "" : String(field.value));
+  const changed = fields.filter((field) => textOf(field) !== (field.value === null ? "" : String(field.value)));
+  const reset = (next: boolean) => {
+    setOpen(next);
+    setDraft({});
+    setErrors({});
+  };
+  const save = async () => {
+    const values: Record<string, number | null> = {};
+    const problems: Record<string, string> = {};
+    for (const field of changed) {
+      const text = textOf(field).trim();
+      if (!text) {
+        values[field.key] = null;
+        continue;
+      }
+      const value = Number(text);
+      if (!Number.isFinite(value) || (field.type === "int" && !Number.isInteger(value)) || value < field.min || value > field.max) {
+        problems[field.key] = t(field.type === "int" ? "licenses.limits.rangeWhole" : "licenses.limits.range", { min: number(field.min), max: number(field.max) });
+        continue;
+      }
+      values[field.key] = value;
+    }
+    setErrors(problems);
+    if (Object.keys(problems).length || !Object.keys(values).length) return;
+    setBusy(true);
+    try {
+      await api(`/licenses/${encodeURIComponent(id)}/limits`, { method: "PUT", body: { values } });
+      toast.success(t("licenses.limits.saved"));
+      setDraft({});
+      await query.refetch();
+    } catch (error) {
+      showErrors(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const groups = [...new Set(fields.map((field) => field.group))];
+  return (
+    <Dialog open={open} onOpenChange={reset}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost">
+          <Gauge className="size-4" aria-hidden />
+          {t("licenses.limits.button")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t("licenses.limits.title")}</DialogTitle>
+          <DialogDescription>{t(editable ? "licenses.limits.text" : "licenses.limits.readOnly")}</DialogDescription>
+        </DialogHeader>
+        {query.isLoading ? (
+          <Loading />
+        ) : query.error ? (
+          <ErrorBox error={query.error} />
+        ) : (
+          <div className="flex flex-col gap-5">
+            {groups.map((group) => (
+              <section key={group} className="flex flex-col gap-3">
+                <h3 className="text-sm font-semibold">{t(`licenses.limits.groups.${group}`)}</h3>
+                {fields
+                  .filter((field) => field.group === group)
+                  .map((field) => {
+                    const own = textOf(field).trim() !== "";
+                    return (
+                      <FormField
+                        key={field.key}
+                        id={`limit-${field.key}`}
+                        label={field.description}
+                        hint={
+                          <span className="flex flex-wrap items-center gap-x-2">
+                            <span className="font-mono">{field.key}</span>
+                            <span>{t("licenses.limits.default", { value: number(field.default) })}</span>
+                          </span>
+                        }
+                        error={errors[field.key]}
+                      >
+                        <div className="flex gap-2">
+                          <Input
+                            id={`limit-${field.key}`}
+                            inputMode={field.type === "int" ? "numeric" : "decimal"}
+                            placeholder={number(field.default)}
+                            value={textOf(field)}
+                            disabled={!editable}
+                            onChange={(event) => setDraft((all) => ({ ...all, [field.key]: event.target.value }))}
+                          />
+                          {editable && own && (
+                            <Button type="button" variant="outline" onClick={() => setDraft((all) => ({ ...all, [field.key]: "" }))}>
+                              <RotateCcw className="size-4" aria-hidden />
+                              <span className="sr-only sm:not-sr-only">{t("licenses.limits.reset")}</span>
+                            </Button>
+                          )}
+                        </div>
+                      </FormField>
+                    );
+                  })}
+              </section>
+            ))}
+          </div>
+        )}
+        {editable && (
+          <DialogFooter>
+            <Button variant="outline" onClick={() => reset(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button disabled={busy || !changed.length} onClick={save}>
+              {t("licenses.limits.save")}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -750,7 +893,10 @@ export const LicensePage = () => {
           <Card className="gap-4">
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <CardTitle className="text-base">{t("licenses.details")}</CardTitle>
-              {can("owner") && !license.revoked_at && <EditDialog license={license} onDone={refresh} />}
+              <div className="flex flex-wrap justify-end gap-1">
+                <LimitsDialog id={id} editable={can("admin") && !license.revoked_at} />
+                {can("owner") && !license.revoked_at && <EditDialog license={license} onDone={refresh} />}
+              </div>
             </CardHeader>
             <CardContent>
               <Definition
