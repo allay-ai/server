@@ -108,11 +108,14 @@ const serial = <T>(work: () => Promise<T>): Promise<T> => {
   return run;
 };
 
-/** The fingerprint that makes [print] the same server: the same address at once, else the best score past the mark. */
-const recognise = async (prints: PrintStore, address: string | undefined, print: Print, config: ScoreConfig, now: Date): Promise<PrintRecord | null> => {
+/**
+ * The fingerprint that makes [print] the same server: the same address at once, else the best score past the mark.
+ * [by] says which: a name and a MOTD are public in server lists, so only an address shares what's left of a trial.
+ */
+const recognise = async (prints: PrintStore, address: string | undefined, print: Print, config: ScoreConfig, now: Date): Promise<{ print: PrintRecord; by: "address" | "name" } | null> => {
   if (address) {
     const same = await prints.byAddress(address, now);
-    if (same) return same;
+    if (same) return { print: same, by: "address" };
   }
   if (!print.name && !print.motd) return null;
   let best: { print: PrintRecord; points: number } | null = null;
@@ -120,7 +123,7 @@ const recognise = async (prints: PrintStore, address: string | undefined, print:
     const points = score(print, known, config);
     if (points >= config.match && (!best || points > best.points)) best = { print: known, points };
   }
-  return best?.print ?? null;
+  return best ? { print: best.print, by: "name" } : null;
 };
 
 export type TrialStart = { ok: true } | { ok: false; retryAt: Date | null };
@@ -140,10 +143,20 @@ export const startTrial = (billing: Billing, license: LicenseRecord, origin: Ori
     const described = await origin.server().catch(() => ({}) as Described);
     const print = printOf({ ...described, max_players: described.max_players ?? fresh.max_players }, config);
     const known = await recognise(billing.trials.prints, address, print, config, now);
-    if (known) {
-      await billing.licenses.update(license.id, { trial_grant: known.grant });
-      await billing.trials.prints.add({ license: license.id, grant: known.grant, ...(address ? { address } : {}), ...print, at: now });
+    if (known?.by === "address") {
+      await billing.licenses.update(license.id, { trial_grant: known.print.grant });
+      await billing.trials.prints.add({ license: license.id, grant: known.print.grant, ...(address ? { address } : {}), ...print, at: now });
       logger.info(`License ${license.id} shares the trial of a server it was recognised as`);
+      return { ok: true };
+    }
+    if (known) {
+      // The owner's call (TASK-11, Q2): a name and a MOTD anyone can copy don't reach another server's trial. The server
+      // gets none of its own either: a trial that ended as it began, without money, so it counts in no window. An admin
+      // gives a trial by hand when scoring was wrong.
+      const none = await billing.licenses.grant(license.id, { budget: 0, starts: now, ends: now, trial: true });
+      await billing.licenses.update(license.id, { trial_grant: none.id });
+      await billing.trials.prints.add({ license: license.id, grant: none.id, ...(address ? { address } : {}), ...print, at: now });
+      logger.info(`License ${license.id} gets no trial: its server was recognised by name`);
       return { ok: true };
     }
     const size = settings.get("TRIAL_BUDGET");

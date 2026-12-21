@@ -205,20 +205,30 @@ describe("trials", () => {
     expect((await b.licenseOf(elsewhere.id)).trial_grant).not.toBe((await b.licenseOf(v6.id)).trial_grant);
   });
 
-  test("a similar name shares the trial; a MOTD alone doesn't, with the same max-players it does; max-players alone doesn't", async () => {
+  test("a similar name gets no trial, its own or the other's; a MOTD alone isn't recognised, with the same max-players it is; max-players alone isn't", async () => {
+    // The owner's call (TASK-11, Q2): recognised by name and MOTD, a server neither shares the trial nor gets one.
     const b = backend();
     const moon = await b.license("203.0.113.1", { name: "MoonCraft", motd: "&6Moonlands &7| Survival 1.21", max_players: 100 });
     await b.outcome(moon);
-    const trialOf = async (who: { id: string }) => (await b.licenseOf(who.id)).trial_grant;
-    const moonTrial = await trialOf(moon);
+    /** The budget of the trial a license got: 0 when it was recognised by name. */
+    const budgetOf = async (backend: typeof b, who: { id: string }) => {
+      const id = (await backend.licenseOf(who.id)).trial_grant;
+      return (await backend.billing.licenses.grants(who.id)).find((g) => g.id === id)?.budget ?? null;
+    };
+    const moonTrial = (await b.licenseOf(moon.id)).trial_grant;
+    expect(await budgetOf(b, moon)).toBe(0.1);
 
+    const spent = (await b.billing.licenses.grants(moon.id))[0]!.spent;
     const renamed = await b.license("203.0.113.2", { name: "MoonCraft 2" });
-    await b.outcome(renamed);
-    expect(await trialOf(renamed)).toBe(moonTrial);
+    expect(await b.outcome(renamed)).toBe("QUOTA_EXCEEDED");
+    expect((await b.licenseOf(renamed.id)).trial_grant).not.toBe(moonTrial);
+    expect(await budgetOf(b, renamed)).toBe(0);
+    // The copy spent nothing of the first server's trial.
+    expect((await b.billing.licenses.grants(moon.id))[0]!.spent).toBe(spent);
 
     const motd = await b.license("203.0.113.3", { motd: "§bMoonlands | Survival 26.3" });
     await b.outcome(motd);
-    expect(await trialOf(motd)).not.toBe(moonTrial);
+    expect(await budgetOf(b, motd)).toBe(0.1);
 
     // That one has a print of its own now; a fresh pair shows the max-players case on its own.
     const c = backend();
@@ -226,10 +236,10 @@ describe("trials", () => {
     await c.outcome(base);
     const twin = await c.license("198.51.100.2", { motd: "Welcome to Duskvale!", max_players: 64 });
     await c.outcome(twin);
-    expect((await c.licenseOf(twin.id)).trial_grant).toBe((await c.licenseOf(base.id)).trial_grant);
+    expect(await budgetOf(c, twin)).toBe(0);
     const players = await c.license("198.51.100.3", { name: "Harborlight", max_players: 64 });
     await c.outcome(players);
-    expect((await c.licenseOf(players.id)).trial_grant).not.toBe((await c.licenseOf(base.id)).trial_grant);
+    expect(await budgetOf(c, players)).toBe(0.1);
   });
 
   test("stock values don't make two servers one", async () => {
