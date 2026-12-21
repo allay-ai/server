@@ -483,7 +483,7 @@ export const DEFINITIONS = {
     description: "Telegram user ids, comma-separated, that may /refund <charge id> in the bot",
   },
   TELEGRAM_WEBHOOK_SECRET: { path: "payments.stars.webhook_secret", type: "secret", group: "telegram", description: "The webhook's secret token; derived from the bot token when empty" },
-  SUPPORT_CONTACT: { path: "payments.stars.support", type: "string", group: "telegram", max: 200, description: "Who to contact for more than the plans give, like @name or an email; the bot shows it under the plans" },
+  SUPPORT_CONTACT: { path: "payments.stars.support", type: "string", group: "telegram", max: 200, description: "Who to contact when the bot can't move a server's Stars by itself, like @name or an email; the bot shows it then" },
   HANDOVER_DAYS: {
     path: "payments.stars.handover_days",
     type: "int",

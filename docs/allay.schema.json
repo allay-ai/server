@@ -420,7 +420,7 @@
             },
             "support": {
               "type": "string",
-              "description": "Who to contact for more than the plans give, like @name or an email; the bot shows it under the plans. Environment: SUPPORT_CONTACT"
+              "description": "Who to contact when the bot can't move a server's Stars by itself, like @name or an email; the bot shows it then. Environment: SUPPORT_CONTACT"
             },
             "handover_days": {
               "type": "integer",
@@ -2209,7 +2209,7 @@
                   },
                   "support": {
                     "type": "string",
-                    "description": "Who to contact for more than the plans give, like @name or an email; the bot shows it under the plans. Environment: SUPPORT_CONTACT"
+                    "description": "Who to contact when the bot can't move a server's Stars by itself, like @name or an email; the bot shows it then. Environment: SUPPORT_CONTACT"
                   },
                   "handover_days": {
                     "type": "integer",
