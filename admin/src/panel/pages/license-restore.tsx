@@ -12,8 +12,8 @@ import type { Billing, PanelRole } from "../types";
 import { Section, ViewOnly, useNewTab } from "./license-buy";
 
 /**
- * Restoring a purchase on a new license (TASK-10.8, decision-11): a card subscription by the email and the order number
- * from Polar's receipt (POST /billing/transfer), Stars through the bot (POST /billing/restore, a one-time link, full
+ * Restoring a purchase on a new license (TASK-10.8, decision-11): a card subscription by the email and the order's id
+ * from Polar's customer portal (POST /billing/transfer), Stars through the bot (POST /billing/restore, a one-time link, full
  * role only, since whoever opens it ties the server to their Telegram account). Nothing on the way needs Telegram for a
  * card. ?open=restore from the plugin's chest scrolls here.
  */
@@ -32,7 +32,8 @@ export const Restore = ({ data, role, chosen }: { data: Billing; role?: PanelRol
   // A server whose own subscription renews takes no other: the backend refuses it with ALREADY_RENEWING.
   const card = data.transfer && !data.status.renews;
   if (!card && !stars) return null;
-  const filled = /^[^\s@]+@[^\s@]+$/.test(email.trim()) && order.trim().length > 0;
+  // Polar's order id only (TASK-11): invoice numbers count up from 1, so the backend refuses them.
+  const filled = /^[^\s@]+@[^\s@]+$/.test(email.trim()) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(order.trim());
   return (
     <Section id="restore" title={t("restore.title")} description={t("restore.lead")} highlight={chosen}>
       {card && (

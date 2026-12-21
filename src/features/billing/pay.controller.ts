@@ -14,7 +14,7 @@ import { botUrl, licenseName, sha256 } from "../../entities/license/lib/billing"
 import { STARS_ONLY, accountOf, countryOf } from "./account";
 import { CheckoutRefused, createCheckout, createTopupCheckout } from "./card/checkout";
 import { PolarFailure } from "../../infrastructure/polar/polar.client";
-import { TransferRefused, emailKey, transferSubscription } from "./card/transfer";
+import { ORDER_ID, TransferRefused, emailKey, transferSubscription } from "./card/transfer";
 import { type Plan, kindOf } from "../../entities/license/lib/plans";
 import { resolvePlan } from "./offers";
 import { type Checked, checkPromo, eurWith, promoView, redeemGift } from "./promos";
@@ -73,7 +73,7 @@ const checkoutSchema = z.object({
   promo: z.string().trim().min(1).max(40).optional(),
 });
 const redeemSchema = z.object({ promo: z.string().trim().min(1).max(40) });
-const transferSchema = z.object({ email: z.string().trim().min(3).max(320).regex(/^[^\s@]+@[^\s@]+$/), order: z.string().trim().min(1).max(100) });
+const transferSchema = z.object({ email: z.string().trim().min(3).max(320).regex(/^[^\s@]+@[^\s@]+$/), order: z.string().trim().regex(ORDER_ID) });
 
 /** A code someone tried on the page, a few an hour per license and per address: codes aren't guessed one by one. */
 export const tryPromo = async (deps: AllayDeps, license: LicenseRecord, code: string, req: Request, server?: Server<undefined>, plan?: Plan): Promise<Checked | Response> => {
@@ -241,7 +241,7 @@ export const transfer = async (deps: AllayDeps, license: LicenseRecord, door: Do
   const { billing } = deps;
   const body = transferSchema.safeParse(await req.json().catch(() => undefined));
   if (!body.success) return jsonError(apierror(API_ERRORS.BAD_REQUEST));
-  // A few tries an hour per license and per address: an email and an order number aren't guessed that way.
+  // A few tries an hour per license and per address: an email and an order id aren't guessed that way.
   const now = billing.now().getTime();
   // And a few a day per payer's email, however many licenses and addresses ask (TASK-11).
   const tries: Array<[Limiter, string]> = [

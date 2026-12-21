@@ -20,20 +20,15 @@ export class TransferRefused extends Error {
   }
 }
 
-/** How many of a payer's card orders the backend reads from Polar to find an invoice number. */
-const MAX_ORDERS = 24;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** An invoice number as people copy it from a receipt: any case, maybe with a “#” or spaces. */
-const invoiceKey = (value: string) => value.replace(/^#/, "").replace(/\s+/g, "").toUpperCase();
+/** A Polar order id: the payer sees it in Polar's customer portal, which takes a code sent to their email. */
+export const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const emailKey = (value: string) => value.trim().toLowerCase();
 
 /** A Polar order, or null when Polar doesn't know it; any other failure is Polar's and goes up. */
 const orderOf = async (api: PolarApi, id: string) => {
   try {
-    return await api.call<PolarOrder & { invoice_number?: string | null }>("GET", `/v1/orders/${encodeURIComponent(id)}`);
+    return await api.call<PolarOrder>("GET", `/v1/orders/${encodeURIComponent(id)}`);
   } catch (error) {
     if (error instanceof PolarFailure && (error.status === 404 || error.status === 422)) return null;
     throw error;
@@ -41,26 +36,21 @@ const orderOf = async (api: PolarApi, id: string) => {
 };
 
 /**
- * The card payment of a license paid by [email] that the receipt's [order] names, checked against Polar: the order's
- * id or its invoice number, and the customer's email on Polar's side as well as the one the backend kept (decision-7).
+ * The card payment of a license paid by [email] that the receipt's [order] id names, checked against Polar: the
+ * customer's email on Polar's side as well as the one the backend kept (decision-7). Only the order id counts, never
+ * the invoice number: those count up from 1, so with a known email they'd be guessed (the owner, TASK-11). The books
+ * answer a wrong id without asking Polar, so the time taken tells nothing about the email.
  */
 const find = async (billing: Billing, api: PolarApi, email: string, order: string, to: string): Promise<{ license: LicenseRecord; payment: PaymentRecord } | null> => {
-  const wanted = order.trim();
-  let read = 0;
+  const wanted = order.trim().toLowerCase();
+  if (!ORDER_ID.test(wanted)) return null;
   for (const license of await billing.licenses.byPayerEmail(email)) {
     if (license.id === to || license.revoked_at || emailKey(license.payer_email ?? "") !== email) continue;
-    const cards = (await billing.licenses.payments({ license: license.id, limit: 100 })).filter((p) => methodOf(p) === "card");
-    for (const payment of cards) {
-      // An order id compares here; an invoice number only Polar knows, so each order is read until one matches.
-      const byId = UUID.test(wanted) && payment.charge_id.toLowerCase() === wanted.toLowerCase();
-      if (UUID.test(wanted) && !byId) continue;
-      if (++read > MAX_ORDERS) return null;
-      const known = await orderOf(api, payment.charge_id);
-      if (!known || known.id !== payment.charge_id) continue;
-      if (!byId && (!known.invoice_number || invoiceKey(known.invoice_number) !== invoiceKey(wanted))) continue;
-      if (emailKey(known.customer?.email ?? "") !== email) return null;
-      return { license, payment };
-    }
+    const payment = (await billing.licenses.payments({ license: license.id, limit: 100 })).find((p) => methodOf(p) === "card" && p.charge_id.toLowerCase() === wanted);
+    if (!payment) continue;
+    const known = await orderOf(api, payment.charge_id);
+    if (!known || known.id !== payment.charge_id || emailKey(known.customer?.email ?? "") !== email) return null;
+    return { license, payment };
   }
   return null;
 };

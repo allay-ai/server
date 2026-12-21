@@ -296,10 +296,17 @@ describe("moving a card subscription to a new license", () => {
     expect((await s.billing.licenses.get(s.fresh.license_id))!.renews).toBe(false);
   });
 
-  test("takes the invoice number too, as the receipt prints it", async () => {
+  test("takes the order id only: an invoice number, which counts up from 1, is refused before anything is looked up (TASK-11)", async () => {
     const s = await lost();
-    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: "#allaysbx-0001" })).status).toBe(200);
-    expect((await s.billing.licenses.get(s.fresh.license_id))!.subscription_charge_id).toBe(ORDER);
+    const before = s.polar.calls.length;
+    for (const order of ["#allaysbx-0001", "ALLAYSBX-0001", "1"]) {
+      const refused = await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order });
+      expect(refused.status).toBe(400);
+    }
+    expect(s.polar.calls.length).toBe(before);
+    expect((await s.billing.licenses.get(s.fresh.license_id))!.subscription_charge_id).toBeUndefined();
+    // The id in any case, as the portal's address shows it.
+    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: ` ${ORDER.toUpperCase()} ` })).status).toBe(200);
   });
 
   test("refuses anyone without both the payer's email and their order, saying nothing about which was wrong", async () => {
@@ -307,18 +314,21 @@ describe("moving a card subscription to a new license", () => {
     const tries = [
       { email: "someone@example.com", order: ORDER },
       { email: "payer@example.com", order: "8e0b4c8a-3f1e-4c55-9d7b-1a2b3c4d5e99" },
-      { email: "payer@example.com", order: "ALLAYSBX-9999" },
+      { email: "someone@example.com", order: "8e0b4c8a-3f1e-4c55-9d7b-1a2b3c4d5e98" },
     ];
+    const asked = s.polar.calls.length;
     for (const body of tries) {
       const refused = await s.pay(s.fresh.claim_code, "transfer", body);
       expect(refused.status).toBe(404);
       expect(refused.body.error.code).toBe("TRANSFER_NOT_FOUND");
     }
+    // A wrong email or id is answered from the books alone: no call to Polar, so the time tells nothing.
+    expect(s.polar.calls.length).toBe(asked);
     // Polar has another email for the order than the one the backend kept: no.
     s.polar.orders.set(ORDER, { ...s.polar.orders.get(ORDER)!, customer: { email: "other@example.com" } });
     expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: ORDER })).status).toBe(404);
     // Five tries an hour per license, then it waits.
-    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: "ALLAYSBX-0001" })).status).toBe(404);
+    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: "8e0b4c8a-3f1e-4c55-9d7b-1a2b3c4d5e97" })).status).toBe(404);
     const limited = await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: ORDER });
     expect(limited.status).toBe(429);
     expect((await s.billing.licenses.get(s.old.license_id))!.revoked_at).toBeUndefined();
@@ -333,7 +343,7 @@ describe("moving a card subscription to a new license", () => {
       const take = s.billing.limits.transferEmails.take(sha256("payer@example.com"), now);
       if (take.ok) take.release();
     }
-    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: "ALLAYSBX-0002" })).status).toBe(404);
+    expect((await s.pay(s.fresh.claim_code, "transfer", { email: "payer@example.com", order: "8e0b4c8a-3f1e-4c55-9d7b-1a2b3c4d5e96" })).status).toBe(404);
     expect((await s.pay(s.fresh.claim_code, "transfer", { email: " Payer@Example.com ", order: ORDER })).status).toBe(429);
     expect((await s.pay(s.fresh.claim_code, "transfer", { email: "someone@example.com", order: ORDER })).status).toBe(404);
   });
