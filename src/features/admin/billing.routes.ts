@@ -111,7 +111,7 @@ const paymentView = (payment: PaymentRecord, payers = true) => ({
 const RANGES = { "30d": 30, "90d": 90, "1y": 365 } as const;
 
 /**
- * A euro in dollars for the revenue estimates, as the plans' prices were worked out (CLAUDE.md, Billing). Card amounts
+ * A euro in dollars for the revenue estimates, as the plans' prices were worked out (`.claude/rules/billing.md`). Card amounts
  * are what payers paid, VAT and Polar's fees inside, so the estimate is gross, unlike a Star's STAR_USD.
  */
 export const EUR_USD = 1.15;

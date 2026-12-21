@@ -21,7 +21,7 @@ export const kindOf = (license: { kind?: string }): LicenseKind => (license.kind
 
 /**
  * What a payment buys. The budget is US dollars the server's questions may cost per window,
- * priced at about twice our cost when a server spends all of it (see CLAUDE.md, “Billing”).
+ * priced at about twice our cost when a server spends all of it (see `.claude/rules/billing.md`).
  */
 export interface Plan {
   id: PlanId;
