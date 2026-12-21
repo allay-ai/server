@@ -431,8 +431,10 @@ const card = (language: string, { license, quota, tier, mine, payer }: Card, bac
     lines.push(`⚪️ ${t.status_inactive}`);
   } else {
     const plan = license.plan ? planOf(license.plan) : undefined;
+    const planName = plan ? nameOf(language, plan) : undefined;
+    // An Advanced plan already names its tier; the tier shows apart only when the plan's name doesn't say it.
     const tierLine = tier ? tierName(tierOf(tier), languageOf(language)) : undefined;
-    const named = [plan ? nameOf(language, plan) : undefined, tierLine].filter(Boolean).join(" · ");
+    const named = [planName, tierLine && !planName?.includes(tierLine) ? tierLine : undefined].filter(Boolean).join(" · ");
     if (named) lines.push(fill(t.status_plan, { plan: named }));
     lines.push(`🟢 ${fill(t.status_active, { date: dateIn(language, quota.paidUntil) })}`);
     lines.push(

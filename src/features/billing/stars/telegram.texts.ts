@@ -261,7 +261,7 @@ const ru: Texts = {
   status_title: "Ваши серверы. Нажмите на сервер, чтобы открыть его:",
   status_active: "Работает до {date}",
   status_inactive: "Не оплачен",
-  status_quota: "израсходовано {percent}% лимита, пополнение {date}",
+  status_quota: "Израсходовано {percent}% лимита, пополнение {date}",
   status_quota_spent: "Лимит исчерпан",
   status_renews: "Продлевается сам",
   status_solo_bound: "Solo: отвечает одному игроку, он уже выбран",
