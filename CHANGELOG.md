@@ -2,6 +2,10 @@
 
 The “Release” workflow takes the notes for a version from its section here, unless you type them into its `changelog` field.
 
+## 7.0.2
+
+- 📦 **Fresh dependencies.** The backend now runs on a newer Mongoose, and the admin panel on newer Radix, TanStack, Vite, and fonts. Nothing to do when you update.
+
 ## 7.0.1
 
 - 📦 **Fresh dependencies.** The backend now runs on newer Mastra, AI SDK, OpenTelemetry, and Mongoose, and the admin panel on newer Radix and Vite. Nothing to do when you update.
